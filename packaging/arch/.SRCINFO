@@ -1,6 +1,6 @@
 pkgbase = tessera-shell
 	pkgdesc = Tile-based start screen with live tiles for Linux desktops (Metro-inspired)
-	pkgver = 0.1.0
+	pkgver = 0.1.1
 	pkgrel = 1
 	url = https://github.com/systemdfan-0/tessera
 	arch = x86_64
@@ -17,7 +17,7 @@ pkgbase = tessera-shell
 	depends = glibc
 	optdepends = xdg-utils: open folders from folder tiles
 	optdepends = systemd: start apps in their own scope
-	source = tessera-shell-0.1.0.tar.gz::https://github.com/systemdfan-0/tessera/archive/refs/tags/v0.1.0.tar.gz
-	sha256sums = 1554bc83632a691f73694d7cd5dc68efd855459a4ef22c7edb897f366699c5fc
+	source = tessera-shell-0.1.1.tar.gz::https://github.com/systemdfan-0/tessera/archive/refs/tags/v0.1.1.tar.gz
+	sha256sums = c2b3b82c2b5964d2de8ca66be81d3447b0001c2e2c107b5f2fff426b6da3e6f8
 
 pkgname = tessera-shell
