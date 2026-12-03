@@ -1,5 +1,6 @@
 import QtQuick
 import Tessera
+import Tessera.Core
 
 // Плитка папки: Загрузки, Документы, Изображения…
 Item {

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import Tessera
+import Tessera.Core
 
 // Справа вверху: имя, аватар и кнопка питания с меню
 Item {

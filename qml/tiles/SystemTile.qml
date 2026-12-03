@@ -1,5 +1,6 @@
 import QtQuick
 import Tessera
+import Tessera.Core
 
 // Живая плитка «Система»: загрузка процессора с графиком и память
 Item {

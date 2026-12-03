@@ -1,5 +1,6 @@
 import QtQuick
 import Tessera
+import Tessera.Core
 
 // Одна плитка: наклон при нажатии, вход «веером», поворот при запуске, перетаскивание
 Item {

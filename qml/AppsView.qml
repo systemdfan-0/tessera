@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import Tessera
+import Tessera.Core
 
 // Все приложения: столбцы по буквам и поиск, как в Windows 8.1
 Item {

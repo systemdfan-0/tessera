@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import Tessera
+import Tessera.Core
 import "Pack.js" as Pack
 
 Window {

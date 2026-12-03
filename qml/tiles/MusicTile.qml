@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import Tessera
+import Tessera.Core
 
 // Живая плитка «Музыка»: что играет в любом плеере с MPRIS. Нажатие — пауза/продолжить
 Item {

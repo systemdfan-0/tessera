@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import Tessera
+import Tessera.Core
 
 // Узор фона, который едет медленнее плиток (параллакс, как на Пуске Windows 8)
 Item {

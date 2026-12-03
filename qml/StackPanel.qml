@@ -1,5 +1,6 @@
 import QtQuick
 import Tessera
+import Tessera.Core
 
 // Открытая папка: полоса под плиткой с приложениями внутри
 Item {

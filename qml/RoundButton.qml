@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import Tessera
+import Tessera.Core
 
 // Круглая кнопка в духе Windows 8: тонкий круг и знак внутри
 Item {

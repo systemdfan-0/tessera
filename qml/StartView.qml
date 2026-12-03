@@ -1,5 +1,6 @@
 import QtQuick
 import Tessera
+import Tessera.Core
 import "Pack.js" as Pack
 
 // Начальный экран: группы плиток, которые листаются по горизонтали

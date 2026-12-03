@@ -1,5 +1,6 @@
 import QtQuick
 import Tessera
+import Tessera.Core
 
 // Плитка-папка: внутри мини-плитки первых приложений, как в Windows Phone 8.1
 Item {

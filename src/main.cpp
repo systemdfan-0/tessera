@@ -80,14 +80,14 @@ int main(int argc, char *argv[])
     Icons::setupTheme();
 
     // Общие объекты ядра: QML видит те же экземпляры, что и C++
-    qmlRegisterSingletonInstance("Tessera", 1, 0, "Apps", AppModel::instance());
-    qmlRegisterSingletonInstance("Tessera", 1, 0, "Icons", Icons::instance());
-    qmlRegisterSingletonInstance("Tessera", 1, 0, "Launcher", Launcher::instance());
-    qmlRegisterSingletonInstance("Tessera", 1, 0, "Store", Store::instance());
-    qmlRegisterSingletonInstance("Tessera", 1, 0, "Sys", SysInfo::instance());
-    qmlRegisterSingletonInstance("Tessera", 1, 0, "Media", Media::instance());
-    qmlRegisterSingletonInstance("Tessera", 1, 0, "Shell", shell);
-    qmlRegisterSingletonInstance("Tessera", 1, 0, "Live", LiveData::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Apps", AppModel::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Icons", Icons::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Launcher", Launcher::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Store", Store::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Sys", SysInfo::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Media", Media::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Shell", shell);
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Live", LiveData::instance());
 
     QQmlApplicationEngine engine;
     engine.addImageProvider("icon", new IconProvider);

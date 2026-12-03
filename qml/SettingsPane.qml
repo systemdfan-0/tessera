@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import Tessera
+import Tessera.Core
 
 // Персонализация: выезжает справа, как панель «Параметры» в Windows 8
 Rectangle {

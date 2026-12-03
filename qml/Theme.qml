@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Tessera
+import Tessera.Core
 
 QtObject {
     id: theme

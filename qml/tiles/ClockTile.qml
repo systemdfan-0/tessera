@@ -1,5 +1,6 @@
 import QtQuick
 import Tessera
+import Tessera.Core
 
 // Живая плитка «Часы»: время, дата, а при «подглядывании» — неделя или месяц
 Item {

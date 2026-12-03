@@ -1,5 +1,6 @@
 import QtQuick
 import Tessera
+import Tessera.Core
 
 // Панель команд снизу, как app bar в Windows 8
 Rectangle {

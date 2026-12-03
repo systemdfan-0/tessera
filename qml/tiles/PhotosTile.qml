@@ -1,5 +1,6 @@
 import QtQuick
 import Tessera
+import Tessera.Core
 
 // Живая плитка «Фотографии»: медленный наезд камеры и смена снимков из папки «Изображения»
 Item {
