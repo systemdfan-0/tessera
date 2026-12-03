@@ -1,0 +1,49 @@
+Name:           tessera-shell
+Version:        0.1.0
+Release:        1%{?dist}
+Summary:        Tile-based start screen with live tiles (Metro-inspired)
+License:        MIT AND OFL-1.1
+URL:            https://github.com/systemdfan-0/tessera
+Source0:        %{url}/archive/refs/tags/v%{version}.tar.gz#/tessera-%{version}.tar.gz
+
+BuildRequires:  cmake
+BuildRequires:  ninja-build
+BuildRequires:  gcc-c++
+BuildRequires:  qt6-qtbase-devel
+BuildRequires:  qt6-qtdeclarative-devel
+BuildRequires:  qt6-qtsvg-devel
+BuildRequires:  desktop-file-utils
+Requires:       qt6-qtdeclarative
+Requires:       qt6-qtsvg
+Requires:       hicolor-icon-theme
+Recommends:     xdg-utils
+
+%description
+Tessera is a full-screen start screen for Linux desktops inspired by the Metro
+design language: groups of resizable tiles, live tiles for clock, photos, music
+and system load, and an all-apps view with instant search.
+
+%prep
+%autosetup -n tessera-%{version}
+
+%build
+%cmake -G Ninja -DCMAKE_BUILD_TYPE=Release
+%cmake_build
+
+%install
+%cmake_install
+
+%check
+desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.systemdfan.Tessera.desktop
+
+%files
+%license LICENSE
+%license %{_datadir}/licenses/tessera-shell/OFL-OpenSans.txt
+%{_bindir}/tessera-shell
+%{_datadir}/applications/io.github.systemdfan.Tessera.desktop
+%{_datadir}/icons/hicolor/scalable/apps/io.github.systemdfan.Tessera.svg
+%{_metainfodir}/io.github.systemdfan.Tessera.metainfo.xml
+
+%changelog
+* Fri Dec 04 2026 systemdfan-0 <353041342+systemdfan-0@users.noreply.github.com> - 0.1.0-1
+- First release

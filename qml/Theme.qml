@@ -1,0 +1,54 @@
+pragma Singleton
+import QtQuick
+import Tessera
+
+QtObject {
+    id: theme
+    // Двадцать цветов акцента в духе Metro
+    readonly property var accents: [
+        { name: "Лайм", c: "#A4C400" }, { name: "Зелёный", c: "#60A917" }, { name: "Изумруд", c: "#008A00" }, { name: "Бирюза", c: "#00ABA9" },
+        { name: "Голубой", c: "#1BA1E2" }, { name: "Кобальт", c: "#0050EF" }, { name: "Индиго", c: "#6A00FF" }, { name: "Фиалка", c: "#AA00FF" },
+        { name: "Розовый", c: "#F472D0" }, { name: "Маджента", c: "#D80073" }, { name: "Кармин", c: "#A20025" }, { name: "Красный", c: "#E51400" },
+        { name: "Оранжевый", c: "#FA6800" }, { name: "Янтарь", c: "#F0A30A" }, { name: "Жёлтый", c: "#E3C800" }, { name: "Коричневый", c: "#825A2C" },
+        { name: "Олива", c: "#6D8764" }, { name: "Сталь", c: "#647687" }, { name: "Лиловый", c: "#76608A" }, { name: "Сиена", c: "#A0522D" }
+    ]
+    readonly property color accent: Store.settings.accent ? Store.settings.accent : "#1BA1E2"
+    readonly property string backgroundStyle: Store.settings.background ? Store.settings.background : "tint"
+    readonly property color bg: backgroundStyle === "black" ? "#000000"
+                              : backgroundStyle === "graphite" ? "#1E1E1E"
+                              : Qt.hsla(accent.hslHue, Math.min(0.62, accent.hslSaturation * 0.8), 0.12, 1)
+    readonly property bool pattern: Store.settings.pattern !== false
+    readonly property bool iconColors: Store.settings.iconColors !== false
+    readonly property bool moreTiles: Store.settings.moreTiles === true
+
+    readonly property color fg: "#FFFFFF"
+    readonly property color dim: Qt.rgba(1, 1, 1, 0.62)
+    readonly property color faint: Qt.rgba(1, 1, 1, 0.14)
+    readonly property string font: "Open Sans"
+
+    readonly property color musicColor: "#1E7B34"
+    readonly property color systemColor: "#4A5A6A"
+    readonly property color folderColor: Qt.darker(accent, 1.45)
+
+    function tileColor(tile) {
+        if (tile.type === "app") {
+            if (iconColors) {
+                const app = Apps.get(tile.appId)
+                const c = Icons.tileColor(app.iconName || "")
+                if (c.valid) return c
+            }
+            return accent
+        }
+        if (tile.type === "music") return musicColor
+        if (tile.type === "system") return systemColor
+        if (tile.type === "folder") return folderColor
+        if (tile.type === "photos") return "#101010"
+        if (tile.type === "stack") return Qt.darker(accent, 1.25)
+        return accent
+    }
+    function iconUrl(name) { return "image://icon/" + encodeURIComponent(name || "application-x-executable") }
+
+    // Кривые движения Metro: резкий старт, мягкая остановка
+    readonly property int easeOut: Easing.OutQuint
+    readonly property int easeIn: Easing.InCubic
+}

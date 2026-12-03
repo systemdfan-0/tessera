@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Tessera
+Name[ru]=Tessera
+GenericName=Start Screen
+GenericName[ru]=Начальный экран
+Comment=Tile-based start screen with live tiles
+Comment[ru]=Начальный экран с живыми плитками
+Exec=tessera-shell
+Icon=io.github.systemdfan.Tessera
+Terminal=false
+Categories=Utility;Qt;
+Keywords=start;tiles;launcher;menu;пуск;плитки;
+StartupNotify=false

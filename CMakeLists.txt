@@ -1,0 +1,66 @@
+cmake_minimum_required(VERSION 3.21)
+project(tessera-shell VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick DBus Network Svg)
+qt_standard_project_setup(REQUIRES 6.5)
+qt_policy(SET QTP0004 NEW)
+
+include(GNUInstallDirs)
+
+qt_add_executable(tessera
+    src/main.cpp src/singleton.h
+    src/appmodel.cpp src/appmodel.h
+    src/iconprovider.cpp src/iconprovider.h
+    src/launcher.cpp src/launcher.h
+    src/store.cpp src/store.h
+    src/sysinfo.cpp src/sysinfo.h
+    src/media.cpp src/media.h
+    src/shell.cpp src/shell.h
+    src/livedata.cpp src/livedata.h
+)
+
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
+qt_add_qml_module(tessera
+    URI Tessera
+    VERSION 1.0
+    QML_FILES
+        qml/Main.qml
+        qml/Theme.qml
+        qml/Pack.js
+        qml/StartView.qml
+        qml/Tile.qml
+        qml/AppsView.qml
+        qml/AppBar.qml
+        qml/SettingsPane.qml
+        qml/UserMenu.qml
+        qml/RoundButton.qml
+        qml/Backdrop.qml
+        qml/StackPanel.qml
+        qml/tiles/AppTile.qml
+        qml/tiles/ClockTile.qml
+        qml/tiles/PhotosTile.qml
+        qml/tiles/MusicTile.qml
+        qml/tiles/SystemTile.qml
+        qml/tiles/FolderTile.qml
+        qml/tiles/StackTile.qml
+    RESOURCES
+        fonts/OpenSans-300.ttf
+        fonts/OpenSans-400.ttf
+        fonts/OpenSans-600.ttf
+)
+
+
+set_target_properties(tessera PROPERTIES OUTPUT_NAME tessera-shell)
+target_include_directories(tessera PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_definitions(tessera PRIVATE TESSERA_VERSION="${PROJECT_VERSION}")
+target_link_libraries(tessera PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Network Qt6::Svg)
+
+install(TARGETS tessera RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES data/io.github.systemdfan.Tessera.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES data/io.github.systemdfan.Tessera.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(FILES data/io.github.systemdfan.Tessera.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
+install(FILES fonts/OFL.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/tessera-shell RENAME OFL-OpenSans.txt)

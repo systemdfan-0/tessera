@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.systemdfan.Tessera</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Tessera</name>
+  <summary>Tile-based start screen with live tiles</summary>
+  <summary xml:lang="ru">Начальный экран с живыми плитками</summary>
+  <description>
+    <p>Tessera is a full-screen start screen for Linux desktops inspired by the Metro design language: groups of resizable tiles, live tiles for clock, photos, music and system load, an all-apps view with instant search.</p>
+  </description>
+  <launchable type="desktop-id">io.github.systemdfan.Tessera.desktop</launchable>
+  <url type="homepage">https://github.com/systemdfan-0/tessera</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-04"/>
+  </releases>
+</component>

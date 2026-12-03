@@ -1,0 +1,157 @@
+// Tessera — начальный экран с плитками для Linux.
+#include <QCommandLineParser>
+#include <QDir>
+#include <QTemporaryFile>
+#include <QFontDatabase>
+#include <QGuiApplication>
+#include <QIcon>
+#include <QQmlApplicationEngine>
+#include <QQuickWindow>
+#include <QTimer>
+#include <QMouseEvent>
+#include <QKeyEvent>
+
+#include "appmodel.h"
+#include "iconprovider.h"
+#include "media.h"
+#include "sysinfo.h"
+#include "launcher.h"
+#include "livedata.h"
+#include "shell.h"
+#include "store.h"
+
+int main(int argc, char *argv[])
+{
+    // Режим скриншота работает без экрана (для проверок и CI)
+    bool shot = false;
+    QByteArray shotSize = "1920x1080";
+    for (int i = 1; i < argc; ++i) {
+        if (qstrcmp(argv[i], "--screenshot") == 0) shot = true;
+        if (qstrcmp(argv[i], "--size") == 0 && i + 1 < argc) shotSize = argv[i + 1];
+    }
+    if (shot && !qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
+        // виртуальный экран нужного размера для offscreen-платформы
+        const QList<QByteArray> wh = shotSize.split('x');
+        QTemporaryFile *cfg = new QTemporaryFile(QDir::tempPath() + "/tessera-screen-XXXXXX.json");
+        cfg->setAutoRemove(true);
+        if (cfg->open()) {
+            cfg->write("{\"screens\":[{\"name\":\"shot\",\"x\":0,\"y\":0,\"width\":" + wh.value(0, "1920") + ",\"height\":" + wh.value(1, "1080") + ",\"logicalDpi\":96,\"dpr\":1}]}");
+            cfg->flush();
+            qputenv("QT_QPA_PLATFORM", "offscreen:configfile=" + cfg->fileName().toLocal8Bit());
+        } else qputenv("QT_QPA_PLATFORM", "offscreen");
+    }
+
+    QGuiApplication app(argc, argv);
+    QGuiApplication::setApplicationName("tessera-shell");
+    QGuiApplication::setApplicationDisplayName("Tessera");
+    QGuiApplication::setApplicationVersion(TESSERA_VERSION);
+    QGuiApplication::setDesktopFileName("io.github.systemdfan.Tessera");
+    QGuiApplication::setQuitOnLastWindowClosed(false);
+
+    QCommandLineParser cli;
+    cli.setApplicationDescription("Tessera — начальный экран с живыми плитками.\n"
+                                  "Повторный запуск показывает или прячет Пуск: привяжите `tessera-shell` к клавише Super.");
+    cli.addHelpOption();
+    cli.addVersionOption();
+    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide или quit", "[command]");
+    QCommandLineOption windowed("windowed", "Открыть в окне, а не на весь экран");
+    QCommandLineOption screenshot("screenshot", "Сохранить снимок интерфейса в файл и выйти", "file");
+    QCommandLineOption size("size", "Размер окна для --screenshot, например 1920x1080", "WxH", "1920x1080");
+    QCommandLineOption delay("delay", "Пауза перед снимком, мс", "ms", "1800");
+    QCommandLineOption view("view", "Экран при запуске: start, apps, settings, edit", "name", "start");
+    QCommandLineOption dry("dry-run", "Не запускать приложения, только писать в журнал");
+    QCommandLineOption actions("actions", "Для --screenshot: действия до снимка, например \"click:300,400;wait:400;rclick:300,400;drag:300,400,900,400;type:fir;key:esc\"", "list");
+    cli.addOptions({ windowed, screenshot, size, delay, view, dry, actions });
+    cli.process(app);
+
+    Shell *shell = Shell::instance();
+    shell->setWindowed(cli.isSet(windowed) || shot);
+    shell->setStartView(cli.value(view));
+    Launcher::instance()->setDryRun(cli.isSet(dry) || shot);
+
+    if (!shot) {
+        const QString cmd = cli.positionalArguments().value(0, "toggle");
+        if (!shell->listenOrForward(cmd)) return 0; // оболочка уже запущена — команда передана ей
+        if (cmd == "quit" || cmd == "hide") return 0;
+    }
+
+    for (const char *f : { ":/qt/qml/Tessera/fonts/OpenSans-300.ttf", ":/qt/qml/Tessera/fonts/OpenSans-400.ttf", ":/qt/qml/Tessera/fonts/OpenSans-600.ttf" })
+        QFontDatabase::addApplicationFont(QString::fromLatin1(f));
+    Icons::setupTheme();
+
+    // Общие объекты ядра: QML видит те же экземпляры, что и C++
+    qmlRegisterSingletonInstance("Tessera", 1, 0, "Apps", AppModel::instance());
+    qmlRegisterSingletonInstance("Tessera", 1, 0, "Icons", Icons::instance());
+    qmlRegisterSingletonInstance("Tessera", 1, 0, "Launcher", Launcher::instance());
+    qmlRegisterSingletonInstance("Tessera", 1, 0, "Store", Store::instance());
+    qmlRegisterSingletonInstance("Tessera", 1, 0, "Sys", SysInfo::instance());
+    qmlRegisterSingletonInstance("Tessera", 1, 0, "Media", Media::instance());
+    qmlRegisterSingletonInstance("Tessera", 1, 0, "Shell", shell);
+    qmlRegisterSingletonInstance("Tessera", 1, 0, "Live", LiveData::instance());
+
+    QQmlApplicationEngine engine;
+    engine.addImageProvider("icon", new IconProvider);
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
+    engine.loadFromModule("Tessera", "Main");
+    if (engine.rootObjects().isEmpty()) return 1;
+
+    if (shot) {
+        auto *win = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        const QStringList wh = cli.value(size).split('x');
+        win->resize(wh.value(0).toInt(), wh.value(1).toInt());
+        const QString out = cli.value(screenshot);
+        // Сценарий ввода для проверок без экрана
+        int t = 900;
+        for (const QString &step : cli.value(actions).split(';', Qt::SkipEmptyParts)) {
+            const QString kind = step.section(':', 0, 0), arg = step.section(':', 1);
+            const QStringList n = arg.split(',');
+            if (kind == "wait") { t += arg.toInt(); continue; }
+            QTimer::singleShot(t, &app, [win, kind, arg, n] {
+                auto mouse = [win](QEvent::Type type, QPointF p, Qt::MouseButton b, Qt::MouseButtons bs) {
+                    QMouseEvent e(type, p, win->mapToGlobal(p), b, bs, Qt::NoModifier);
+                    QCoreApplication::sendEvent(win, &e);
+                };
+                if (kind == "click" || kind == "rclick") {
+                    const QPointF p(n.value(0).toDouble(), n.value(1).toDouble());
+                    const Qt::MouseButton b = kind == "click" ? Qt::LeftButton : Qt::RightButton;
+                    mouse(QEvent::MouseMove, p, Qt::NoButton, Qt::NoButton);
+                    mouse(QEvent::MouseButtonPress, p, b, b);
+                    mouse(QEvent::MouseButtonRelease, p, b, Qt::NoButton);
+                } else if (kind == "move") {
+                    mouse(QEvent::MouseMove, QPointF(n.value(0).toDouble(), n.value(1).toDouble()), Qt::NoButton, Qt::NoButton);
+                } else if (kind == "press") {
+                    const QPointF p(n.value(0).toDouble(), n.value(1).toDouble());
+                    mouse(QEvent::MouseMove, p, Qt::NoButton, Qt::NoButton);
+                    mouse(QEvent::MouseButtonPress, p, Qt::LeftButton, Qt::LeftButton);
+                } else if (kind == "drag") {
+                    const QPointF a(n.value(0).toDouble(), n.value(1).toDouble()), b(n.value(2).toDouble(), n.value(3).toDouble());
+                    mouse(QEvent::MouseMove, a, Qt::NoButton, Qt::NoButton);
+                    mouse(QEvent::MouseButtonPress, a, Qt::LeftButton, Qt::LeftButton);
+                    for (int i = 1; i <= 12; ++i) mouse(QEvent::MouseMove, a + (b - a) * i / 12.0, Qt::NoButton, Qt::LeftButton);
+                    mouse(QEvent::MouseButtonRelease, b, Qt::LeftButton, Qt::NoButton);
+                } else if (kind == "type") {
+                    for (const QChar c : arg) {
+                        QKeyEvent d(QEvent::KeyPress, 0, Qt::NoModifier, QString(c));
+                        QCoreApplication::sendEvent(win, &d);
+                        QKeyEvent u(QEvent::KeyRelease, 0, Qt::NoModifier, QString(c));
+                        QCoreApplication::sendEvent(win, &u);
+                    }
+                } else if (kind == "key") {
+                    const int k = arg == "esc" ? Qt::Key_Escape : arg == "enter" ? Qt::Key_Return : 0;
+                    QKeyEvent d(QEvent::KeyPress, k, Qt::NoModifier);
+                    QCoreApplication::sendEvent(win, &d);
+                }
+            });
+            t += 120;
+        }
+        QTimer::singleShot(qMax(t + 600, cli.value(delay).toInt()), &app, [win, out] {
+            const QImage img = win->grabWindow();
+            const bool ok = img.save(out);
+            fprintf(stderr, "%s %s (%dx%d)\n", ok ? "saved" : "FAILED", qPrintable(out), img.width(), img.height());
+            QCoreApplication::exit(ok ? 0 : 2);
+        });
+    }
+
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, [] { Store::instance()->flush(); });
+    return app.exec();
+}

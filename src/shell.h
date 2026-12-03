@@ -1,0 +1,35 @@
+#pragma once
+#include <QLocalServer>
+#include <QObject>
+#include <QtQml/qqmlregistration.h>
+#include "singleton.h"
+
+// Один экземпляр оболочки. Повторный запуск `tessera-shell` (например, по клавише Super) показывает или прячет Пуск.
+class Shell : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(QString version READ version CONSTANT)
+    Q_PROPERTY(bool windowed READ windowed CONSTANT)
+    Q_PROPERTY(QString startView READ startView CONSTANT)
+public:
+    TESSERA_SINGLETON(Shell)
+    static QString socketName();
+    // true — мы первый экземпляр; false — команда отправлена работающей оболочке
+    bool listenOrForward(const QString &command);
+    QString version() const { return QStringLiteral(TESSERA_VERSION); }
+    bool windowed() const { return m_windowed; }
+    void setWindowed(bool w) { m_windowed = w; }
+    QString startView() const { return m_startView; }
+    void setStartView(const QString &v) { m_startView = v; }
+    Q_INVOKABLE void quit();
+
+signals:
+    void toggleRequested();
+    void showRequested();
+    void hideRequested();
+
+private:
+    QLocalServer m_server;
+    bool m_windowed = false;
+    QString m_startView = "start";
+};

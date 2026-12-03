@@ -1,0 +1,28 @@
+Source: tessera-shell
+Section: x11
+Priority: optional
+Maintainer: systemdfan-0 <353041342+systemdfan-0@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               ninja-build,
+               qt6-base-dev,
+               qt6-declarative-dev,
+               qt6-svg-dev
+Standards-Version: 4.7.0
+Homepage: https://github.com/systemdfan-0/tessera
+Rules-Requires-Root: no
+
+Package: tessera-shell
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends},
+         qml6-module-qtquick,
+         qml6-module-qtquick-window,
+         qml6-module-qtquick-shapes,
+         qml6-module-qtqml-workerscript,
+         qt6-svg-plugins,
+         hicolor-icon-theme
+Recommends: xdg-utils
+Description: tile-based start screen with live tiles
+ Tessera is a full-screen start screen for Linux desktops inspired by the
+ Metro design language: groups of resizable tiles, live tiles for clock,
+ photos, music and system load, and an all-apps view with instant search.

@@ -1,0 +1,31 @@
+# Maintainer: systemdfan-0 <353041342+systemdfan-0@users.noreply.github.com>
+pkgname=tessera-shell-git
+pkgver=0.1.0.r0.g0000000
+pkgrel=1
+pkgdesc="Tile-based start screen with live tiles for Linux desktops (Metro-inspired, development version)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/systemdfan-0/tessera"
+license=('MIT' 'OFL-1.1')
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'hicolor-icon-theme' 'gcc-libs' 'glibc')
+makedepends=('git' 'cmake' 'ninja')
+optdepends=('xdg-utils: open folders from folder tiles')
+provides=('tessera-shell')
+conflicts=('tessera-shell')
+source=("tessera::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd tessera
+  git describe --long --tags 2>/dev/null | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g' ||
+    printf "0.1.0.r%s.g%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cmake -S tessera -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 tessera/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

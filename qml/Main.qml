@@ -1,0 +1,458 @@
+import QtQuick
+import QtQuick.Window
+import Tessera
+import "Pack.js" as Pack
+
+Window {
+    id: win
+    width: 1600
+    height: 900
+    visible: true
+    title: "Tessera"
+    color: Theme.bg
+    flags: Shell.windowed ? Qt.Window : (Qt.Window | Qt.FramelessWindowHint)
+    visibility: Shell.windowed ? Window.Windowed : Window.FullScreen
+
+    // start | apps
+    property string view: Shell.startView === "apps" ? "apps" : "start"
+    property bool editing: Shell.startView === "edit"
+    property string selectedKey: ""
+    property string selectedApp: ""
+    property bool settingsOpen: Shell.startView === "settings"
+    property var groups: []
+    readonly property real scale: Math.max(0.7, Math.min(1.6, height / 1080))
+
+    Behavior on color { ColorAnimation { duration: 400 } }
+
+    // ---------- данные ----------
+    function makeDefaultLayout() {
+        const g1 = [{ key: Pack.uid(), type: "clock", size: "wide" }, { key: Pack.uid(), type: "photos", size: "large" },
+                    { key: Pack.uid(), type: "music", size: "wide" }, { key: Pack.uid(), type: "system", size: "medium" },
+                    { key: Pack.uid(), type: "folder", folder: "downloads", size: "medium" }]
+        const picks = [
+            ["firefox", "org.mozilla.firefox", "chromium", "google-chrome", "brave-browser", "org.gnome.Epiphany", "zen", "vivaldi-stable"],
+            ["org.gnome.Nautilus", "org.kde.dolphin", "nemo", "thunar", "pcmanfm"],
+            ["org.gnome.Console", "org.gnome.Ptyxis", "org.gnome.Terminal", "org.kde.konsole", "kitty", "Alacritty", "foot"],
+            ["org.gnome.Settings", "gnome-control-center", "systemsettings", "org.kde.systemsettings"],
+            ["org.telegram.desktop", "telegramdesktop", "discord", "vesktop"],
+            ["code", "code-oss", "visual-studio-code", "codium", "dev.zed.Zed", "org.kde.kate", "org.gnome.TextEditor"],
+            ["steam", "com.valvesoftware.Steam", "lutris"],
+            ["org.gnome.Calculator", "org.kde.kcalc"],
+            ["org.gnome.Software", "org.kde.discover", "octopi"],
+            ["spotify", "com.spotify.Client", "org.gnome.Music", "rhythmbox", "elisa"],
+            ["blender", "org.blender.Blender", "gimp", "org.gimp.GIMP", "org.kde.krita", "inkscape"],
+            ["obs", "com.obsproject.Studio", "vlc", "mpv", "org.gnome.Totem"]
+        ]
+        const sizes = ["wide", "medium", "medium", "small", "medium", "medium", "wide", "small", "small", "medium", "medium", "medium"]
+        const g2 = []
+        for (let i = 0; i < picks.length; i++) {
+            const id = Apps.firstOf(picks[i])
+            if (id) g2.push({ key: Pack.uid(), type: "app", appId: id, size: sizes[i] })
+        }
+        // Если набор маленький — добавим что найдётся
+        if (g2.length < 6) {
+            const more = Apps.all()
+            for (let k = 0; k < more.length && g2.length < 8; k++)
+                if (!g2.some(t => t.appId === more[k].appId)) g2.push({ key: Pack.uid(), type: "app", appId: more[k].appId, size: "medium" })
+        }
+        return [{ title: "Главное", tiles: g1 }, { title: "Приложения", tiles: g2 }]
+    }
+    function loadGroups() {
+        let g = Store.groups
+        if (!g || g.length === 0) g = makeDefaultLayout()
+        // убираем плитки удалённых приложений
+        for (const grp of g) {
+            for (const t of grp.tiles) if (t.type === "stack") t.tiles = (t.tiles || []).filter(x => Apps.has(x.appId))
+            grp.tiles = grp.tiles.filter(t => (t.type !== "app" || Apps.has(t.appId)) && (t.type !== "stack" || t.tiles.length > 0))
+        }
+        groups = g.filter(grp => grp.tiles.length > 0)
+    }
+    function commit(g) {
+        groups = g.filter(grp => grp.tiles.length > 0)
+        Store.setGroups(groups)
+    }
+    function clone() { return JSON.parse(JSON.stringify(groups)) }
+    function findTile(key) {
+        for (let gi = 0; gi < groups.length; gi++)
+            for (let ti = 0; ti < groups[gi].tiles.length; ti++)
+                if (groups[gi].tiles[ti].key === key) return { g: gi, t: ti, tile: groups[gi].tiles[ti] }
+        return null
+    }
+    function isPinned(appId) {
+        for (const grp of groups) for (const t of grp.tiles) {
+            if (t.type === "app" && t.appId === appId) return true
+            if (t.type === "stack" && (t.tiles || []).some(x => x.appId === appId)) return true
+        }
+        return false
+    }
+    function pin(appId) {
+        if (isPinned(appId)) return
+        const g = clone()
+        if (g.length === 0) g.push({ title: "", tiles: [] })
+        g[g.length - 1].tiles.push({ key: Pack.uid(), type: "app", appId: appId, size: "medium" })
+        commit(g)
+    }
+    function unpinApp(appId) {
+        const g = clone()
+        for (const grp of g) {
+            for (const t of grp.tiles) if (t.type === "stack") t.tiles = t.tiles.filter(x => x.appId !== appId)
+            grp.tiles = grp.tiles.filter(t => !(t.type === "app" && t.appId === appId) && !(t.type === "stack" && t.tiles.length === 0))
+        }
+        commit(g)
+    }
+    function unpin(key) {
+        const g = clone()
+        for (const grp of g) grp.tiles = grp.tiles.filter(t => t.key !== key)
+        selectedKey = ""
+        commit(g)
+    }
+    function resize(key, size) {
+        const g = clone(), f = findTile(key)
+        if (!f) return
+        g[f.g].tiles[f.t].size = size
+        commit(g)
+    }
+    function toggleLive(key) {
+        const g = clone(), f = findTile(key)
+        if (!f) return
+        g[f.g].tiles[f.t].still = !g[f.g].tiles[f.t].still
+        commit(g)
+    }
+    function move(key, toGroup, toIndex) {
+        const g = clone(), f = findTile(key)
+        if (!f) return
+        const tile = g[f.g].tiles.splice(f.t, 1)[0]
+        if (toGroup >= g.length) { g.push({ title: "", tiles: [tile] }) }
+        else {
+            if (toGroup === f.g && toIndex > f.t) toIndex--
+            g[toGroup].tiles.splice(Math.max(0, Math.min(toIndex, g[toGroup].tiles.length)), 0, tile)
+        }
+        commit(g)
+    }
+    // ---------- папки ----------
+    function merge(key, targetKey) {
+        const g = clone(), a = findTile(key), b = findTile(targetKey)
+        if (!a || !b || key === targetKey) return
+        const dragged = g[a.g].tiles[a.t]
+        const target = g[b.g].tiles[b.t]
+        const item = { key: dragged.key, type: "app", appId: dragged.appId, size: "medium" }
+        if (target.type === "stack") target.tiles.push(item)
+        else g[b.g].tiles[b.t] = { key: Pack.uid(), type: "stack", title: "", size: target.size === "wide" ? "wide" : "medium",
+                                   tiles: [{ key: target.key, type: "app", appId: target.appId, size: "medium" }, item] }
+        g[a.g].tiles.splice(g[a.g].tiles.indexOf(dragged), 1)
+        commit(g)
+    }
+    function takeOut(stackKey, tileKey) {
+        const g = clone(), f = findTile(stackKey)
+        if (!f) return
+        const st = g[f.g].tiles[f.t]
+        const idx = st.tiles.findIndex(x => x.key === tileKey)
+        if (idx < 0) return
+        const item = st.tiles.splice(idx, 1)[0]
+        g[f.g].tiles.splice(f.t + 1, 0, item)
+        if (st.tiles.length === 1) { g[f.g].tiles[f.t] = st.tiles[0]; stackPanel.close() }
+        commit(g)
+        if (stackPanel.shown) { const n = findTile(stackKey); if (n) stackPanel.stack = n.tile }
+    }
+    function ungroup(stackKey) {
+        const g = clone(), f = findTile(stackKey)
+        if (!f) return
+        const st = g[f.g].tiles[f.t]
+        g[f.g].tiles.splice(f.t, 1, ...st.tiles)
+        selectedKey = ""
+        commit(g)
+    }
+    function renameStack(stackKey, title) {
+        const g = clone(), f = findTile(stackKey)
+        if (!f) return
+        g[f.g].tiles[f.t].title = title
+        commit(g)
+    }
+
+    function renameGroup(gi, title) {
+        const g = clone()
+        if (!g[gi]) return
+        g[gi].title = title
+        commit(g)
+    }
+    function resetLayout() { commit(makeDefaultLayout()) }
+
+    Component.onCompleted: {
+        loadGroups()
+        if (Store.firstRun) Store.setGroups(groups)
+        startView.enter()
+    }
+    Connections {
+        target: Apps
+        function onReloaded() { win.loadGroups() }
+    }
+
+    // ---------- показать / спрятать ----------
+    property bool launching: false
+    function showShell() {
+        splash.reset(); launching = false
+        if (!win.visible) {
+            win.visible = true
+            view = "start"
+            startView.enter()
+        }
+        win.raise()
+        win.requestActivate()
+        rootFocus.forceActiveFocus()
+    }
+    function hideShell() {
+        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; stackPanel.stack = null
+        if (Shell.windowed) { view = "start"; startView.enter(); return }
+        win.visible = false
+        view = "start"
+        appsView.clear()
+    }
+    Connections {
+        target: Shell
+        function onToggleRequested() { if (win.visible && win.active) win.hideShell(); else win.showShell() }
+        function onShowRequested() { win.showShell() }
+        function onHideRequested() { win.hideShell() }
+    }
+    // Запуск: плитка разворачивается на весь экран цветом приложения, как заставка в Windows 8
+    function launchApp(appId, rect) {
+        if (launching) return
+        launching = true
+        const app = Apps.get(appId)
+        splash.appId = appId
+        splash.color = Theme.tileColor({ type: "app", appId: appId })
+        splash.icon = app.iconName || ""
+        const r = rect || Qt.rect(win.width / 2 - 60 * scale, win.height / 2 - 60 * scale, 120 * scale, 120 * scale)
+        splash.from = r
+        startView.leave()
+        splash.play()
+    }
+    function finishLaunch() {
+        Launcher.launch(splash.appId)
+        launching = false
+        if (Store.settings.hideAfterLaunch !== false && !Shell.windowed) { hideShell(); splash.reset() }
+        else { splash.fadeOut(); startView.enter() }
+    }
+    function openFolder(kind) { Launcher.openPath(Launcher.folder(kind)); if (Store.settings.hideAfterLaunch !== false) hideShell() }
+    property alias startView: startView
+
+    // ---------- сцена ----------
+    Backdrop { anchors.fill: parent; offset: startView.scrollX; visible: Theme.pattern }
+
+    FocusScope {
+        id: rootFocus
+        anchors.fill: parent
+        focus: true
+
+        Keys.onPressed: (e) => {
+            if (e.key === Qt.Key_Escape) {
+                if (stackPanel.shown) stackPanel.close()
+                else if (win.settingsOpen) win.settingsOpen = false
+                else if (win.selectedKey || win.selectedApp) { win.selectedKey = ""; win.selectedApp = "" }
+                else if (win.editing) win.editing = false
+                else if (win.view === "apps") { win.view = "start"; appsView.clear() }
+                else win.hideShell()
+                e.accepted = true
+                return
+            }
+            // Как в Windows 8: начали печатать на Пуске — сразу поиск
+            if (win.view === "start" && e.text.length === 1 && e.text.trim().length === 1 && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
+                win.view = "apps"
+                appsView.startSearch(e.text)
+                e.accepted = true
+            }
+        }
+
+        // Заголовок
+        Text {
+            id: header
+            x: 120 * win.scale
+            y: 46 * win.scale
+            text: win.view === "apps" ? "Приложения" : "Пуск"
+            color: Theme.fg
+            font.family: Theme.font
+            font.weight: Font.Light
+            font.pixelSize: 56 * win.scale
+            opacity: win.launching ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+        }
+
+        UserMenu {
+            id: userMenu
+            anchors.right: parent.right
+            anchors.rightMargin: 60 * win.scale
+            y: 52 * win.scale
+            uiScale: win.scale
+            visible: opacity > 0
+            opacity: win.view === "start" ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+            onPersonalize: win.settingsOpen = true
+        }
+
+        StartView {
+            id: startView
+            anchors.fill: parent
+            anchors.topMargin: 150 * win.scale
+            anchors.bottomMargin: 96 * win.scale
+            uiScale: win.scale
+            groups: win.groups
+            editing: win.editing
+            selectedKey: win.selectedKey
+            moreTiles: Theme.moreTiles
+            opacity: win.view === "start" ? 1 : 0
+            enabled: win.view === "start"
+            transform: Translate { y: win.view === "start" ? 0 : -win.height * 0.35; Behavior on y { NumberAnimation { duration: 520; easing.type: Theme.easeOut } } }
+            Behavior on opacity { NumberAnimation { duration: 320 } }
+            onActivated: (tile, rect) => {
+                if (win.editing) { win.selectedKey = win.selectedKey === tile.key ? "" : tile.key; return }
+                if (tile.type === "app") win.launchApp(tile.appId, rect)
+                else if (tile.type === "stack") stackPanel.open(tile, rect)
+                else if (tile.type === "folder") win.openFolder(tile.folder)
+                else if (tile.type === "music") Media.playPause()
+            }
+            onContextRequested: (tile) => { win.editing = true; win.selectedKey = tile.key }
+            onMoved: (key, g, i) => win.move(key, g, i)
+            onMerged: (key, target) => win.merge(key, target)
+            onRenamed: (gi, title) => win.renameGroup(gi, title)
+            onBackgroundClicked: { win.selectedKey = ""; if (win.editing) win.editing = false }
+        }
+
+        AppsView {
+            id: appsView
+            anchors.fill: parent
+            anchors.topMargin: 150 * win.scale
+            anchors.bottomMargin: 96 * win.scale
+            uiScale: win.scale
+            shown: win.view === "apps"
+            selectedApp: win.selectedApp
+            pinnedCheck: function (id) { return win.isPinned(id) }
+            onLaunch: (appId) => { win.selectedApp = ""; win.launchApp(appId) }
+            onContextRequested: (appId) => win.selectedApp = (win.selectedApp === appId ? "" : appId)
+            onBack: { win.view = "start"; appsView.clear() }
+            onDone: { if (Store.settings.hideAfterLaunch !== false && !Shell.windowed) win.hideShell(); else { win.view = "start"; appsView.clear(); startView.enter() } }
+        }
+
+        // Стрелка вниз/вверх, как в Windows 8.1
+        RoundButton {
+            x: 120 * win.scale
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 34 * win.scale
+            size: 38 * win.scale
+            glyph: win.view === "apps" ? "M6 13l6-6 6 6" : "M6 9l6 6 6-6"
+            label: win.view === "apps" ? "" : ""
+            visible: !win.editing && !win.selectedApp
+            accessibleName: win.view === "apps" ? "К начальному экрану" : "Все приложения"
+            onClicked: {
+                if (win.view === "apps") { win.view = "start"; appsView.clear() }
+                else win.view = "apps"
+            }
+        }
+    }
+
+    // Панель команд снизу
+    AppBar {
+        id: appBar
+        anchors.left: parent.left
+        anchors.right: parent.right
+        uiScale: win.scale
+        shown: (win.view === "start" && win.editing) || (win.view === "apps" && win.selectedApp !== "")
+        commands: {
+            if (win.view === "apps" && win.selectedApp) {
+                const pinned = win.isPinned(win.selectedApp)
+                return [{ id: "pinapp", text: pinned ? "Открепить от начального экрана" : "Закрепить на начальном экране", glyph: pinned ? "unpin" : "pin" },
+                        { id: "open", text: "Открыть", glyph: "open" }]
+            }
+            const f = win.findTile(win.selectedKey)
+            if (!f) return [{ id: "done", text: "Готово", glyph: "check", right: true }]
+            const out = [{ id: "unpin", text: "Открепить", glyph: "unpin" }]
+            const sizes = Pack.sizesFor(f.tile.type)
+            out.push({ id: "size", text: "Размер: " + Pack.sizeName(f.tile.size).toLowerCase(), glyph: "resize", menu: sizes.map(s => ({ id: "size:" + s, text: Pack.sizeName(s), checked: s === f.tile.size })) })
+            if (f.tile.type === "stack") out.push({ id: "ungroup", text: "Разобрать папку", glyph: "open" })
+            if (f.tile.type !== "app" && f.tile.type !== "folder" && f.tile.type !== "stack")
+                out.push({ id: "live", text: f.tile.still ? "Включить живую плитку" : "Выключить живую плитку", glyph: "live" })
+            out.push({ id: "done", text: "Готово", glyph: "check", right: true })
+            return out
+        }
+        onCommand: (id) => {
+            if (id === "done") { win.editing = false; win.selectedKey = "" }
+            else if (id === "unpin") win.unpin(win.selectedKey)
+            else if (id === "live") win.toggleLive(win.selectedKey)
+            else if (id === "ungroup") win.ungroup(win.selectedKey)
+            else if (id.startsWith("size:")) win.resize(win.selectedKey, id.slice(5))
+            else if (id === "pinapp") { if (win.isPinned(win.selectedApp)) win.unpinApp(win.selectedApp); else win.pin(win.selectedApp); win.selectedApp = "" }
+            else if (id === "open") { const a = win.selectedApp; win.selectedApp = ""; win.launchApp(a) }
+        }
+    }
+
+    StackPanel {
+        id: stackPanel
+        z: 800
+        uiScale: win.scale
+        onLaunch: (appId, r) => { stackPanel.close(); win.launchApp(appId, r) }
+        onTakeOut: (sk, tk) => win.takeOut(sk, tk)
+        onRename: (sk, title) => win.renameStack(sk, title)
+    }
+
+    // Заставка запуска
+    Rectangle {
+        id: splash
+        property string appId
+        property string icon
+        property rect from: Qt.rect(0, 0, 0, 0)
+        z: 950
+        visible: false
+        function play() {
+            x = from.x; y = from.y; width = from.width; height = from.height
+            opacity = 1; ico.scale = 0.6; ico.opacity = 0
+            visible = true
+            grow.restart()
+        }
+        function reset() { grow.stop(); out.stop(); visible = false }
+        function fadeOut() { out.restart() }
+        Image {
+            id: ico
+            anchors.centerIn: parent
+            width: 128 * win.scale; height: width
+            sourceSize: Qt.size(256, 256)
+            source: splash.icon ? Theme.iconUrl(splash.icon) : ""
+            mipmap: true
+        }
+        SequentialAnimation {
+            id: grow
+            ParallelAnimation {
+                NumberAnimation { target: splash; property: "x"; to: 0; duration: 420; easing.type: Easing.OutQuint }
+                NumberAnimation { target: splash; property: "y"; to: 0; duration: 420; easing.type: Easing.OutQuint }
+                NumberAnimation { target: splash; property: "width"; to: win.width; duration: 420; easing.type: Easing.OutQuint }
+                NumberAnimation { target: splash; property: "height"; to: win.height; duration: 420; easing.type: Easing.OutQuint }
+                SequentialAnimation {
+                    PauseAnimation { duration: 120 }
+                    ParallelAnimation {
+                        NumberAnimation { target: ico; property: "opacity"; to: 1; duration: 260 }
+                        NumberAnimation { target: ico; property: "scale"; to: 1; duration: 420; easing.type: Easing.OutBack }
+                    }
+                }
+            }
+            PauseAnimation { duration: 260 }
+            ScriptAction { script: win.finishLaunch() }
+        }
+        NumberAnimation { id: out; target: splash; property: "opacity"; to: 0; duration: 300; onFinished: splash.visible = false }
+    }
+
+    SettingsPane {
+        id: settings
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: Math.min(parent.width, 420 * win.scale)
+        x: win.settingsOpen ? parent.width - width : parent.width
+        visible: x < parent.width
+        uiScale: win.scale
+        Behavior on x { NumberAnimation { duration: 380; easing.type: Theme.easeOut } }
+        onClose: win.settingsOpen = false
+        onReset: win.resetLayout()
+    }
+
+    onActiveChanged: {
+        Sys.active = win.visible && win.active || Shell.windowed
+        Media.active = Sys.active
+    }
+    Component.onDestruction: Store.flush()
+}

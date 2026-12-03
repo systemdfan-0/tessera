@@ -1,0 +1,6 @@
+build/
+/pkg/
+/src/*.user
+*.pkg.tar.zst
+*.rpm
+*.deb
