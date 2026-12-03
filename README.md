@@ -31,6 +31,8 @@
 
 ## Установка
 
+Готовые пакеты для Arch, Fedora и Debian/Ubuntu лежат в [релизах](https://github.com/systemdfan-0/tessera/releases/latest).
+
 ### Arch Linux и производные
 
 ```bash
