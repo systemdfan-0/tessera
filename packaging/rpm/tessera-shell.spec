@@ -1,5 +1,5 @@
 Name:           tessera-shell
-Version:        0.1.0
+Version:        0.1.1
 Release:        1%{?dist}
 Summary:        Tile-based start screen with live tiles (Metro-inspired)
 License:        MIT AND OFL-1.1
@@ -46,5 +46,8 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.systemdfan.
 %{_metainfodir}/io.github.systemdfan.Tessera.metainfo.xml
 
 %changelog
+* Fri Dec 04 2026 systemdfan-0 <353041342+systemdfan-0@users.noreply.github.com> - 0.1.1-1
+- Fix start on Qt 6.8, add smoke tests
+
 * Fri Dec 04 2026 systemdfan-0 <353041342+systemdfan-0@users.noreply.github.com> - 0.1.0-1
 - First release

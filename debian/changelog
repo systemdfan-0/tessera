@@ -1,3 +1,10 @@
+tessera-shell (0.1.1-1) unstable; urgency=medium
+
+  * Fix start on Qt 6.8 (ambiguous Tessera module).
+  * Add smoke tests.
+
+ -- systemdfan-0 <353041342+systemdfan-0@users.noreply.github.com>  Fri, 04 Dec 2026 02:00:00 +0500
+
 tessera-shell (0.1.0-1) unstable; urgency=medium
 
   * First release.

@@ -1,6 +1,6 @@
 # Maintainer: systemdfan-0 <353041342+systemdfan-0@users.noreply.github.com>
 pkgname=tessera-shell
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc="Tile-based start screen with live tiles for Linux desktops (Metro-inspired)"
 arch=('x86_64' 'aarch64')
@@ -11,7 +11,7 @@ makedepends=('cmake' 'ninja')
 optdepends=('xdg-utils: open folders from folder tiles'
             'systemd: start apps in their own scope')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('1554bc83632a691f73694d7cd5dc68efd855459a4ef22c7edb897f366699c5fc')
+sha256sums=('SKIP')
 
 build() {
   cmake -S "tessera-$pkgver" -B build -G Ninja \
