@@ -34,6 +34,7 @@ and system load, and an all-apps view with instant search.
 %cmake_install
 
 %check
+%ctest
 desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.systemdfan.Tessera.desktop
 
 %files

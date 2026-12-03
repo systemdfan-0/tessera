@@ -11,7 +11,7 @@ makedepends=('cmake' 'ninja')
 optdepends=('xdg-utils: open folders from folder tiles'
             'systemd: start apps in their own scope')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('1554bc83632a691f73694d7cd5dc68efd855459a4ef22c7edb897f366699c5fc')
 
 build() {
   cmake -S "tessera-$pkgver" -B build -G Ninja \

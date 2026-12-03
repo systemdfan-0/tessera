@@ -64,3 +64,11 @@ install(FILES data/io.github.systemdfan.Tessera.desktop DESTINATION ${CMAKE_INST
 install(FILES data/io.github.systemdfan.Tessera.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES data/io.github.systemdfan.Tessera.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
 install(FILES fonts/OFL.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/tessera-shell RENAME OFL-OpenSans.txt)
+
+# Проверка, что программа запускается и QML-модуль собран (без экрана)
+include(CTest)
+if(BUILD_TESTING)
+    add_test(NAME tessera-version COMMAND tessera --version)
+    add_test(NAME tessera-screenshot COMMAND tessera --screenshot ${CMAKE_CURRENT_BINARY_DIR}/smoke.png --size 1280x720 --delay 800)
+    set_tests_properties(tessera-version tessera-screenshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;TESSERA_CONFIG=${CMAKE_CURRENT_BINARY_DIR}/smoke-layout.json")
+endif()
