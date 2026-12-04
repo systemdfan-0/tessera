@@ -4,7 +4,7 @@ project(tessera-shell VERSION 0.1.1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick DBus Network Svg)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick DBus Network Svg ShaderTools)
 qt_standard_project_setup(REQUIRES 6.5)
 
 include(GNUInstallDirs)
@@ -19,6 +19,7 @@ qt_add_executable(tessera
     src/media.cpp src/media.h
     src/shell.cpp src/shell.h
     src/livedata.cpp src/livedata.h
+    src/pixelart.cpp src/pixelart.h
 )
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -41,6 +42,8 @@ qt_add_qml_module(tessera
         qml/StackPanel.qml
         qml/Snow.qml
         qml/SnowCap.qml
+        qml/Wallpaper.qml
+        qml/Sounds.qml
         qml/tiles/AppTile.qml
         qml/tiles/ClockTile.qml
         qml/tiles/PhotosTile.qml
@@ -52,6 +55,16 @@ qt_add_qml_module(tessera
         fonts/OpenSans-300.ttf
         fonts/OpenSans-400.ttf
         fonts/OpenSans-600.ttf
+        data/sounds/start-open.wav
+        data/sounds/launch.wav
+        data/sounds/click.wav
+        data/sounds/apps.wav
+        data/sounds/edit.wav
+)
+
+qt_add_shaders(tessera "tessera_shaders"
+    PREFIX "/qt/qml/Tessera"
+    FILES shaders/ascii.frag
 )
 
 
@@ -71,5 +84,9 @@ include(CTest)
 if(BUILD_TESTING)
     add_test(NAME tessera-version COMMAND tessera --version)
     add_test(NAME tessera-screenshot COMMAND tessera --screenshot ${CMAKE_CURRENT_BINARY_DIR}/smoke.png --size 1280x720 --delay 800)
+    add_executable(pixelart-test tests/pixelart_test.cpp src/pixelart.cpp src/pixelart.h)
+    target_include_directories(pixelart-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(pixelart-test PRIVATE Qt6::Core Qt6::Gui Qt6::Quick)
+    add_test(NAME pixelart COMMAND pixelart-test)
     set_tests_properties(tessera-version tessera-screenshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;TESSERA_CONFIG=${CMAKE_CURRENT_BINARY_DIR}/smoke-layout.json")
 endif()

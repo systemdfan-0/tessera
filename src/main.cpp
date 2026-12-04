@@ -13,6 +13,7 @@
 
 #include "appmodel.h"
 #include "iconprovider.h"
+#include "pixelart.h"
 #include "media.h"
 #include "sysinfo.h"
 #include "launcher.h"
@@ -91,6 +92,7 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.addImageProvider("icon", new IconProvider);
+    engine.addImageProvider("pixelart", new PixelArtProvider);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("Tessera", "Main");
     if (engine.rootObjects().isEmpty()) return 1;

@@ -12,9 +12,11 @@ BuildRequires:  gcc-c++
 BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  qt6-qtsvg-devel
+BuildRequires:  qt6-qtshadertools-devel
 BuildRequires:  desktop-file-utils
 Requires:       qt6-qtdeclarative
 Requires:       qt6-qtsvg
+Requires:       qt6-qtmultimedia
 Requires:       hicolor-icon-theme
 Recommends:     xdg-utils
 

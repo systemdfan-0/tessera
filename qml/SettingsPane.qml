@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Dialogs
 import Tessera
 import Tessera.Core
 
@@ -56,6 +57,89 @@ Rectangle {
             }
         }
         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: tg.toggled(!tg.checked) }
+    }
+
+    // Выбор одного варианта из нескольких: ряд плашек
+    component Choice: Row {
+        id: ch
+        property var options: []
+        property string value
+        signal picked(string id)
+        spacing: 8 * pane.uiScale
+        Repeater {
+            model: ch.options
+            delegate: Rectangle {
+                required property var modelData
+                readonly property bool on: ch.value === modelData.id
+                width: (body.width - (ch.options.length - 1) * ch.spacing) / ch.options.length
+                height: 40 * pane.uiScale
+                color: on ? Theme.accent : "transparent"
+                border.width: on ? 0 : 1
+                border.color: Theme.faint
+                Text {
+                    anchors.centerIn: parent
+                    width: parent.width - 8 * pane.uiScale
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    text: modelData.name; color: Theme.fg
+                    font.family: Theme.font; font.pixelSize: 13 * pane.uiScale
+                }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: ch.picked(modelData.id) }
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: modelData.name
+                Accessible.checked: on
+            }
+        }
+    }
+
+    component Button: Rectangle {
+        id: btn
+        property string text
+        signal clicked()
+        width: btnText.implicitWidth + 32 * pane.uiScale
+        height: 38 * pane.uiScale
+        color: btnArea.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+        border.width: 2 * pane.uiScale
+        border.color: Theme.fg
+        Text { id: btnText; anchors.centerIn: parent; text: btn.text; color: Theme.fg; font.family: Theme.font; font.pixelSize: 14 * pane.uiScale }
+        MouseArea { id: btnArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: btn.clicked() }
+        Accessible.role: Accessible.Button
+        Accessible.name: text
+    }
+
+    // Ползунок Metro: тонкая полоса и прямоугольный бегунок
+    component Slider: Item {
+        id: sl
+        property real value: 0.5
+        signal moved(real v)
+        width: body.width
+        height: 36 * pane.uiScale
+        Rectangle { id: track; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6 * pane.uiScale; color: Theme.faint }
+        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: sl.value * parent.width; height: 6 * pane.uiScale; color: Theme.accent }
+        Rectangle {
+            x: sl.value * (parent.width - width)
+            anchors.verticalCenter: parent.verticalCenter
+            width: 12 * pane.uiScale; height: 26 * pane.uiScale; color: Theme.fg
+        }
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            function at(x) { sl.moved(Math.round(Math.max(0, Math.min(1, x / width)) * 20) / 20) }
+            onPressed: (m) => at(m.x)
+            onPositionChanged: (m) => { if (pressed) at(m.x) }
+        }
+        Accessible.role: Accessible.Slider
+    }
+
+    FileDialog {
+        id: pickImage
+        title: "Картинка для обоев"
+        nameFilters: ["Изображения (*.png *.jpg *.jpeg *.webp *.bmp)"]
+        onAccepted: {
+            const u = decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))
+            Store.set("wallpaperImage", u)
+            Store.set("wallpaper", "image")
+        }
     }
 
     component Heading: Text {
@@ -154,29 +238,71 @@ Rectangle {
             }
             Toggle { text: "Узор с параллаксом"; checked: Theme.pattern; onToggled: (v) => Store.set("pattern", v) }
 
-            Heading { text: "Снег" }
-            Row {
-                spacing: 8 * pane.uiScale
-                Repeater {
-                    model: [{ id: "auto", name: "20 дек — 10 янв" }, { id: "always", name: "Всегда" }, { id: "off", name: "Выключен" }]
-                    delegate: Rectangle {
-                        required property var modelData
-                        readonly property bool on: Theme.snowMode === modelData.id
-                        width: (body.width - 16 * pane.uiScale) / 3
-                        height: 40 * pane.uiScale
-                        color: on ? Theme.accent : "transparent"
-                        border.width: on ? 0 : 1
-                        border.color: Theme.faint
-                        Text {
-                            anchors.centerIn: parent
-                            text: modelData.name; color: Theme.fg
-                            font.family: Theme.font; font.pixelSize: 13 * pane.uiScale
-                        }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Store.set("snow", modelData.id) }
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: "Снег: " + modelData.name
-                    }
+            Heading { text: "Обои" }
+            Choice {
+                options: [{ id: "none", name: "Нет" }, { id: "image", name: "Картинка" }, { id: "pixel", name: "Пиксели" }, { id: "ascii", name: "ASCII" }]
+                value: Theme.wallpaper
+                onPicked: (id) => { if (id === "image" && !Theme.wallpaperImage) pickImage.open(); else Store.set("wallpaper", id) }
+            }
+            Column {
+                visible: Theme.wallpaper === "image" || (Theme.wallpaper === "ascii" && Theme.asciiSource === "image")
+                width: body.width
+                topPadding: 10 * pane.uiScale
+                spacing: 6 * pane.uiScale
+                Button { text: "Выбрать картинку…"; onClicked: pickImage.open() }
+                Text {
+                    width: body.width
+                    elide: Text.ElideMiddle
+                    text: Theme.wallpaperImage ? Theme.wallpaperImage.split("/").pop() : "Картинка не выбрана — показан пиксель-арт"
+                    color: Theme.dim
+                    font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
                 }
+            }
+            Column {
+                visible: Theme.wallpaper === "pixel" || (Theme.wallpaper === "ascii" && Theme.asciiSource === "pixel")
+                width: body.width
+                topPadding: 10 * pane.uiScale
+                spacing: 8 * pane.uiScale
+                Choice {
+                    options: [{ id: "mountains", name: "Горы" }, { id: "city", name: "Ночной город" }, { id: "forest", name: "Зимний лес" }]
+                    value: Theme.pixelScene
+                    onPicked: (id) => Store.set("pixelScene", id)
+                }
+                Button { text: "Другой вариант"; onClicked: Store.set("pixelSeed", Math.floor(Math.random() * 100000)) }
+            }
+            Column {
+                visible: Theme.wallpaper === "ascii"
+                width: body.width
+                topPadding: 10 * pane.uiScale
+                spacing: 8 * pane.uiScale
+                Text { text: "Из чего рисовать"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale }
+                Choice {
+                    options: [{ id: "pixel", name: "Пиксель-арт" }, { id: "image", name: "Картинка" }]
+                    value: Theme.asciiSource
+                    onPicked: (id) => Store.set("asciiSource", id)
+                }
+                Text { text: "Стиль"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale }
+                Choice {
+                    options: [{ id: "dots", name: "Точки" }, { id: "plain", name: "Символы" }, { id: "dense", name: "Плотно" }]
+                    value: Theme.asciiStyle
+                    onPicked: (id) => Store.set("asciiStyle", id)
+                }
+            }
+
+            Heading { text: "Снег" }
+            Choice {
+                options: [{ id: "auto", name: "20 дек — 10 янв" }, { id: "always", name: "Всегда" }, { id: "off", name: "Выключен" }]
+                value: Theme.snowMode
+                onPicked: (id) => Store.set("snow", id)
+            }
+
+            Heading { text: "Звуки" }
+            Toggle { text: "Звуки интерфейса"; checked: Store.settings.sounds !== false; onToggled: (v) => Store.set("sounds", v) }
+            Slider {
+                visible: Store.settings.sounds !== false
+                value: Store.settings.soundVolume !== undefined ? Store.settings.soundVolume : 0.5
+                onMoved: (v) => Store.set("soundVolume", v)
+                Accessible.name: "Громкость звуков"
             }
 
             Heading { text: "Плитки" }

@@ -24,6 +24,9 @@ Window {
     readonly property real scale: Math.max(0.7, Math.min(1.6, height / 1080))
 
     Behavior on color { ColorAnimation { duration: 400 } }
+    onViewChanged: if (view === "apps") sounds.play("apps")
+    onEditingChanged: if (editing) sounds.play("edit")
+    Sounds { id: sounds }
 
     // ---------- данные ----------
     function makeDefaultLayout() {
@@ -218,6 +221,7 @@ Window {
     function showShell() {
         splash.reset(); launching = false
         if (!win.visible) {
+            sounds.play("start-open")
             win.visible = true
             view = "start"
             startView.enter()
@@ -243,6 +247,7 @@ Window {
     function launchApp(appId, rect) {
         if (launching) return
         launching = true
+        sounds.play("launch")
         const app = Apps.get(appId)
         splash.appId = appId
         splash.color = Theme.tileColor({ type: "app", appId: appId })
@@ -262,8 +267,13 @@ Window {
     property alias startView: startView
 
     // ---------- сцена ----------
-    Backdrop { anchors.fill: parent; offset: startView.scrollX; visible: Theme.pattern }
     HoverHandler { id: hoverPt }
+    Loader {
+        anchors.fill: parent
+        active: Theme.wallpaper !== "none"
+        sourceComponent: Wallpaper { offset: startView.scrollX; uiScale: win.scale; pointer: hoverPt.point.position; glowOn: hoverPt.hovered; running: win.visible }
+    }
+    Backdrop { anchors.fill: parent; offset: startView.scrollX; visible: Theme.pattern && Theme.wallpaper === "none" }
     Loader {
         anchors.fill: parent
         active: Theme.snow
@@ -335,6 +345,7 @@ Window {
             transform: Translate { y: win.view === "start" ? 0 : -win.height * 0.35; Behavior on y { NumberAnimation { duration: 520; easing.type: Theme.easeOut } } }
             Behavior on opacity { NumberAnimation { duration: 320 } }
             onActivated: (tile, rect) => {
+                if (win.editing || tile.type !== "app") sounds.play("click")
                 if (win.editing) { win.selectedKey = win.selectedKey === tile.key ? "" : tile.key; return }
                 if (tile.type === "app") win.launchApp(tile.appId, rect)
                 else if (tile.type === "stack") stackPanel.open(tile, rect)

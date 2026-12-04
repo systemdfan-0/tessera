@@ -7,6 +7,7 @@ Build-Depends: debhelper-compat (= 13),
                ninja-build,
                qt6-base-dev,
                qt6-declarative-dev,
+               qt6-shadertools-dev,
                qt6-svg-dev
 Standards-Version: 4.7.0
 Homepage: https://github.com/systemdfan-0/tessera
@@ -19,6 +20,8 @@ Depends: ${shlibs:Depends}, ${misc:Depends},
          qml6-module-qtquick-window,
          qml6-module-qtquick-shapes,
          qml6-module-qtquick-particles,
+         qml6-module-qtquick-dialogs,
+         qml6-module-qtmultimedia,
          qml6-module-qtqml-workerscript,
          qt6-svg-plugins,
          hicolor-icon-theme

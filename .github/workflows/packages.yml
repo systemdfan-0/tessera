@@ -11,7 +11,7 @@ jobs:
     container: archlinux:latest
     steps:
       - uses: actions/checkout@v4
-      - run: pacman -Syu --noconfirm base-devel cmake ninja qt6-base qt6-declarative qt6-svg
+      - run: pacman -Syu --noconfirm base-devel cmake ninja qt6-base qt6-declarative qt6-svg qt6-shadertools qt6-multimedia
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
       - run: QT_QPA_PLATFORM=offscreen ./build/tessera-shell --version
 

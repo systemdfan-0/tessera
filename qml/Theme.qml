@@ -22,6 +22,14 @@ QtObject {
     readonly property bool iconColors: Store.settings.iconColors !== false
     readonly property bool moreTiles: Store.settings.moreTiles === true
 
+    // Обои: none | image | pixel | ascii
+    readonly property string wallpaper: Store.settings.wallpaper ? Store.settings.wallpaper : "none"
+    readonly property string wallpaperImage: Store.settings.wallpaperImage ? Store.settings.wallpaperImage : ""
+    readonly property string pixelScene: Store.settings.pixelScene ? Store.settings.pixelScene : "mountains"
+    readonly property int pixelSeed: Store.settings.pixelSeed !== undefined ? Store.settings.pixelSeed : 7
+    readonly property string asciiSource: Store.settings.asciiSource ? Store.settings.asciiSource : "pixel"
+    readonly property string asciiStyle: Store.settings.asciiStyle ? Store.settings.asciiStyle : "dots"
+
     // Новогодний снег: auto — с 20 декабря по 10 января
     readonly property string snowMode: Store.settings.snow ? Store.settings.snow : "auto"
     property date today: new Date()
