@@ -17,7 +17,8 @@ Rectangle {
         resize: "M4 10V4h6M20 14v6h-6M4 4l6 6M20 20l-6-6",
         live: "M5 15a7 7 0 0 1 14 0M8.5 15a3.5 3.5 0 0 1 7 0M12 15v.1",
         check: "M5 12.5l4.5 4.5L19 7.5",
-        open: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"
+        open: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
+        add: "M12 5v14M5 12h14"
     })
 
     height: 100 * uiScale
@@ -99,7 +100,7 @@ Rectangle {
                         text: "✓"; color: "#000000"
                         font.pixelSize: 15 * bar.uiScale
                     }
-                    MouseArea { id: mi; anchors.fill: parent; hoverEnabled: true; onClicked: { bar.openMenu = null; bar.command(modelData.id) } }
+                    MouseArea { id: mi; anchors.fill: parent; hoverEnabled: true; onClicked: { const id = modelData.id, b = bar; b.openMenu = null; b.command(id) } }
                 }
             }
         }
