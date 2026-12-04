@@ -154,6 +154,31 @@ Rectangle {
             }
             Toggle { text: "Узор с параллаксом"; checked: Theme.pattern; onToggled: (v) => Store.set("pattern", v) }
 
+            Heading { text: "Снег" }
+            Row {
+                spacing: 8 * pane.uiScale
+                Repeater {
+                    model: [{ id: "auto", name: "20 дек — 10 янв" }, { id: "always", name: "Всегда" }, { id: "off", name: "Выключен" }]
+                    delegate: Rectangle {
+                        required property var modelData
+                        readonly property bool on: Theme.snowMode === modelData.id
+                        width: (body.width - 16 * pane.uiScale) / 3
+                        height: 40 * pane.uiScale
+                        color: on ? Theme.accent : "transparent"
+                        border.width: on ? 0 : 1
+                        border.color: Theme.faint
+                        Text {
+                            anchors.centerIn: parent
+                            text: modelData.name; color: Theme.fg
+                            font.family: Theme.font; font.pixelSize: 13 * pane.uiScale
+                        }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Store.set("snow", modelData.id) }
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: "Снег: " + modelData.name
+                    }
+                }
+            }
+
             Heading { text: "Плитки" }
             Toggle { text: "Цвет плитки по иконке приложения"; checked: Theme.iconColors; onToggled: (v) => Store.set("iconColors", v) }
             Toggle { text: "Больше плиток на экране"; checked: Theme.moreTiles; onToggled: (v) => Store.set("moreTiles", v) }

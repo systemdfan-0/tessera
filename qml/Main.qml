@@ -176,6 +176,31 @@ Window {
         g[gi].title = title
         commit(g)
     }
+    // ---------- встроенные плитки ----------
+    readonly property var builtinTiles: [
+        { type: "clock", name: "Часы", size: "wide" },
+        { type: "photos", name: "Фотографии", size: "large" },
+        { type: "music", name: "Музыка", size: "wide" },
+        { type: "system", name: "Система", size: "medium" },
+        { type: "folder", folder: "downloads", name: "Загрузки", size: "medium" }
+    ]
+    function hasBuiltin(b) {
+        for (const grp of groups) for (const t of grp.tiles)
+            if (t.type === b.type && (b.type !== "folder" || t.folder === b.folder)) return true
+        return false
+    }
+    function addBuiltin(type, folder) {
+        const b = builtinTiles.find(x => x.type === type && (type !== "folder" || x.folder === folder))
+        if (!b || hasBuiltin(b)) return
+        const g = clone()
+        if (g.length === 0) g.push({ title: "", tiles: [] })
+        const t = { key: Pack.uid(), type: b.type, size: b.size }
+        if (b.folder) t.folder = b.folder
+        g[0].tiles.push(t)
+        commit(g)
+        selectedKey = t.key
+    }
+
     function resetLayout() { commit(makeDefaultLayout()) }
 
     Component.onCompleted: {
@@ -238,6 +263,12 @@ Window {
 
     // ---------- сцена ----------
     Backdrop { anchors.fill: parent; offset: startView.scrollX; visible: Theme.pattern }
+    HoverHandler { id: hoverPt }
+    Loader {
+        anchors.fill: parent
+        active: Theme.snow
+        sourceComponent: Snow { uiScale: win.scale; pointer: hoverPt.point.position; running: win.visible && !win.launching }
+    }
 
     FocusScope {
         id: rootFocus
@@ -349,6 +380,13 @@ Window {
         }
     }
 
+    // Ближний слой снега — поверх плиток, но под панелями
+    Loader {
+        anchors.fill: parent
+        active: Theme.snow
+        sourceComponent: Snow { front: true; uiScale: win.scale; pointer: hoverPt.point.position; running: win.visible && !win.launching }
+    }
+
     // Панель команд снизу
     AppBar {
         id: appBar
@@ -363,7 +401,15 @@ Window {
                         { id: "open", text: "Открыть", glyph: "open" }]
             }
             const f = win.findTile(win.selectedKey)
-            if (!f) return [{ id: "done", text: "Готово", glyph: "check", right: true }]
+            if (!f) {
+                const missing = win.builtinTiles.filter(b => !win.hasBuiltin(b))
+                const cmds = []
+                if (missing.length > 0)
+                    cmds.push({ id: "add", text: "Добавить плитку", glyph: "add",
+                                menu: missing.map(b => ({ id: "add:" + b.type + (b.folder ? ":" + b.folder : ""), text: b.name })) })
+                cmds.push({ id: "done", text: "Готово", glyph: "check", right: true })
+                return cmds
+            }
             const out = [{ id: "unpin", text: "Открепить", glyph: "unpin" }]
             const sizes = Pack.sizesFor(f.tile.type)
             out.push({ id: "size", text: "Размер: " + Pack.sizeName(f.tile.size).toLowerCase(), glyph: "resize", menu: sizes.map(s => ({ id: "size:" + s, text: Pack.sizeName(s), checked: s === f.tile.size })) })
@@ -378,6 +424,7 @@ Window {
             else if (id === "unpin") win.unpin(win.selectedKey)
             else if (id === "live") win.toggleLive(win.selectedKey)
             else if (id === "ungroup") win.ungroup(win.selectedKey)
+            else if (id.startsWith("add:")) { const p = id.split(":"); win.addBuiltin(p[1], p[2]) }
             else if (id.startsWith("size:")) win.resize(win.selectedKey, id.slice(5))
             else if (id === "pinapp") { if (win.isPinned(win.selectedApp)) win.unpinApp(win.selectedApp); else win.pin(win.selectedApp); win.selectedApp = "" }
             else if (id === "open") { const a = win.selectedApp; win.selectedApp = ""; win.launchApp(a) }

@@ -18,6 +18,7 @@ Depends: ${shlibs:Depends}, ${misc:Depends},
          qml6-module-qtquick,
          qml6-module-qtquick-window,
          qml6-module-qtquick-shapes,
+         qml6-module-qtquick-particles,
          qml6-module-qtqml-workerscript,
          qt6-svg-plugins,
          hicolor-icon-theme

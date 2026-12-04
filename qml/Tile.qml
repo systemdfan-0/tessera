@@ -13,6 +13,7 @@ Item {
     property real uiScale: 1
     property bool editing: false
     property bool selected: false
+    property bool capSnow: true
     readonly property bool live: !tile.still && Window.window && Window.window.visible
 
     signal activated()
@@ -36,6 +37,7 @@ Item {
         inAnim.restart()
     }
     function turnOut(delay) {
+        snowCap.shake()
         inAnim.stop()
         outAnim.delay = delay
         outAnim.restart()
@@ -106,6 +108,13 @@ Item {
             }
         }
 
+        SnowCap {
+            id: snowCap
+            width: parent.width
+            uiScale: root.uiScale
+            active: Theme.snow && root.capSnow
+        }
+
         // рамка при наведении
         Rectangle {
             anchors.fill: parent
@@ -163,6 +172,7 @@ Item {
             const d = Math.sqrt(dx * dx + dy * dy)
             if (d < 0.35) { root.press = 0.95; root.tiltA = 0 }
             else { root.tiltX = -dy; root.tiltY = dx; root.tiltA = 11 * Math.min(1, d); root.press = 0.985 }
+            snowCap.shake()
         }
         onPositionChanged: (m) => {
             if (drag.active) {

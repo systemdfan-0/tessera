@@ -39,6 +39,8 @@ qt_add_qml_module(tessera
         qml/RoundButton.qml
         qml/Backdrop.qml
         qml/StackPanel.qml
+        qml/Snow.qml
+        qml/SnowCap.qml
         qml/tiles/AppTile.qml
         qml/tiles/ClockTile.qml
         qml/tiles/PhotosTile.qml

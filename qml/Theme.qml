@@ -22,6 +22,13 @@ QtObject {
     readonly property bool iconColors: Store.settings.iconColors !== false
     readonly property bool moreTiles: Store.settings.moreTiles === true
 
+    // Новогодний снег: auto — с 20 декабря по 10 января
+    readonly property string snowMode: Store.settings.snow ? Store.settings.snow : "auto"
+    property date today: new Date()
+    property Timer dayTimer: Timer { interval: 3600000; running: true; repeat: true; onTriggered: theme.today = new Date() }
+    readonly property bool snowSeason: (today.getMonth() === 11 && today.getDate() >= 20) || (today.getMonth() === 0 && today.getDate() <= 10)
+    readonly property bool snow: snowMode === "always" || (snowMode === "auto" && snowSeason)
+
     readonly property color fg: "#FFFFFF"
     readonly property color dim: Qt.rgba(1, 1, 1, 0.62)
     readonly property color faint: Qt.rgba(1, 1, 1, 0.14)
