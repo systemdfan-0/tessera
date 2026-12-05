@@ -22,6 +22,7 @@ qt_add_executable(tessera
     src/pixelart.cpp src/pixelart.h
     src/updates.cpp src/updates.h
     src/quicksettings.cpp src/quicksettings.h
+    src/audiolevel.cpp src/audiolevel.h
 )
 
 set_source_files_properties(qml/Theme.qml qml/Weather.qml qml/Pomodoro.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -107,5 +108,9 @@ if(BUILD_TESTING)
     target_include_directories(quicksettings-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(quicksettings-test PRIVATE Qt6::Core Qt6::Gui Qt6::Quick)
     add_test(NAME quicksettings COMMAND quicksettings-test)
+    add_executable(audiolevel-test tests/audiolevel_test.cpp src/audiolevel.cpp src/audiolevel.h)
+    target_include_directories(audiolevel-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(audiolevel-test PRIVATE Qt6::Core Qt6::Qml)
+    add_test(NAME audiolevel COMMAND audiolevel-test)
     set_tests_properties(tessera-version tessera-screenshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;TESSERA_CONFIG=${CMAKE_CURRENT_BINARY_DIR}/smoke-layout.json")
 endif()
