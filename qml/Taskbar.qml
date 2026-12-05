@@ -14,12 +14,27 @@ Window {
 
     width: Screen.width > 0 ? Screen.width : 1920
     height: Math.round(44 * uiScale)
-    visible: true
+    visible: false
     color: "#141414"
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
 
-    Component.onCompleted: Toplevels.configureTaskbarWindow(bar, bar.height)
+    Component.onCompleted: {
+        Notifications.dnd = (Store.settings.dnd === true)
+        Toplevels.configureTaskbarWindow(bar, bar.height)
+        bar.visible = true
+    }
     onHeightChanged: Toplevels.configureTaskbarWindow(bar, bar.height)
+
+    Connections {
+        target: Store
+        function onSettingsChanged() { Notifications.dnd = (Store.settings.dnd === true) }
+    }
+
+    TaskbarPopover {
+        id: popover
+        uiScale: bar.uiScale
+        barHeight: bar.height
+    }
 
     Timer {
         interval: 1000
@@ -34,12 +49,17 @@ Window {
         repeat: true
         running: bar.visible
         triggeredOnStart: true
-        onTriggered: QuickSettings.refresh()
+        onTriggered: {
+            QuickSettings.refresh()
+            NetworkControl.refresh()
+            BluetoothControl.refresh()
+        }
     }
 
     function two(n) { return n < 10 ? "0" + n : "" + n }
 
     function openContextMenu(idx, itemX, isMin, isMax) {
+        popover.close()
         menuIndex = idx
         menuMinimized = isMin
         menuMaximized = isMax
@@ -67,11 +87,29 @@ Window {
         color: startMouse.containsMouse ? Theme.accent : "transparent"
         Behavior on color { ColorAnimation { duration: 120 } }
 
+        Rectangle {
+            id: startPulse
+            anchors.fill: parent
+            color: Theme.fg
+            opacity: 0
+            NumberAnimation {
+                id: startPulseAnim
+                target: startPulse
+                property: "opacity"
+                from: 0.35
+                to: 0
+                duration: 220
+                easing.type: Theme.easeOut
+            }
+        }
+
         Grid {
             anchors.centerIn: parent
             columns: 2
             spacing: Math.max(2, Math.round(2 * bar.uiScale))
             readonly property real tileSz: Math.round(8 * bar.uiScale)
+            scale: startMouse.pressed ? 0.86 : 1.0
+            Behavior on scale { NumberAnimation { duration: 120; easing.type: Theme.easeOut } }
 
             Rectangle { width: parent.tileSz; height: width; color: Theme.fg }
             Rectangle { width: parent.tileSz; height: width; color: Theme.fg }
@@ -84,7 +122,10 @@ Window {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: Shell.toggle()
+            onClicked: {
+                startPulseAnim.restart()
+                Shell.toggle()
+            }
         }
         Accessible.role: Accessible.Button
         Accessible.name: "Пуск"
@@ -113,6 +154,13 @@ Window {
             required property bool active
             required property bool minimized
             required property bool maximized
+            property bool wasMinimized: false
+
+            Component.onCompleted: wasMinimized = minimized
+            onMinimizedChanged: {
+                if (!wasMinimized && minimized) minPulseAnim.restart()
+                wasMinimized = minimized
+            }
 
             height: taskList.height
             width: Math.min(Math.round(210 * bar.uiScale),
@@ -125,6 +173,18 @@ Window {
                      : taskMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08)
                      : "transparent"
                 Behavior on color { ColorAnimation { duration: 120 } }
+            }
+
+            // Импульс при сворачивании окна на панель задач
+            Rectangle {
+                id: minPulse
+                anchors.fill: parent
+                color: Theme.accent
+                opacity: 0
+                SequentialAnimation {
+                    id: minPulseAnim
+                    NumberAnimation { target: minPulse; property: "opacity"; from: 0.35; to: 0; duration: 260; easing.type: Easing.OutQuad }
+                }
             }
 
             // Полоса активного окна снизу в цвете акцента Metro
@@ -188,7 +248,7 @@ Window {
         }
     }
 
-    // Правый блок: громкость, сеть из QuickSettings и часы
+    // Правый блок: трей (SNI), громкость, сеть, Bluetooth, раскладка и часы
     Row {
         id: statusArea
         anchors.right: parent.right
@@ -196,6 +256,57 @@ Window {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         spacing: Math.round(6 * bar.uiScale)
+
+        // Системный трей StatusNotifierItem (SNI)
+        Repeater {
+            model: Tray
+            delegate: Rectangle {
+                required property int index
+                required property string title
+                required property string status
+                required property string iconSource
+                required property string tooltip
+
+                visible: status !== "Passive"
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: visible ? Math.round(28 * bar.uiScale) : 0
+                color: trayMa.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+
+                Image {
+                    anchors.centerIn: parent
+                    width: Math.round(18 * bar.uiScale)
+                    height: width
+                    source: iconSource.indexOf("image://") === 0
+                          ? iconSource
+                          : Theme.iconUrl(iconSource || "application-x-generic")
+                    sourceSize: Qt.size(Math.round(32 * bar.uiScale), Math.round(32 * bar.uiScale))
+                    smooth: true
+                    mipmap: true
+                }
+
+                MouseArea {
+                    id: trayMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: (m) => {
+                        winMenu.visible = false
+                        popover.close()
+                        const pt = parent.mapToItem(null, 0, 0)
+                        const gx = Math.round(pt.x)
+                        const gy = Math.round((Screen.height > 0 ? Screen.height : 1080) - bar.height)
+                        if (m.button === Qt.LeftButton) Tray.activate(index, gx, gy)
+                        else if (m.button === Qt.MiddleButton) Tray.secondaryActivate(index, gx, gy)
+                        else if (m.button === Qt.RightButton) Tray.contextMenu(index, gx, gy)
+                    }
+                }
+
+                Accessible.role: Accessible.Button
+                Accessible.name: tooltip || title
+            }
+        }
 
         // Громкость
         Rectangle {
@@ -260,8 +371,12 @@ Window {
                 id: volMouse
                 anchors.fill: parent
                 hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                 cursorShape: Qt.PointingHandCursor
-                onClicked: QuickSettings.toggleMute()
+                onClicked: (m) => {
+                    if (m.button === Qt.MiddleButton) QuickSettings.toggleMute()
+                    else { winMenu.visible = false; popover.toggle("audio") }
+                }
                 onWheel: (w) => {
                     const step = w.angleDelta.y > 0 ? 0.05 : -0.05
                     QuickSettings.setVolume(Math.max(0, Math.min(1, QuickSettings.volume + step)))
@@ -271,17 +386,18 @@ Window {
 
         // Wi-Fi / Сеть
         Rectangle {
-            visible: QuickSettings.hasWifi
+            visible: QuickSettings.hasWifi || NetworkControl.available
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: Math.round(34 * bar.uiScale)
-            color: wifiMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+            color: (popover.visible && popover.mode === "wifi") ? Qt.rgba(1, 1, 1, 0.16)
+                 : wifiMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
 
             Canvas {
                 anchors.centerIn: parent
                 width: Math.round(16 * bar.uiScale)
                 height: width
-                readonly property bool on: QuickSettings.wifi
+                readonly property bool on: NetworkControl.available ? NetworkControl.wifiEnabled : QuickSettings.wifi
                 onOnChanged: requestPaint()
                 onPaint: {
                     const c = getContext("2d"), s = width
@@ -301,32 +417,135 @@ Window {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: QuickSettings.setWifi(!QuickSettings.wifi)
+                onClicked: { winMenu.visible = false; popover.toggle("wifi") }
             }
+            Accessible.role: Accessible.Button
+            Accessible.name: "Wi-Fi"
         }
 
-        // Часы и дата
-        Column {
-            anchors.verticalCenter: parent.verticalCenter
-            leftPadding: Math.round(6 * bar.uiScale)
+        // Bluetooth
+        Rectangle {
+            visible: QuickSettings.hasBluetooth || BluetoothControl.available
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: Math.round(30 * bar.uiScale)
+            color: (popover.visible && popover.mode === "bluetooth") ? Qt.rgba(1, 1, 1, 0.16)
+                 : btMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+
+            Canvas {
+                anchors.centerIn: parent
+                width: Math.round(16 * bar.uiScale)
+                height: width
+                readonly property bool on: BluetoothControl.available ? BluetoothControl.powered : QuickSettings.bluetooth
+                onOnChanged: requestPaint()
+                onPaint: {
+                    const c = getContext("2d"), s = width
+                    c.reset()
+                    c.strokeStyle = on ? "#FFFFFF" : "#808080"
+                    c.lineWidth = Math.max(1.3, s * 0.1)
+                    c.lineCap = "square"
+                    c.lineJoin = "miter"
+                    c.beginPath()
+                    c.moveTo(s * 0.30, s * 0.32)
+                    c.lineTo(s * 0.72, s * 0.68)
+                    c.lineTo(s * 0.50, s * 0.88)
+                    c.lineTo(s * 0.50, s * 0.12)
+                    c.lineTo(s * 0.72, s * 0.32)
+                    c.lineTo(s * 0.30, s * 0.68)
+                    c.stroke()
+                }
+            }
+
+            MouseArea {
+                id: btMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { winMenu.visible = false; popover.toggle("bluetooth") }
+            }
+            Accessible.role: Accessible.Button
+            Accessible.name: "Bluetooth"
+        }
+
+        // Переключатель раскладки (EN / RU)
+        Rectangle {
+            visible: InputSettings.layouts.length > 0
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: Math.round(38 * bar.uiScale)
+            color: langMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
 
             Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: bar.now.getHours() + ":" + bar.two(bar.now.getMinutes())
+                anchors.centerIn: parent
+                text: InputSettings.currentLayoutCode
                 color: Theme.fg
                 font.family: Theme.font
-                font.pixelSize: Math.round(13 * bar.uiScale)
-                lineHeight: 1.0
+                font.weight: Font.DemiBold
+                font.pixelSize: Math.round(12 * bar.uiScale)
             }
 
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: bar.two(bar.now.getDate()) + "." + bar.two(bar.now.getMonth() + 1)
-                color: Theme.dim
-                font.family: Theme.font
-                font.pixelSize: Math.round(11 * bar.uiScale)
-                lineHeight: 1.0
+            MouseArea {
+                id: langMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: InputSettings.nextLayout()
             }
+
+            Accessible.role: Accessible.Button
+            Accessible.name: "Раскладка: " + InputSettings.currentLayoutCode
+        }
+
+        // Часы и дата + индикатор DND / уведомлений
+        Rectangle {
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: clockCol.implicitWidth + Math.round(16 * bar.uiScale)
+            color: (popover.visible && popover.mode === "calendar") ? Qt.rgba(1, 1, 1, 0.16)
+                 : clockMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+
+            Column {
+                id: clockCol
+                anchors.centerIn: parent
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: bar.now.getHours() + ":" + bar.two(bar.now.getMinutes())
+                    color: Theme.fg
+                    font.family: Theme.font
+                    font.pixelSize: Math.round(13 * bar.uiScale)
+                    lineHeight: 1.0
+                }
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: bar.two(bar.now.getDate()) + "." + bar.two(bar.now.getMonth() + 1)
+                    color: Theme.dim
+                    font.family: Theme.font
+                    font.pixelSize: Math.round(11 * bar.uiScale)
+                    lineHeight: 1.0
+                }
+            }
+
+            Rectangle {
+                visible: Notifications.dnd || Notifications.unreadCount > 0
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: Math.round(5 * bar.uiScale)
+                width: Math.round(6 * bar.uiScale)
+                height: width
+                color: Notifications.dnd ? "#FF8C00" : Theme.accent
+            }
+
+            MouseArea {
+                id: clockMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { winMenu.visible = false; popover.toggle("calendar") }
+            }
+            Accessible.role: Accessible.Button
+            Accessible.name: "Календарь и уведомления"
         }
     }
 

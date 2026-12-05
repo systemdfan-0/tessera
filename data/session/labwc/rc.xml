@@ -56,12 +56,54 @@
     <keybind key="W-i">
       <action name="Execute" command="tessera-shell settings" />
     </keybind>
-    <!-- Super+G, а не Super+L: экран ожидания не блокирует сеанс -->
+    <!-- Super+G и Super+L: экран ожидания (не блокирует сеанс) -->
     <keybind key="W-g">
       <action name="Execute" command="tessera-shell glance" />
     </keybind>
+    <keybind key="W-l">
+      <action name="Execute" command="tessera-shell glance" />
+    </keybind>
+    <keybind key="C-A-Delete">
+      <action name="Execute" command="tessera-shell charms" />
+    </keybind>
     <keybind key="W-Return">
-      <action name="Execute" command="sh -c 'for t in kgx gnome-terminal konsole kitty alacritty foot xfce4-terminal xterm; do if command -v $t; then exec $t; fi; done'" />
+      <action name="Execute">
+        <command>sh -c 'for t in kitty alacritty foot konsole xfce4-terminal xterm kgx gnome-terminal; do command -v "$t" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$t"; done'</command>
+      </action>
+    </keybind>
+    <keybind key="C-A-t">
+      <action name="Execute">
+        <command>sh -c 'for t in kitty alacritty foot konsole xfce4-terminal xterm kgx gnome-terminal; do command -v "$t" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$t"; done'</command>
+      </action>
+    </keybind>
+    <keybind key="W-e">
+      <action name="Execute">
+        <command>sh -c 'for f in dolphin thunar pcmanfm pcmanfm-qt nemo nautilus; do command -v "$f" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$f"; done; command -v xdg-open &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec xdg-open "$HOME"'</command>
+      </action>
+    </keybind>
+    <keybind key="XF86Explorer">
+      <action name="Execute">
+        <command>sh -c 'for f in dolphin thunar pcmanfm pcmanfm-qt nemo nautilus; do command -v "$f" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$f"; done; command -v xdg-open &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec xdg-open "$HOME"'</command>
+      </action>
+    </keybind>
+    <keybind key="XF86Search">
+      <action name="Execute" command="tessera-shell search" />
+    </keybind>
+    <keybind key="XF86Calculator">
+      <action name="Execute">
+        <command>sh -c 'for c in kcalc qalculate-gtk galculator mate-calc xcalc gnome-calculator; do command -v "$c" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$c"; done'</command>
+      </action>
+    </keybind>
+
+    <!-- Снимки экрана -->
+    <keybind key="Print">
+      <action name="Execute" command="tessera-screenshot full" />
+    </keybind>
+    <keybind key="S-Print">
+      <action name="Execute" command="tessera-screenshot region" />
+    </keybind>
+    <keybind key="A-Print">
+      <action name="Execute" command="tessera-screenshot window" />
     </keybind>
 
     <!-- Переключение окон -->
@@ -120,6 +162,15 @@
     <keybind key="XF86AudioPlay">
       <action name="Execute" command="sh -c 'command -v playerctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; playerctl play-pause'" />
     </keybind>
+    <keybind key="XF86AudioNext">
+      <action name="Execute" command="sh -c 'command -v playerctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; playerctl next'" />
+    </keybind>
+    <keybind key="XF86AudioPrev">
+      <action name="Execute" command="sh -c 'command -v playerctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; playerctl previous'" />
+    </keybind>
+    <keybind key="XF86AudioMicMute">
+      <action name="Execute" command="sh -c 'command -v wpctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle'" />
+    </keybind>
     <keybind key="XF86MonBrightnessUp">
       <action name="Execute" command="sh -c 'command -v brightnessctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; brightnessctl set 5%+'" />
     </keybind>
@@ -143,4 +194,30 @@
   <windowRules>
     <windowRule identifier="io.github.systemdfan.Tessera" serverDecoration="no" skipTaskbar="yes" skipWindowSwitcher="yes" />
   </windowRules>
+
+  <snapping>
+    <range>
+      <inner>12</inner>
+      <outer>12</outer>
+    </range>
+    <cornerRange>64</cornerRange>
+    <overlay>
+      <enabled>yes</enabled>
+      <delay>
+        <inner>80</inner>
+        <outer>80</outer>
+      </delay>
+    </overlay>
+    <topMaximize>yes</topMaximize>
+  </snapping>
+
+  <regions>
+    <region name="left-half" x="0%" y="0%" width="50%" height="100%" />
+    <region name="right-half" x="50%" y="0%" width="50%" height="100%" />
+    <region name="center" x="15%" y="8%" width="70%" height="84%" />
+    <region name="top-left" x="0%" y="0%" width="50%" height="50%" />
+    <region name="top-right" x="50%" y="0%" width="50%" height="50%" />
+    <region name="bottom-left" x="0%" y="50%" width="50%" height="50%" />
+    <region name="bottom-right" x="50%" y="50%" width="50%" height="50%" />
+  </regions>
 </labwc_config>

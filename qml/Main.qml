@@ -1,4 +1,5 @@
 import QtQuick
+import QtQml
 import QtQuick.Window
 import Tessera
 import Tessera.Core
@@ -41,17 +42,17 @@ Window {
                     { key: Pack.uid(), type: "music", size: "wide" }, { key: Pack.uid(), type: "system", size: "medium" },
                     { key: Pack.uid(), type: "folder", folder: "downloads", size: "medium" }]
         const picks = [
-            ["firefox", "org.mozilla.firefox", "chromium", "google-chrome", "brave-browser", "org.gnome.Epiphany", "zen", "vivaldi-stable"],
-            ["org.gnome.Nautilus", "org.kde.dolphin", "nemo", "thunar", "pcmanfm"],
-            ["org.gnome.Console", "org.gnome.Ptyxis", "org.gnome.Terminal", "org.kde.konsole", "kitty", "Alacritty", "foot"],
-            ["org.gnome.Settings", "gnome-control-center", "systemsettings", "org.kde.systemsettings"],
+            ["firefox", "org.mozilla.firefox", "chromium", "google-chrome", "brave-browser", "zen", "vivaldi-stable", "org.gnome.Epiphany"],
+            ["org.kde.dolphin", "thunar", "pcmanfm", "pcmanfm-qt", "nemo", "org.gnome.Nautilus"],
+            ["kitty", "Alacritty", "foot", "org.kde.konsole", "org.gnome.Console", "org.gnome.Ptyxis", "org.gnome.Terminal"],
+            ["systemsettings", "org.kde.systemsettings", "org.gnome.Settings", "gnome-control-center"],
             ["org.telegram.desktop", "telegramdesktop", "discord", "vesktop"],
             ["code", "code-oss", "visual-studio-code", "codium", "dev.zed.Zed", "org.kde.kate", "org.gnome.TextEditor"],
             ["steam", "com.valvesoftware.Steam", "lutris"],
-            ["org.gnome.Calculator", "org.kde.kcalc"],
-            ["org.gnome.Software", "org.kde.discover", "octopi"],
-            ["spotify", "com.spotify.Client", "org.gnome.Music", "rhythmbox", "elisa"],
-            ["blender", "org.blender.Blender", "gimp", "org.gimp.GIMP", "org.kde.krita", "inkscape"],
+            ["org.kde.kcalc", "qalculate-gtk", "org.gnome.Calculator"],
+            ["octopi", "org.kde.discover", "org.gnome.Software"],
+            ["spotify", "com.spotify.Client", "elisa", "org.gnome.Music", "rhythmbox"],
+            ["blender", "org.blender.Blender", "org.kde.krita", "gimp", "org.gimp.GIMP", "inkscape"],
             ["obs", "com.obsproject.Studio", "vlc", "mpv", "org.gnome.Totem"]
         ]
         const sizes = ["wide", "medium", "medium", "small", "medium", "medium", "wide", "small", "small", "medium", "medium", "medium"]
@@ -221,8 +222,25 @@ Window {
         loadGroups()
         if (Store.firstRun) Store.setGroups(groups)
         startView.enter()
+        if (Toplevels.inTesseraSession) themeSyncTimer.restart()
         if (Shell.startView === "glance") glance.open()
         else if (Shell.startView === "switcher") switcher.open()
+    }
+    Timer {
+        id: themeSyncTimer
+        interval: 150
+        repeat: false
+        onTriggered: ThemeSync.sync(Theme.appThemeSync, Theme.accent, Theme.bg, InputSettings.cursorTheme, InputSettings.cursorSize)
+    }
+    Connections {
+        target: Theme
+        function onAccentChanged() { if (Toplevels.inTesseraSession) themeSyncTimer.restart() }
+        function onBgChanged() { if (Toplevels.inTesseraSession) themeSyncTimer.restart() }
+        function onAppThemeSyncChanged() { if (Toplevels.inTesseraSession) themeSyncTimer.restart() }
+    }
+    Connections {
+        target: InputSettings
+        function onChanged() { if (Toplevels.inTesseraSession) themeSyncTimer.restart() }
     }
     Connections {
         target: Apps
@@ -231,24 +249,71 @@ Window {
 
     // ---------- показать / спрятать ----------
     property bool launching: false
+    property bool hiding: false
+    ParallelAnimation {
+        id: openAnim
+        NumberAnimation { target: rootFocus; property: "scale"; to: 1.0; duration: 280; easing.type: Theme.easeOut }
+        NumberAnimation { target: rootFocus; property: "opacity"; to: 1.0; duration: 220; easing.type: Theme.easeOut }
+        NumberAnimation { target: wallpaperLayer; property: "opacity"; to: 1.0; duration: 220; easing.type: Theme.easeOut }
+    }
+    ParallelAnimation {
+        id: closeAnim
+        NumberAnimation { target: rootFocus; property: "scale"; to: 0.96; duration: 180; easing.type: Theme.easeIn }
+        NumberAnimation { target: rootFocus; property: "opacity"; to: 0.0; duration: 180; easing.type: Theme.easeIn }
+        NumberAnimation { target: wallpaperLayer; property: "opacity"; to: 0.0; duration: 180; easing.type: Theme.easeIn }
+        onFinished: {
+            win.hiding = false
+            win.visible = false
+            rootFocus.scale = 1.0
+            rootFocus.opacity = 1.0
+            wallpaperLayer.opacity = 1.0
+            win.view = "start"
+            appsView.clear()
+        }
+    }
     function showShell() {
+        closeAnim.stop()
+        hiding = false
         splash.reset(); launching = false
         if (!win.visible) {
             sounds.play("start-open")
+            rootFocus.scale = 0.94
+            rootFocus.opacity = 0.0
+            wallpaperLayer.opacity = 0.0
             win.visible = true
             view = "start"
             startView.enter()
+            openAnim.restart()
+        } else if (rootFocus.opacity < 1.0) {
+            openAnim.restart()
         }
         win.raise()
         win.requestActivate()
         rootFocus.forceActiveFocus()
     }
-    function hideShell() {
+    function resetTransientPopups() {
         editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; stackPanel.stack = null; bgMenu.close(); charms.close(); switcher.close()
+    }
+    function hideShellImmediate() {
+        closeAnim.stop()
+        hiding = false
+        resetTransientPopups()
         if (Shell.windowed) { view = "start"; startView.enter(); return }
         win.visible = false
+        rootFocus.scale = 1.0
+        rootFocus.opacity = 1.0
+        wallpaperLayer.opacity = 1.0
         view = "start"
         appsView.clear()
+    }
+    function hideShell() {
+        resetTransientPopups()
+        if (Shell.windowed) { view = "start"; startView.enter(); return }
+        if (win.visible && !win.hiding) {
+            win.hiding = true
+            openAnim.stop()
+            closeAnim.restart()
+        }
     }
     Connections {
         target: Shell
@@ -258,6 +323,7 @@ Window {
         function onSettingsRequested() { win.showShell(); win.settingsOpen = true }
         function onGlanceRequested() { win.showShell(); glance.open() }
         function onSwitcherRequested() { win.showShell(); switcher.open() }
+        function onSearchRequested() { win.showShell(); win.view = "apps"; appsView.startSearch("") }
         function onCharmsRequested() { win.showShell(); charms.open() }
         function onWallpaperRequested(path) { Theme.useImage(path); win.showShell() }
     }
@@ -278,9 +344,22 @@ Window {
     }
     function finishLaunch() {
         Launcher.launch(splash.appId)
+        splash.waitingForWindow = true
+        splashFallback.interval = (Toplevels.available && !Shell.windowed) ? 1500 : 260
+        splashFallback.restart()
+    }
+    function completeLaunch() {
+        splashFallback.stop()
+        splash.waitingForWindow = false
         launching = false
-        if (Store.settings.hideAfterLaunch !== false && !Shell.windowed) { hideShell(); splash.reset() }
+        if (Store.settings.hideAfterLaunch !== false && !Shell.windowed) splash.fadeOutAndHide()
         else { splash.fadeOut(); startView.enter() }
+    }
+    Connections {
+        target: Toplevels
+        function onToplevelAdded() {
+            if (splash.waitingForWindow) win.completeLaunch()
+        }
     }
     function openFolder(kind) { Launcher.openPath(Launcher.folder(kind)); if (Store.settings.hideAfterLaunch !== false) hideShell() }
     property alias startView: startView
@@ -570,16 +649,27 @@ Window {
         property string appId
         property string icon
         property rect from: Qt.rect(0, 0, 0, 0)
+        property bool waitingForWindow: false
         z: 950
         visible: false
         function play() {
+            waitingForWindow = false
+            splashFallback.stop()
+            out.stop()
+            outHide.stop()
             x = from.x; y = from.y; width = from.width; height = from.height
             opacity = 1; ico.scale = 0.6; ico.opacity = 0
             visible = true
             grow.restart()
         }
-        function reset() { grow.stop(); out.stop(); visible = false }
+        function reset() { waitingForWindow = false; splashFallback.stop(); grow.stop(); out.stop(); outHide.stop(); visible = false }
         function fadeOut() { out.restart() }
+        function fadeOutAndHide() { outHide.restart() }
+        Timer {
+            id: splashFallback
+            repeat: false
+            onTriggered: if (splash.waitingForWindow) win.completeLaunch()
+        }
         Image {
             id: ico
             anchors.centerIn: parent
@@ -607,6 +697,7 @@ Window {
             ScriptAction { script: win.finishLaunch() }
         }
         NumberAnimation { id: out; target: splash; property: "opacity"; to: 0; duration: 300; onFinished: splash.visible = false }
+        NumberAnimation { id: outHide; target: splash; property: "opacity"; to: 0; duration: 220; onFinished: { splash.visible = false; win.hideShellImmediate() } }
     }
 
     PopupMenu {
@@ -687,6 +778,15 @@ Window {
     Loader {
         active: Toplevels.hasLayerShell && Theme.taskbar && (Toplevels.inTesseraSession || Shell.taskbarFlag) && !Shell.windowed
         sourceComponent: Taskbar { uiScale: win.scale }
+    }
+
+    Instantiator {
+        active: Toplevels.hasLayerShell && (Toplevels.inTesseraSession || Shell.taskbarFlag) && !Shell.windowed
+        model: Qt.application.screens
+        delegate: DesktopWallpaper {
+            required property var modelData
+            targetScreen: modelData
+        }
     }
 
     onActiveChanged: {

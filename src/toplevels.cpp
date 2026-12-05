@@ -3,6 +3,7 @@
 
 #include <QGuiApplication>
 #include <QMargins>
+#include <QScreen>
 #include <QWindow>
 #include <QtWaylandClient/QWaylandClientExtensionTemplate>
 #include <cstring>
@@ -301,6 +302,66 @@ void Toplevels::configureTaskbarWindow(QObject *window, int height)
 #endif
 }
 
+void Toplevels::configureWallpaperWindow(QObject *window, QObject *screen)
+{
+    auto *w = qobject_cast<QWindow *>(window);
+    if (!w) return;
+
+    auto *s = qobject_cast<QScreen *>(screen);
+    if (!s && screen) {
+        const QString name = screen->property("name").toString();
+        if (!name.isEmpty()) {
+            for (QScreen *cand : QGuiApplication::screens()) {
+                if (cand->name() == name) { s = cand; break; }
+            }
+        }
+    }
+    if (!s) s = w->screen();
+    if (s) w->setScreen(s);
+
+#ifdef TESSERA_HAS_LAYER_SHELL
+    if (QGuiApplication::platformName().contains(QLatin1String("wayland"), Qt::CaseInsensitive)) {
+        if (auto *ls = LayerShellQt::Window::get(w)) {
+            if (s) ls->setScreen(s);
+            ls->setLayer(LayerShellQt::Window::LayerBackground);
+            ls->setAnchors(LayerShellQt::Window::Anchors(
+                LayerShellQt::Window::AnchorTop | LayerShellQt::Window::AnchorBottom
+                | LayerShellQt::Window::AnchorLeft | LayerShellQt::Window::AnchorRight));
+            ls->setExclusiveZone(-1);
+            ls->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
+            ls->setMargins(QMargins(0, 0, 0, 0));
+            ls->setScope(QStringLiteral("tessera-wallpaper"));
+        }
+    }
+#else
+    Q_UNUSED(w);
+#endif
+}
+
+void Toplevels::configurePopoverWindow(QObject *window, int rightMargin, int bottomMargin)
+{
+    auto *w = qobject_cast<QWindow *>(window);
+    if (!w) return;
+
+#ifdef TESSERA_HAS_LAYER_SHELL
+    if (QGuiApplication::platformName().contains(QLatin1String("wayland"), Qt::CaseInsensitive)) {
+        if (auto *ls = LayerShellQt::Window::get(w)) {
+            ls->setLayer(LayerShellQt::Window::LayerOverlay);
+            ls->setAnchors(LayerShellQt::Window::Anchors(
+                LayerShellQt::Window::AnchorBottom | LayerShellQt::Window::AnchorRight));
+            ls->setExclusiveZone(0);
+            ls->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+            ls->setMargins(QMargins(0, 0, rightMargin, bottomMargin));
+            ls->setScope(QStringLiteral("tessera-popover"));
+        }
+    }
+#else
+    Q_UNUSED(w);
+    Q_UNUSED(rightMargin);
+    Q_UNUSED(bottomMargin);
+#endif
+}
+
 int Toplevels::indexOfId(quint64 id) const
 {
     for (int i = 0; i < m_entries.size(); ++i) {
@@ -331,6 +392,7 @@ void Toplevels::commitHandle(ToplevelHandle *handle)
         m_entries.append(e);
         endInsertRows();
         emit countChanged();
+        emit toplevelAdded(e.appId, e.title);
     } else {
         Entry &e = m_entries[idx];
         e.title = handle->pendingTitle;
@@ -381,6 +443,7 @@ void Toplevels::upsertSyntheticForTest(quint64 windowId, const QString &title, c
         m_entries.append(e);
         endInsertRows();
         emit countChanged();
+        emit toplevelAdded(e.appId, e.title);
     } else {
         Entry &e = m_entries[idx];
         e.title = title;

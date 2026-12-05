@@ -66,7 +66,11 @@ osd.workspace-switcher.boxes.width: 22
 osd.workspace-switcher.boxes.height: 22
 osd.workspace-switcher.boxes.border.width: 2
 
-snapping.overlay.edge.bg.color: #1BA1E238
+snapping.overlay.edge.bg.enabled: yes
+snapping.overlay.edge.bg.color: #1BA1E244
+snapping.overlay.edge.border.enabled: yes
 snapping.overlay.edge.border.color: #1BA1E2
-snapping.overlay.region.bg.color: #1BA1E238
+snapping.overlay.region.bg.enabled: yes
+snapping.overlay.region.bg.color: #1BA1E244
+snapping.overlay.region.border.enabled: yes
 snapping.overlay.region.border.color: #1BA1E2

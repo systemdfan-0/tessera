@@ -49,10 +49,19 @@ int main(int argc, char **argv)
     tl->clearForTest();
     CHECK(tl->rowCount() == 0);
 
+    int addedCount = 0;
+    QString lastAddedApp;
+    QObject::connect(tl, &Toplevels::toplevelAdded, &app, [&](const QString &appId, const QString &) {
+        ++addedCount;
+        lastAddedApp = appId;
+    });
+
     tl->upsertSyntheticForTest(1, QStringLiteral("Mozilla Firefox"), QStringLiteral("firefox"), st1);
     tl->upsertSyntheticForTest(2, QStringLiteral("Kitty"), QStringLiteral("kitty"), st2);
     tl->upsertSyntheticForTest(3, QStringLiteral("Tessera"), QStringLiteral("io.github.systemdfan.Tessera"), st1);
     CHECK(tl->rowCount() == 2);
+    CHECK(addedCount == 2);
+    CHECK(lastAddedApp == QStringLiteral("kitty"));
 
     const QModelIndex idx0 = tl->index(0, 0);
     CHECK(tl->data(idx0, Toplevels::TitleRole).toString() == QStringLiteral("Mozilla Firefox"));
@@ -62,6 +71,7 @@ int main(int argc, char **argv)
 
     tl->upsertSyntheticForTest(1, QStringLiteral("Tessera — Docs"), QStringLiteral("firefox"), st2);
     CHECK(tl->rowCount() == 2);
+    CHECK(addedCount == 2); // обновление существующего окна не должно слать toplevelAdded
     CHECK(tl->data(tl->index(0, 0), Toplevels::TitleRole).toString() == QStringLiteral("Tessera — Docs"));
     CHECK(tl->data(tl->index(0, 0), Toplevels::MinimizedRole).toBool() == true);
 

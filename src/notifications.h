@@ -19,6 +19,7 @@ class Notifications : public QObject
     Q_PROPERTY(int unreadCount READ unreadCount NOTIFY changed)
     Q_PROPERTY(QVariantList items READ items NOTIFY changed)
     Q_PROPERTY(QVariantMap currentToast READ currentToast NOTIFY toastChanged)
+    Q_PROPERTY(bool dnd READ dnd WRITE setDnd NOTIFY dndChanged)
 
 public:
     static constexpr int MaxHistory = 50;
@@ -31,6 +32,8 @@ public:
     int unreadCount() const;
     QVariantList items() const;
     QVariantMap currentToast() const;
+    bool dnd() const { return m_dnd; }
+    void setDnd(bool on);
 
     // Регистрация в org.freedesktop.Notifications (безопасно для чужих DE)
     bool startService();
@@ -67,6 +70,7 @@ signals:
     void activeChanged();
     void changed();
     void toastChanged();
+    void dndChanged();
     void notificationClosed(uint id, uint reason);
     void actionInvoked(uint id, const QString &actionKey);
 
@@ -94,6 +98,7 @@ private:
     uint m_nextId = 1;
     uint m_currentToastId = 0;
     bool m_active = false;
+    bool m_dnd = false;
     NotificationsAdaptor *m_adaptor = nullptr;
 };
 

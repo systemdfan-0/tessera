@@ -9,12 +9,7 @@ if command -v systemctl >/dev/null 2>&1; then
     systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE >/dev/null 2>&1 || true
 fi
 
-# Запасной фон рабочего стола (если swaybg установлен)
-if command -v swaybg >/dev/null 2>&1; then
-    swaybg -c '#0B1E2D' >/dev/null 2>&1 &
-fi
-
-# Уведомления показывает сама Tessera (org.freedesktop.Notifications)
+# Обои рабочего стола и уведомления рисует сама Tessera (layer-shell и org.freedesktop.Notifications)
 
 # Запуск оболочки Tessera с показом начального экрана
 if command -v tessera-shell >/dev/null 2>&1; then

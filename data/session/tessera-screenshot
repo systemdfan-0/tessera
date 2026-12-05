@@ -1,0 +1,110 @@
+#!/bin/sh
+# Помощник снимков экрана для Wayland-сеанса Tessera (grim, slurp, wl-clipboard).
+set -eu
+
+MODE="${1:-full}"
+
+notify() {
+    SUMMARY="$1"
+    BODY="$2"
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -a Tessera -i image-x-generic "$SUMMARY" "$BODY" >/dev/null 2>&1 || true
+    elif command -v gdbus >/dev/null 2>&1; then
+        gdbus call --session \
+            --dest org.freedesktop.Notifications \
+            --object-path /org/freedesktop/Notifications \
+            --method org.freedesktop.Notifications.Notify \
+            "Tessera" 0 "image-x-generic" "$SUMMARY" "$BODY" "[]" "{}" 5000 >/dev/null 2>&1 || true
+    fi
+}
+
+if ! command -v grim >/dev/null 2>&1; then
+    notify "Снимок экрана недоступен" "Установите grim, slurp и wl-clipboard (например: pacman -S grim slurp wl-clipboard)"
+    exit 127
+fi
+
+resolve_pictures_dir() {
+    if [ -n "${XDG_PICTURES_DIR:-}" ]; then
+        printf '%s\n' "$XDG_PICTURES_DIR"
+        return 0
+    fi
+    if command -v xdg-user-dir >/dev/null 2>&1; then
+        XDG_DIR=$(xdg-user-dir PICTURES 2>/dev/null || true)
+        if [ -n "$XDG_DIR" ] && [ "$XDG_DIR" != "$HOME" ]; then
+            printf '%s\n' "$XDG_DIR"
+            return 0
+        fi
+    fi
+    USER_DIRS_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs"
+    if [ -r "$USER_DIRS_FILE" ]; then
+        RAW=$(awk -F= '/^[[:space:]]*XDG_PICTURES_DIR=/{val=$2} END{print val}' "$USER_DIRS_FILE")
+        RAW="${RAW#\"}"
+        RAW="${RAW%\"}"
+        RAW="${RAW#\'}"
+        RAW="${RAW%\'}"
+        case "$RAW" in
+            "\$HOME"/*)
+                RAW="$HOME/${RAW#\$HOME/}"
+                ;;
+            "\$HOME")
+                RAW="$HOME"
+                ;;
+        esac
+        if [ -n "$RAW" ] && [ "$RAW" != "$HOME" ]; then
+            printf '%s\n' "$RAW"
+            return 0
+        fi
+    fi
+    printf '%s\n' "$HOME/Pictures"
+}
+
+PICTURES_DIR=$(resolve_pictures_dir)
+OUT_DIR="$PICTURES_DIR/Screenshots"
+mkdir -p "$OUT_DIR"
+OUT="$OUT_DIR/Screenshot-$(date +%Y%m%d-%H%M%S).png"
+
+case "$MODE" in
+    full)
+        grim "$OUT"
+        ;;
+    region)
+        if ! command -v slurp >/dev/null 2>&1; then
+            notify "Выбор области недоступен" "Установите slurp (например: pacman -S slurp)"
+            exit 127
+        fi
+        GEOM=$(slurp 2>/dev/null) || exit 0
+        if [ -z "$GEOM" ]; then
+            exit 0
+        fi
+        grim -g "$GEOM" "$OUT"
+        ;;
+    window)
+        # labwc не предоставляет IPC с геометрией активного окна; используем slurp или весь экран
+        if command -v slurp >/dev/null 2>&1; then
+            GEOM=$(slurp 2>/dev/null) || exit 0
+            if [ -z "$GEOM" ]; then
+                exit 0
+            fi
+            grim -g "$GEOM" "$OUT"
+        else
+            grim "$OUT"
+        fi
+        ;;
+    *)
+        printf '%s\n' "Usage: tessera-screenshot [full|region|window]" >&2
+        exit 2
+        ;;
+esac
+
+COPIED=0
+if command -v wl-copy >/dev/null 2>&1; then
+    if wl-copy --type image/png < "$OUT" 2>/dev/null; then
+        COPIED=1
+    fi
+fi
+
+if [ "$COPIED" -eq 1 ]; then
+    notify "Снимок экрана сохранён" "Скопирован в буфер и сохранён: $OUT"
+else
+    notify "Снимок экрана сохранён" "Сохранён: $OUT (установите wl-clipboard для буфера обмена)"
+fi
