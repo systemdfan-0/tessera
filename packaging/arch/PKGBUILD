@@ -6,6 +6,8 @@ pkgdesc="Tile-based start screen with live tiles for Linux desktops (Metro-inspi
 arch=('x86_64' 'aarch64')
 url="https://github.com/systemdfan-0/tessera"
 license=('MIT' 'OFL-1.1')
+# wayfire и установка data/session/wayfire вступают в силу со следующей версии:
+# v0.1.1 ещё не содержит этого конфига/CMake-правила.
 depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'wayfire' 'hicolor-icon-theme' 'gcc-libs' 'glibc')
 makedepends=('cmake' 'ninja')
 optdepends=('xdg-utils: open folders from folder tiles'
