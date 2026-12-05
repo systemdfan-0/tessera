@@ -4,6 +4,7 @@
 #include <QDBusObjectPath>
 #include <QMap>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QTimer>
 #include <QVariantList>
@@ -19,6 +20,7 @@ Q_DECLARE_METATYPE(BlueZInterfaceMap)
 Q_DECLARE_METATYPE(BlueZManagedObjects)
 
 class BlueZAgentAdaptor;
+class QDBusServiceWatcher;
 
 // Управление Bluetooth через D-Bus BlueZ (org.bluez):
 // питание адаптера, поиск устройств, сопряжение (Agent1), подключение/отключение и удаление.
@@ -80,12 +82,13 @@ private slots:
 
 private:
     void ensureAgentAndSignals();
+    void ensureServiceWatcher();
     void setTrustedAndConnect(const QString &path);
     friend class BlueZAgentAdaptor;
     // Запросы агента принимаем только для устройства, которое сопрягаем мы сами
-    bool isOwnPairing(const QString &path) const { return !m_pairingPath.isEmpty() && path == m_pairingPath; }
+    bool isOwnPairing(const QString &path) const { return m_pairingPaths.contains(path); }
     bool isPairedDevice(const QString &path) const;
-    QString m_pairingPath;
+    QSet<QString> m_pairingPaths;
 
     bool m_available = false;
     bool m_powered = false;
@@ -93,6 +96,7 @@ private:
     bool m_refreshing = false;
     bool m_signalsSubscribed = false;
     bool m_agentRegistered = false;
+    bool m_agentRegistrationPending = false;
 
     QString m_adapterPath;
     QString m_lastError;
@@ -102,6 +106,7 @@ private:
 
     QTimer m_discoveryTimer;
     BlueZAgentAdaptor *m_agentAdaptor = nullptr;
+    QDBusServiceWatcher *m_serviceWatcher = nullptr;
     bool m_hasPendingConfirm = false;
     QDBusMessage m_pendingConfirmMsg;
 };

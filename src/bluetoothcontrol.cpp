@@ -4,8 +4,10 @@
 #include <QDBusMetaType>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusServiceWatcher>
 #include <QGuiApplication>
 #include <algorithm>
+#include <memory>
 
 namespace {
 // Сеанс Tessera: XDG_CURRENT_DESKTOP содержит «Tessera» (без зависимости от Toplevels, чтобы тесты линковались)
@@ -53,7 +55,15 @@ BlueZAgentAdaptor::BlueZAgentAdaptor(BluetoothControl *owner)
 {
 }
 
-void BlueZAgentAdaptor::Release() {}
+void BlueZAgentAdaptor::Release()
+{
+    // BlueZ отключил наш агент: регистрация больше недействительна
+    if (m_owner) {
+        m_owner->m_agentRegistered = false;
+        m_owner->m_agentRegistrationPending = false;
+        m_owner->cancelConfirmation();
+    }
+}
 namespace {
 void rejectAgentRequest(const QDBusMessage &message)
 {
@@ -72,6 +82,7 @@ QString BlueZAgentAdaptor::RequestPinCode(const QDBusObjectPath &device, const Q
 }
 uint BlueZAgentAdaptor::RequestPasskey(const QDBusObjectPath &, const QDBusMessage &message)
 {
+    // TODO: добавить UI ввода passkey; пока отклоняем, чтобы BlueZ не сопрягал молча
     rejectAgentRequest(message);
     return 0;
 }
@@ -122,6 +133,7 @@ BluetoothControl::BluetoothControl(QObject *parent)
     connect(&m_discoveryTimer, &QTimer::timeout, this, [this]() {
         if (m_discovering) setDiscovering(false);
     });
+    ensureServiceWatcher();
 }
 
 BluetoothControl::~BluetoothControl()
@@ -199,10 +211,33 @@ BluetoothControl::ParsedState BluetoothControl::parseManagedObjects(const BlueZM
     return st;
 }
 
+void BluetoothControl::ensureServiceWatcher()
+{
+    if (m_serviceWatcher) return;
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected()) return;
+
+    // BlueZ мог перезапуститься: сбрасываем флаг и при возврате регистрируем агент заново
+    m_serviceWatcher = new QDBusServiceWatcher(QString::fromLatin1(kBluezService), bus,
+                                               QDBusServiceWatcher::WatchForOwnerChange, this);
+    connect(m_serviceWatcher, &QDBusServiceWatcher::serviceOwnerChanged, this,
+            [this](const QString &, const QString &, const QString &newOwner) {
+                m_agentRegistered = false;
+                m_agentRegistrationPending = false;
+                if (newOwner.isEmpty()) {
+                    // Устройство больше не может прислать подтверждение — закрываем висящий запрос
+                    cancelConfirmation();
+                    return;
+                }
+                ensureAgentAndSignals();
+            });
+}
+
 void BluetoothControl::ensureAgentAndSignals()
 {
     QDBusConnection bus = QDBusConnection::systemBus();
     if (!bus.isConnected()) return;
+    ensureServiceWatcher();
 
     if (!m_signalsSubscribed) {
         m_signalsSubscribed = true;
@@ -215,21 +250,46 @@ void BluetoothControl::ensureAgentAndSignals()
                     SLOT(onPropertiesChanged(QString, QVariantMap, QStringList)));
     }
 
+    if (m_agentRegistered || m_agentRegistrationPending) return;
     // Агент сопряжения — только в сеансе Tessera: в GNOME/KDE свой агент, его не подменяем
-    if (!m_agentRegistered && !skipAgentInEnvironment()
-        && inTesseraSessionEnv()) {
-        if (!m_agentAdaptor)
-            m_agentAdaptor = new BlueZAgentAdaptor(this);
-        bus.registerObject(QLatin1String(kBluezAgentPath), this);
+    if (skipAgentInEnvironment() || !inTesseraSessionEnv()) return;
+
+    if (!m_agentAdaptor)
+        m_agentAdaptor = new BlueZAgentAdaptor(this);
+    bus.registerObject(QLatin1String(kBluezAgentPath), this);
+
+    m_agentRegistrationPending = true;
+    struct Registration {
+        int pending = 2;
+        bool ok = true;
+    };
+    auto result = std::make_shared<Registration>();
+    auto finish = [this, result]() {
+        if (--result->pending > 0) return;
+        m_agentRegistrationPending = false;
+        m_agentRegistered = result->ok;
+    };
+
+    auto *regWatcher = new QDBusPendingCallWatcher(
         bluezCall(QStringLiteral("/org/bluez"), QLatin1String(kBluezAgentMgrIface),
                   QStringLiteral("RegisterAgent"),
                   { QVariant::fromValue(QDBusObjectPath(QLatin1String(kBluezAgentPath))),
-                    QStringLiteral("KeyboardDisplay") });
+                    QStringLiteral("KeyboardDisplay") }), this);
+    connect(regWatcher, &QDBusPendingCallWatcher::finished, this, [regWatcher, result, finish]() {
+        if (regWatcher->isError()) result->ok = false;
+        regWatcher->deleteLater();
+        finish();
+    });
+
+    auto *defWatcher = new QDBusPendingCallWatcher(
         bluezCall(QStringLiteral("/org/bluez"), QLatin1String(kBluezAgentMgrIface),
                   QStringLiteral("RequestDefaultAgent"),
-                  { QVariant::fromValue(QDBusObjectPath(QLatin1String(kBluezAgentPath))) });
-        m_agentRegistered = true;
-    }
+                  { QVariant::fromValue(QDBusObjectPath(QLatin1String(kBluezAgentPath))) }), this);
+    connect(defWatcher, &QDBusPendingCallWatcher::finished, this, [defWatcher, result, finish]() {
+        if (defWatcher->isError()) result->ok = false;
+        defWatcher->deleteLater();
+        finish();
+    });
 }
 
 void BluetoothControl::onInterfacesChanged()
@@ -327,12 +387,13 @@ void BluetoothControl::connectDevice(const QString &path)
     emit changed();
 
     if (!isPaired) {
-        m_pairingPath = path;
+        m_pairingPaths.insert(path);
         auto *pw = new QDBusPendingCallWatcher(
             bluezCall(path, QLatin1String(kBluezDeviceIface), QStringLiteral("Pair")), this);
         connect(pw, &QDBusPendingCallWatcher::finished, this, [this, path, pw]() {
             const bool err = pw->isError();
-            m_pairingPath.clear();
+            // Снимаем только свой путь: параллельное сопряжение другого устройства не трогаем
+            m_pairingPaths.remove(path);
             if (err) m_lastError = pw->error().message();
             pw->deleteLater();
             if (err) {
@@ -391,8 +452,17 @@ void BluetoothControl::removeDevice(const QString &path)
 
 void BluetoothControl::handleRequestConfirmation(const QString &devicePath, uint passkey, const QDBusMessage &msg)
 {
-    if (m_hasPendingConfirm)
-        cancelConfirmation();
+    // Подтверждаем только собственное сопряжение или уже спаренное устройство —
+    // иначе любое устройство рядом может подсунуть свой passkey
+    if (!isOwnPairing(devicePath) && !isPairedDevice(devicePath)) {
+        rejectAgentRequest(msg);
+        return;
+    }
+    // Новый запрос при уже висящем подтверждении отклоняем, старый не трогаем
+    if (m_hasPendingConfirm) {
+        rejectAgentRequest(msg);
+        return;
+    }
 
     msg.setDelayedReply(true);
     m_hasPendingConfirm = true;
