@@ -399,6 +399,160 @@ int main(int argc, char **argv)
     CHECK(InputSettings::ensureUserWayfireIni(userWfPath, sysWfPath));
     CHECK(QFileInfo::exists(userWfPath));
 
+    // Версионированная миграция: старый файл без маркера переносит только
+    // пользовательские ключи, а плагины/новые биндинги берёт из шаблона.
+    const QString sysV3Ini = QStringLiteral(
+        "# Системный шаблон\n"
+        "# tessera-config-version = 3\n\n"
+        "[core]\n"
+        "plugins = animate command decoration idle ipc\n\n"
+        "[autostart]\n"
+        "1_shell = sh -c 'exec tessera-shell show'\n\n"
+        "[input]\n"
+        "xkb_layout = us\n"
+        "xkb_options = grp:alt_shift_toggle\n\n"
+        "[decoration]\n"
+        "ignore_views = app_id equals \"io.github.systemdfan.Tessera\"\n\n"
+        "[animate]\n"
+        "open_animation = zoom\n"
+        "close_animation = zoom\n\n"
+        "[command]\n"
+        "binding_glance = <super> KEY_G\n"
+        "binding_layout_next = <super> KEY_SPACE\n");
+    CHECK(InputSettings::wayfireConfigVersion(sysV3Ini) == 3);
+    CHECK(InputSettings::wayfireConfigVersion(QStringLiteral("[core]\nplugins = animate\n")) == 0);
+
+    const QString oldUserIni = QStringLiteral(
+        "# Старый пользовательский файл без маркера\n"
+        "[core]\n"
+        "plugins = animate command decoration\n\n"
+        "[autostart]\n"
+        "1_shell = sh -c 'exec old-shell'\n\n"
+        "[input]\n"
+        "xkb_layout = de,ru\n"
+        "xkb_options = caps:ctrl_modifier,grp:alt_shift_toggle\n"
+        "custom_option = keep_me_out\n\n"
+        "[decoration]\n"
+        "ignore_views = all\n\n"
+        "[animate]\n"
+        "open_animation = fade\n"
+        "close_animation = fade\n");
+
+    {
+        // До v3 Super+Space жил в XKB; после миграции он только в [command], без двойного переключения.
+        const QString oldWinSpace = QStringLiteral(
+            "[core]\nplugins = autostart command\n[autostart]\nx = y\n"
+            "[input]\nxkb_layout = us,ru\nxkb_options = grp:win_space_toggle,caps:escape\n");
+        const QString rebased = InputSettings::rebaseWayfireIni(oldWinSpace, sysV3Ini);
+        CHECK(!rebased.contains(QStringLiteral("grp:win_space_toggle")));
+        CHECK(rebased.contains(QStringLiteral("caps:escape")));
+        CHECK(rebased.contains(QStringLiteral("binding_layout_next = <super> KEY_SPACE")));
+        const QString oldAltShift = QStringLiteral(
+            "[core]\nplugins = autostart command\n[autostart]\nx = y\n"
+            "[input]\nxkb_options = grp:alt_shift_toggle\n");
+        const QString rebased2 = InputSettings::rebaseWayfireIni(oldAltShift, sysV3Ini);
+        CHECK(rebased2.contains(QStringLiteral("xkb_options = grp:alt_shift_toggle")));
+        CHECK(rebased2.contains(QStringLiteral("binding_layout_next = none")));
+    }
+
+    QTemporaryDir migDir;
+    CHECK(migDir.isValid());
+    const QString migUser = migDir.filePath(QStringLiteral("wayfire.ini"));
+    const QString migSystem = migDir.filePath(QStringLiteral("system-wayfire.ini"));
+    {
+        QFile f(migSystem);
+        CHECK(f.open(QIODevice::WriteOnly));
+        f.write(sysV3Ini.toUtf8());
+    }
+    {
+        QFile f(migUser);
+        CHECK(f.open(QIODevice::WriteOnly));
+        f.write(oldUserIni.toUtf8());
+    }
+
+    {
+        const auto migrated = InputSettings::migrateUserWayfireIni(migUser, migSystem);
+        CHECK(migrated.ok());
+        CHECK(migrated.action == InputSettings::WayfireMigrationAction::Migrated);
+        CHECK(migrated.oldVersion == 0);
+        CHECK(migrated.newVersion == 3);
+        CHECK(migrated.backupPath == migUser + QStringLiteral(".bak-0"));
+        CHECK(QFileInfo::exists(migrated.backupPath));
+
+        QFile uf(migUser);
+        CHECK(uf.open(QIODevice::ReadOnly));
+        const QString text = QString::fromUtf8(uf.readAll());
+        CHECK(text.contains(QStringLiteral("tessera-config-version = 3")));
+        // Новые плагины и биндинги пришли из системного шаблона.
+        CHECK(text.contains(QStringLiteral("plugins = animate command decoration idle ipc")));
+        CHECK(text.contains(QStringLiteral("binding_glance = <super> KEY_G")));
+        // Пользовательские значения управляемых ключей сохранены.
+        CHECK(text.contains(QStringLiteral("xkb_layout = de,ru")));
+        CHECK(text.contains(QStringLiteral("xkb_options = caps:ctrl_modifier,grp:alt_shift_toggle")));
+        CHECK(text.contains(QStringLiteral("ignore_views = all")));
+        CHECK(text.contains(QStringLiteral("open_animation = fade")));
+        // Неуправляемые пользовательские ключи не переносятся.
+        CHECK(!text.contains(QStringLiteral("custom_option")));
+        CHECK(!text.contains(QStringLiteral("old-shell")));
+        CHECK(InputSettings::wayfireIniUsable(text));
+
+        QFile bf(migrated.backupPath);
+        CHECK(bf.open(QIODevice::ReadOnly));
+        CHECK(QString::fromUtf8(bf.readAll()) == oldUserIni);
+    }
+
+    // Равная версия: файл не трогаем и резервную копию не создаём.
+    {
+        QString equalUser = sysV3Ini;
+        equalUser += QStringLiteral("custom_key = untouched\n");
+        QFile f(migUser);
+        CHECK(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        f.write(equalUser.toUtf8());
+        f.close();
+
+        const auto same = InputSettings::migrateUserWayfireIni(migUser, migSystem);
+        CHECK(same.ok());
+        CHECK(same.action == InputSettings::WayfireMigrationAction::Unchanged);
+        CHECK(!QFileInfo::exists(migUser + QStringLiteral(".bak-3")));
+
+        QFile uf(migUser);
+        CHECK(uf.open(QIODevice::ReadOnly));
+        CHECK(QString::fromUtf8(uf.readAll()) == equalUser);
+    }
+
+    // Отсутствующий пользовательский файл копируется из шаблона.
+    {
+        const QString missingUser = migDir.filePath(QStringLiteral("missing/wayfire.ini"));
+        const auto seeded = InputSettings::migrateUserWayfireIni(missingUser, migSystem);
+        CHECK(seeded.ok());
+        CHECK(seeded.action == InputSettings::WayfireMigrationAction::Seeded);
+        CHECK(QFileInfo::exists(missingUser));
+        QFile uf(missingUser);
+        CHECK(uf.open(QIODevice::ReadOnly));
+        CHECK(QString::fromUtf8(uf.readAll()) == sysV3Ini);
+    }
+
+    // Нерабочий (обрезанный) файл сохраняется в .broken и заменяется шаблоном.
+    {
+        const QString brokenUser = migDir.filePath(QStringLiteral("broken-wayfire.ini"));
+        const QString brokenText = QStringLiteral("[core]\nplugins = animate\n");
+        QFile f(brokenUser);
+        CHECK(f.open(QIODevice::WriteOnly));
+        f.write(brokenText.toUtf8());
+        f.close();
+
+        const auto repaired = InputSettings::migrateUserWayfireIni(brokenUser, migSystem);
+        CHECK(repaired.ok());
+        CHECK(repaired.action == InputSettings::WayfireMigrationAction::Repaired);
+        CHECK(repaired.backupPath == brokenUser + QStringLiteral(".broken"));
+        CHECK(QFileInfo::exists(repaired.backupPath));
+        QFile uf(brokenUser);
+        CHECK(uf.open(QIODevice::ReadOnly));
+        const QString text = QString::fromUtf8(uf.readAll());
+        CHECK(text == sysV3Ini);
+        CHECK(InputSettings::wayfireIniUsable(text));
+    }
+
     // Проверка переключения раскладки и индикатора
     InputSettings *is = InputSettings::instance();
     is->reload();

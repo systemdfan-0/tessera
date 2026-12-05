@@ -1,5 +1,6 @@
 // Tessera — начальный экран с плитками для Linux.
 #include <QCommandLineParser>
+#include <QCoreApplication>
 #include <QDir>
 #include <QTemporaryFile>
 #include <QFontDatabase>
@@ -35,8 +36,49 @@
 #include "shell.h"
 #include "store.h"
 
+// Служебный режим для tessera-session: обновляет пользовательский wayfire.ini
+// до версии системного шаблона, перенося только пользовательские ключи.
+// Работает без графической платформы и не требует запущенного композитора.
+static int runWayfireConfigMigration(int argc, char *argv[])
+{
+    for (int i = 1; i < argc; ++i) {
+        if (qstrcmp(argv[i], "--migrate-wayfire-config") != 0) continue;
+        if (i + 2 >= argc) {
+            fprintf(stderr, "tessera-shell --migrate-wayfire-config: нужно указать <user-ini> <system-ini>\n");
+            return 2;
+        }
+        const QString userIni = QString::fromLocal8Bit(argv[i + 1]);
+        const QString systemIni = QString::fromLocal8Bit(argv[i + 2]);
+
+        QCoreApplication app(argc, argv);
+        const InputSettings::WayfireMigrationResult result =
+            InputSettings::migrateUserWayfireIni(userIni, systemIni);
+        if (!result.ok()) {
+            fprintf(stderr, "tessera-shell: миграция wayfire.ini не удалась: %s\n",
+                    qPrintable(result.error));
+            return 1;
+        }
+
+        const char *action = result.action == InputSettings::WayfireMigrationAction::Seeded ? "seeded"
+            : result.action == InputSettings::WayfireMigrationAction::Migrated ? "migrated"
+            : result.action == InputSettings::WayfireMigrationAction::Repaired ? "repaired"
+            : "unchanged";
+        // Диагностика в stderr: tessera-session подставляет stdout функции
+        // resolve_wayfire_config в путь к конфигу и не должен его засорять.
+        fprintf(stderr, "tessera-shell: wayfire.ini %s (%d -> %d)%s%s\n",
+                action, result.oldVersion, result.newVersion,
+                result.backupPath.isEmpty() ? "" : ", backup: ",
+                result.backupPath.isEmpty() ? "" : qPrintable(result.backupPath));
+        return 0;
+    }
+    return -1;
+}
+
 int main(int argc, char *argv[])
 {
+    if (const int migrationResult = runWayfireConfigMigration(argc, argv); migrationResult >= 0)
+        return migrationResult;
+
     // Режим скриншота работает без экрана (для проверок и CI)
     bool shot = false;
     QByteArray shotSize = "1920x1080";

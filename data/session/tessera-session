@@ -119,17 +119,48 @@ wayfire_ini_usable() {
         grep -Eq '^[[:space:]]*\[[[:space:]]*autostart[[:space:]]*\]' "$1" 2>/dev/null
 }
 
+find_tessera_shell() {
+    if command -v tessera-shell >/dev/null 2>&1; then
+        command -v tessera-shell
+    elif [ -x "$SCRIPT_DIR/tessera-shell" ]; then
+        printf '%s\n' "$SCRIPT_DIR/tessera-shell"
+    elif [ -x "$SCRIPT_DIR/../bin/tessera-shell" ]; then
+        printf '%s\n' "$SCRIPT_DIR/../bin/tessera-shell"
+    else
+        return 1
+    fi
+}
+
 # Пользовательский ini должен существовать до запуска Wayfire: иначе inotify
 # композитора следит за системным файлом, а настройки пишут в пользовательский.
-seed_user_wayfire_config() {
+# Версионированную миграцию делает tessera-shell: он сохраняет старый файл в
+# wayfire.ini.bak-<версия> и переносит только ключи, которыми управляет
+# InputSettings. Если оболочки рядом нет, остаётся прежнее поведение: копируем
+# системный шаблон только для отсутствующего или нерабочего файла.
+migrate_user_wayfire_config() {
     USER_INI="$1"
-    if wayfire_ini_usable "$USER_INI"; then
-        return 0
-    fi
 
     SYS_INI=$(system_wayfire_config || true)
     if [ -z "$SYS_INI" ] || ! wayfire_ini_usable "$SYS_INI"; then
         return 1
+    fi
+
+    SHELL_BIN=$(find_tessera_shell || true)
+    if [ -n "$SHELL_BIN" ]; then
+        # stdout функции resolve_wayfire_config — это только путь к конфигу,
+        # поэтому диагностику миграции принудительно уводим в stderr.
+        if "$SHELL_BIN" --migrate-wayfire-config "$USER_INI" "$SYS_INI" 1>&2; then
+            return 0
+        fi
+        # Оболочка не переписывает нечитаемый UTF-8. Если файл структурно
+        # пригоден, оставляем его пользовательским, а не подменяем системным:
+        # иначе настройки пытались бы писаться в /usr/share.
+        wayfire_ini_usable "$USER_INI" && return 0
+        return 1
+    fi
+
+    if wayfire_ini_usable "$USER_INI"; then
+        return 0
     fi
 
     mkdir -p "$(dirname -- "$USER_INI")" || return 1
@@ -156,7 +187,7 @@ resolve_wayfire_config() {
         printf '%s\n' "tessera-session: TESSERA_WAYFIRE_CONFIG is missing [core]/plugins or [autostart]: $TESSERA_WAYFIRE_CONFIG" >&2
     fi
 
-    if seed_user_wayfire_config "$USER_WAYFIRE_INI"; then
+    if migrate_user_wayfire_config "$USER_WAYFIRE_INI"; then
         printf '%s\n' "$USER_WAYFIRE_INI"
         return 0
     fi
