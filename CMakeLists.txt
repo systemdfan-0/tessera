@@ -72,7 +72,7 @@ qt_add_qml_module(tessera
 
 qt_add_shaders(tessera "tessera_shaders"
     PREFIX "/qt/qml/Tessera"
-    FILES shaders/ascii.frag
+    FILES shaders/ascii.frag shaders/retro.frag
 )
 
 

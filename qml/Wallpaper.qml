@@ -46,7 +46,7 @@ Item {
 
     Loader {
         anchors.fill: parent
-        active: wp.mode === "ascii"
+        active: wp.mode === "ascii" && wp.GraphicsInfo.api !== GraphicsInfo.Software
         sourceComponent: Item {
             // Атлас символов: одна строка, рисуется один раз
             readonly property string ramp: Theme.asciiStyle === "dense"

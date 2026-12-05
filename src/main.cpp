@@ -151,8 +151,11 @@ int main(int argc, char *argv[])
                         QCoreApplication::sendEvent(win, &u);
                     }
                 } else if (kind == "key") {
-                    const int k = arg == "esc" ? Qt::Key_Escape : arg == "enter" ? Qt::Key_Return : 0;
-                    QKeyEvent d(QEvent::KeyPress, k, Qt::NoModifier);
+                    int k = arg == "esc" ? Qt::Key_Escape : arg == "enter" ? Qt::Key_Return
+                          : arg == "up" ? Qt::Key_Up : arg == "down" ? Qt::Key_Down : arg == "left" ? Qt::Key_Left : arg == "right" ? Qt::Key_Right : 0;
+                    QString text;
+                    if (!k && arg.size() == 1 && arg[0].isLetter()) { k = Qt::Key_A + (arg[0].toLower().unicode() - 'a'); text = arg; }
+                    QKeyEvent d(QEvent::KeyPress, k, Qt::NoModifier, text);
                     QCoreApplication::sendEvent(win, &d);
                 }
             });

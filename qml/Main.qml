@@ -291,6 +291,20 @@ Window {
         running: win.idle && win.visible && win.view === "start" && !win.editing && !win.launching && !win.settingsOpen && Store.settings.tileWall !== false
         onTriggered: startView.wave()
     }
+    // ---------- пасхалка: ↑↑↓↓←→←→BA — ретро-режим ----------
+    property bool retro: false
+    property int konamiAt: 0
+    readonly property var konamiSeq: [Qt.Key_Up, Qt.Key_Up, Qt.Key_Down, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right, Qt.Key_Left, Qt.Key_Right, Qt.Key_B, Qt.Key_A]
+    function konami(e) {
+        if (e.key === konamiSeq[konamiAt]) {
+            konamiAt++
+            // без GPU шейдеры не работают — ретро-режим там недоступен
+            if (konamiAt === konamiSeq.length) { konamiAt = 0; if (rootFocus.GraphicsInfo.api === GraphicsInfo.Software) return true; retro = !retro; sounds.preview(retro ? "start-open" : "apps") }
+            return konamiAt > 8 || konamiAt === 0   // B и A не должны запускать поиск
+        }
+        konamiAt = e.key === konamiSeq[0] ? 1 : 0
+        return false
+    }
     function wake() { idle = false; idleTimer.restart() }
     Loader {
         anchors.fill: parent
@@ -311,6 +325,7 @@ Window {
 
         Keys.onPressed: (e) => {
             win.wake()
+            if (win.konami(e)) { e.accepted = true; return }
             if (e.key === Qt.Key_Escape) {
                 if (bgMenu.shown) bgMenu.close()
                 else if (stackPanel.shown) stackPanel.close()
@@ -433,6 +448,33 @@ Window {
         anchors.fill: parent
         active: Theme.snow
         sourceComponent: Snow { front: true; uiScale: win.scale; pointer: hoverPt.point.position; running: win.visible && !win.launching }
+    }
+
+    // Ретро-режим: всё, что на Пуске, — через «кинескоп»
+    Loader {
+        anchors.fill: parent
+        active: win.retro
+        z: 5
+        sourceComponent: Item {
+            ShaderEffectSource { id: crtSrc; sourceItem: rootFocus; hideSource: true; visible: false }
+            Rectangle { anchors.fill: parent; color: "#000000" }
+            ShaderEffect {
+                anchors.fill: parent
+                property var source: crtSrc
+                property size resolution: Qt.size(width, height)
+                property real pixel: Math.max(3, Math.round(4 * win.scale))
+                property real time: 0
+                property color phosphor: "#FFB000"
+                fragmentShader: "qrc:/qt/qml/Tessera/shaders/retro.frag.qsb"
+                NumberAnimation on time { from: 0; to: 1000; duration: 1000000; loops: Animation.Infinite }
+            }
+            Text {
+                anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 24 * win.scale
+                text: "РЕТРО · ↑↑↓↓←→←→BA — выйти"
+                color: "#FFB000"; opacity: 0.6
+                font.family: "monospace"; font.pixelSize: 13 * win.scale
+            }
+        }
     }
 
     // Панель команд снизу
