@@ -17,6 +17,7 @@
 #include "updates.h"
 #include "quicksettings.h"
 #include "audiolevel.h"
+#include "toplevels.h"
 #include <QFileInfo>
 #include "media.h"
 #include "sysinfo.h"
@@ -58,19 +59,21 @@ int main(int argc, char *argv[])
                                   "Повторный запуск показывает или прячет Пуск: привяжите `tessera-shell` к клавише Super.");
     cli.addHelpOption();
     cli.addVersionOption();
-    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, charms, glance или wallpaper <картинка>", "[command] [file]");
+    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, charms, glance, switcher или wallpaper <картинка>", "[command] [file]");
     QCommandLineOption windowed("windowed", "Открыть в окне, а не на весь экран");
+    QCommandLineOption taskbarOpt("taskbar", "Включить панель задач даже вне сеанса Tessera");
     QCommandLineOption screenshot("screenshot", "Сохранить снимок интерфейса в файл и выйти", "file");
     QCommandLineOption size("size", "Размер окна для --screenshot, например 1920x1080", "WxH", "1920x1080");
     QCommandLineOption delay("delay", "Пауза перед снимком, мс", "ms", "1800");
-    QCommandLineOption view("view", "Экран при запуске: start, apps, settings, edit, glance", "name", "start");
+    QCommandLineOption view("view", "Экран при запуске: start, apps, settings, edit, glance, switcher", "name", "start");
     QCommandLineOption dry("dry-run", "Не запускать приложения, только писать в журнал");
     QCommandLineOption actions("actions", "Для --screenshot: действия до снимка, например \"click:300,400;wait:400;rclick:300,400;drag:300,400,900,400;type:fir;key:esc\"", "list");
-    cli.addOptions({ windowed, screenshot, size, delay, view, dry, actions });
+    cli.addOptions({ windowed, taskbarOpt, screenshot, size, delay, view, dry, actions });
     cli.process(app);
 
     Shell *shell = Shell::instance();
     shell->setWindowed(cli.isSet(windowed) || shot);
+    shell->setTaskbarFlag(cli.isSet(taskbarOpt));
     shell->setStartView(cli.value(view));
     Launcher::instance()->setDryRun(cli.isSet(dry) || shot);
 
@@ -87,6 +90,7 @@ int main(int argc, char *argv[])
         if (cmd == "quit" || cmd == "hide") return 0;
         if (cmd == "settings") shell->setStartView("settings");
         if (cmd == "glance") QTimer::singleShot(0, shell, [shell] { emit shell->glanceRequested(); });
+        if (cmd == "switcher") QTimer::singleShot(0, shell, [shell] { emit shell->switcherRequested(); });
     }
 
     for (const char *f : { ":/qt/qml/Tessera/fonts/OpenSans-300.ttf", ":/qt/qml/Tessera/fonts/OpenSans-400.ttf", ":/qt/qml/Tessera/fonts/OpenSans-600.ttf" })
@@ -102,6 +106,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Updates", Updates::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "QuickSettings", QuickSettings::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "AudioLevel", AudioLevel::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Toplevels", Toplevels::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Media", Media::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Shell", shell);
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Live", LiveData::instance());

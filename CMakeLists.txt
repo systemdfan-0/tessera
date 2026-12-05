@@ -55,6 +55,8 @@ qt_add_qml_module(tessera
         qml/Charms.qml
         qml/QuickPanel.qml
         qml/GlanceScreen.qml
+        qml/Taskbar.qml
+        qml/WindowSwitcher.qml
         qml/effects/GlassTile.qml
         qml/tiles/AppTile.qml
         qml/tiles/ClockTile.qml
