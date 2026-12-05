@@ -539,6 +539,26 @@ Rectangle {
             Toggle { text: "Панель задач (в сеансе Tessera)"; checked: Theme.taskbar; onToggled: (v) => Store.set("taskbar", v) }
             Toggle { text: "Прятать Пуск после запуска приложения"; checked: Store.settings.hideAfterLaunch !== false; onToggled: (v) => Store.set("hideAfterLaunch", v) }
 
+            Heading { text: "Буфер обмена" }
+            Toggle {
+                text: "История буфера обмена (Super+V)"
+                checked: Store.settings.clipboardHistory !== false
+                onToggled: (v) => Store.set("clipboardHistory", v)
+            }
+            Button {
+                visible: Store.settings.clipboardHistory !== false
+                text: "Очистить историю"
+                onClicked: Clipboard.clearAll()
+            }
+            Text {
+                width: body.width
+                wrapMode: Text.WordWrap
+                topPadding: 6 * pane.uiScale
+                text: "Пароли и секретные буферы не сохраняются. История живёт в памяти; на диск попадают только закреплённые записи."
+                color: Theme.dim
+                font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
+            }
+
             readonly property bool showInputSettings: Toplevels.inTesseraSession || Shell.taskbarFlag
             Toggle {
                 visible: parent.showInputSettings

@@ -50,6 +50,7 @@ bool Shell::listenOrForward(const QString &command)
                 else if (cmd == "switcher") emit switcherRequested();
                 else if (cmd == "search") emit searchRequested();
                 else if (cmd == "layout-next") emit layoutNextRequested();
+                else if (cmd == "clipboard") emit clipboardRequested();
                 else if (cmd == "show") emit showRequested();
                 else if (cmd == "hide") emit hideRequested();
                 else if (cmd == "quit") quit();
