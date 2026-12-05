@@ -1,0 +1,5 @@
+pkg/
+src/
+tessera/
+*.pkg.tar.*
+*.log
