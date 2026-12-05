@@ -1,6 +1,7 @@
 #include "inputsettings.h"
 #include "toplevels.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -33,6 +34,31 @@ bool writeTextFile(const QString &path, const QString &content)
     if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) return false;
     f.write(content.toUtf8());
     return f.commit();
+}
+
+// Запись на месте сохраняет inode файла, чтобы inotify-наблюдатель Wayfire сразу перечитал конфиг
+bool writeTextFileInPlace(const QString &path, const QString &content)
+{
+    QFileInfo fi(path);
+    if (!fi.dir().mkpath(QStringLiteral("."))) return false;
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
+        return false;
+    const QByteArray bytes = content.toUtf8();
+    const bool ok = f.write(bytes) == bytes.size();
+    f.flush();
+    f.close();
+    return ok;
+}
+
+bool parseBoolIni(const QString &raw, bool fallback)
+{
+    const QString v = raw.trimmed().toLower();
+    if (v == QLatin1String("true") || v == QLatin1String("yes") || v == QLatin1String("1"))
+        return true;
+    if (v == QLatin1String("false") || v == QLatin1String("no") || v == QLatin1String("0"))
+        return false;
+    return fallback;
 }
 
 const QString kMinimalRcXml = QStringLiteral(
@@ -145,6 +171,52 @@ QString InputSettings::systemConfigDir()
 {
     const QString env = qEnvironmentVariable("TESSERA_SYSTEM_LABWC_DIR");
     return env.isEmpty() ? QStringLiteral("/usr/share/tessera-shell/labwc") : env;
+}
+
+QString InputSettings::userWayfireIniPath()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/tessera/wayfire.ini");
+}
+
+QString InputSettings::systemWayfireIniPath()
+{
+    const QString env = qEnvironmentVariable("TESSERA_SYSTEM_WAYFIRE_INI");
+    if (!env.isEmpty()) return env;
+    const QString sys = QStringLiteral("/usr/share/tessera-shell/wayfire/wayfire.ini");
+    if (QFileInfo::exists(sys)) return sys;
+    if (qGuiApp) {
+        const QString rel = QCoreApplication::applicationDirPath() + QStringLiteral("/../share/tessera-shell/wayfire/wayfire.ini");
+        if (QFileInfo::exists(rel)) return rel;
+    }
+    return sys;
+}
+
+QString InputSettings::userCompositorFile()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/tessera/compositor");
+}
+
+QString InputSettings::detectActiveCompositor(const QString &tesseraCompEnv,
+                                              const QString &wayfireCfgEnv,
+                                              const QString &wayfireSocketEnv,
+                                              const QString &labwcPidEnv)
+{
+    const QString c = tesseraCompEnv.trimmed().toLower();
+    if (c == QLatin1String("wayfire") || c == QLatin1String("labwc"))
+        return c;
+    if (!wayfireCfgEnv.trimmed().isEmpty() || !wayfireSocketEnv.trimmed().isEmpty())
+        return QStringLiteral("wayfire");
+    if (!labwcPidEnv.trimmed().isEmpty())
+        return QStringLiteral("labwc");
+    return QStringLiteral("labwc");
+}
+
+QString InputSettings::activeCompositor() const
+{
+    return detectActiveCompositor(qEnvironmentVariable("TESSERA_COMPOSITOR"),
+                                  qEnvironmentVariable("WAYFIRE_CONFIG_FILE"),
+                                  qEnvironmentVariable("WAYFIRE_SOCKET"),
+                                  qEnvironmentVariable("LABWC_PID"));
 }
 
 QString InputSettings::currentLayoutCode() const
@@ -636,10 +708,301 @@ bool InputSettings::ensureUserConfigDir(const QString &userDir, const QString &s
     return true;
 }
 
+InputSettings::WayfireConfig InputSettings::parseWayfireIniText(const QString &ini)
+{
+    WayfireConfig cfg;
+    cfg.env.layouts = { QStringLiteral("us"), QStringLiteral("ru") };
+    cfg.env.toggleShortcut = QStringLiteral("alt_shift");
+    cfg.env.cursorSize = 24;
+
+    QString section;
+    QString openAnim = QStringLiteral("zoom");
+    QString closeAnim = QStringLiteral("zoom");
+
+    for (const QString &rawLine : ini.split('\n')) {
+        const QString line = rawLine.trimmed();
+        if (line.isEmpty() || line.startsWith('#') || line.startsWith(';')) continue;
+        if (line.startsWith('[') && line.endsWith(']')) {
+            section = line.mid(1, line.size() - 2).trimmed().toLower();
+            continue;
+        }
+        const int eq = line.indexOf('=');
+        if (eq <= 0) continue;
+        const QString key = line.left(eq).trimmed().toLower();
+        const QString val = line.mid(eq + 1).trimmed();
+
+        if (section == QLatin1String("input")) {
+            if (key == QLatin1String("xkb_layout")) {
+                QStringList parsed;
+                for (const QString &item : val.split(',', Qt::SkipEmptyParts)) {
+                    const QString c = item.trimmed().toLower();
+                    if (!c.isEmpty() && !parsed.contains(c)) parsed.append(c);
+                }
+                if (!parsed.isEmpty()) cfg.env.layouts = parsed;
+            } else if (key == QLatin1String("xkb_options")) {
+                cfg.env.toggleShortcut = shortcutFromGrpOptions(val);
+            } else if (key == QLatin1String("kb_repeat_delay")) {
+                bool ok = false;
+                if (const int d = val.toInt(&ok); ok) cfg.rc.repeatDelay = qBound(150, d, 1000);
+            } else if (key == QLatin1String("kb_repeat_rate")) {
+                bool ok = false;
+                if (const int r = val.toInt(&ok); ok) cfg.rc.repeatRate = qBound(10, r, 80);
+            } else if (key == QLatin1String("mouse_cursor_speed") || key == QLatin1String("touchpad_cursor_speed")) {
+                bool ok = false;
+                if (const double sp = val.toDouble(&ok); ok) cfg.rc.pointerSpeed = qBound(-1.0, sp, 1.0);
+            } else if (key == QLatin1String("natural_scroll") || key == QLatin1String("mouse_natural_scroll")) {
+                cfg.rc.naturalScroll = parseBoolIni(val, cfg.rc.naturalScroll);
+            } else if (key == QLatin1String("tap_to_click")) {
+                cfg.rc.tapToClick = parseBoolIni(val, cfg.rc.tapToClick);
+            } else if (key == QLatin1String("cursor_theme")) {
+                if (val != QLatin1String("default")) cfg.env.cursorTheme = val;
+            } else if (key == QLatin1String("cursor_size")) {
+                bool ok = false;
+                if (const int sz = val.toInt(&ok); ok && sz > 0) cfg.env.cursorSize = qBound(16, sz, 64);
+            }
+        } else if (section == QLatin1String("decoration")) {
+            if (key == QLatin1String("ignore_views"))
+                cfg.rc.windowDecorations = (val.trimmed() != QLatin1String("*"));
+        } else if (section == QLatin1String("animate")) {
+            if (key == QLatin1String("open_animation")) openAnim = val.trimmed().toLower();
+            else if (key == QLatin1String("close_animation")) closeAnim = val.trimmed().toLower();
+        }
+    }
+
+    if (openAnim == QLatin1String("none") && closeAnim == QLatin1String("none"))
+        cfg.windowAnimations = QStringLiteral("off");
+    else if (openAnim == QLatin1String("fade") && closeAnim == QLatin1String("fade"))
+        cfg.windowAnimations = QStringLiteral("simple");
+    else
+        cfg.windowAnimations = QStringLiteral("normal");
+
+    return cfg;
+}
+
+QString InputSettings::updateWayfireIniSection(const QString &existingIni,
+                                                const QString &section,
+                                                const QList<QPair<QString, QString>> &updates)
+{
+    if (updates.isEmpty()) return existingIni;
+
+    QStringList lines = existingIni.isEmpty() ? QStringList{} : existingIni.split('\n');
+    if (!lines.isEmpty() && lines.last().isEmpty()) lines.removeLast();
+
+    const QString secLower = section.trimmed().toLower();
+    int secStart = -1;
+    int secEnd = lines.size();
+
+    for (int i = 0; i < lines.size(); ++i) {
+        const QString t = lines.at(i).trimmed();
+        if (t.startsWith('[') && t.endsWith(']')) {
+            const QString curSec = t.mid(1, t.size() - 2).trimmed().toLower();
+            if (secStart < 0 && curSec == secLower) {
+                secStart = i;
+            } else if (secStart >= 0) {
+                secEnd = i;
+                break;
+            }
+        }
+    }
+
+    if (secStart < 0) {
+        if (!lines.isEmpty() && !lines.last().trimmed().isEmpty())
+            lines.append(QString());
+        lines.append(QStringLiteral("[%1]").arg(section));
+        for (const auto &kv : updates)
+            lines.append(QStringLiteral("%1 = %2").arg(kv.first, kv.second));
+        return lines.join('\n') + '\n';
+    }
+
+    QSet<QString> handled;
+    for (int i = secStart + 1; i < secEnd; ++i) {
+        const QString t = lines.at(i).trimmed();
+        if (t.isEmpty() || t.startsWith('#') || t.startsWith(';')) continue;
+        const int eq = t.indexOf('=');
+        if (eq <= 0) continue;
+        const QString keyLower = t.left(eq).trimmed().toLower();
+        for (const auto &kv : updates) {
+            if (kv.first.toLower() == keyLower) {
+                lines[i] = QStringLiteral("%1 = %2").arg(kv.first, kv.second);
+                handled.insert(keyLower);
+                break;
+            }
+        }
+    }
+
+    int insertPos = secEnd;
+    while (insertPos > secStart + 1 && lines.at(insertPos - 1).trimmed().isEmpty())
+        --insertPos;
+
+    for (const auto &kv : updates) {
+        if (!handled.contains(kv.first.toLower())) {
+            lines.insert(insertPos, QStringLiteral("%1 = %2").arg(kv.first, kv.second));
+            ++insertPos;
+        }
+    }
+
+    return lines.join('\n') + '\n';
+}
+
+QString InputSettings::updateWayfireIniText(const QString &existingIni,
+                                             const QStringList &layouts,
+                                             const QString &shortcutId,
+                                             int repeatDelay,
+                                             int repeatRate,
+                                             double pointerSpeed,
+                                             bool naturalScroll,
+                                             bool tapToClick,
+                                             bool windowDecorations,
+                                             const QString &cursorTheme,
+                                             int cursorSize,
+                                             const QString &windowAnimations)
+{
+    QStringList cleanLayouts;
+    for (const QString &l : layouts) {
+        const QString c = l.trimmed().toLower();
+        if (!c.isEmpty() && !cleanLayouts.contains(c)) cleanLayouts.append(c);
+    }
+    if (cleanLayouts.isEmpty()) cleanLayouts = { QStringLiteral("us") };
+
+    // Сохраняем пользовательские XKB-опции вне grp:*, если они уже были в [input]
+    QString existingOpts;
+    bool inInput = false;
+    for (const QString &raw : existingIni.split('\n')) {
+        const QString t = raw.trimmed();
+        if (t.startsWith('[') && t.endsWith(']')) {
+            inInput = t.mid(1, t.size() - 2).trimmed().toLower() == QLatin1String("input");
+            continue;
+        }
+        if (!inInput || t.isEmpty() || t.startsWith('#')) continue;
+        const int eq = t.indexOf('=');
+        if (eq > 0 && t.left(eq).trimmed().toLower() == QLatin1String("xkb_options")) {
+            existingOpts = t.mid(eq + 1).trimmed();
+            break;
+        }
+    }
+    QStringList keptOpts;
+    for (const QString &opt : existingOpts.split(',', Qt::SkipEmptyParts)) {
+        const QString o = opt.trimmed();
+        if (!o.startsWith(QLatin1String("grp:"))) keptOpts.append(o);
+    }
+    const QString grpStr = grpOptionForShortcut(shortcutId);
+    for (const QString &g : grpStr.split(',', Qt::SkipEmptyParts))
+        keptOpts.append(g);
+
+    const QString speedStr = QString::number(qBound(-1.0, pointerSpeed, 1.0), 'f', 2);
+    const QString natStr = naturalScroll ? QStringLiteral("true") : QStringLiteral("false");
+    const QString tapStr = tapToClick ? QStringLiteral("true") : QStringLiteral("false");
+
+    QList<QPair<QString, QString>> inputUpdates = {
+        { QStringLiteral("xkb_layout"), cleanLayouts.join(',') },
+        { QStringLiteral("xkb_options"), keptOpts.join(',') },
+        { QStringLiteral("kb_repeat_delay"), QString::number(qBound(150, repeatDelay, 1000)) },
+        { QStringLiteral("kb_repeat_rate"), QString::number(qBound(10, repeatRate, 80)) },
+        { QStringLiteral("mouse_cursor_speed"), speedStr },
+        { QStringLiteral("touchpad_cursor_speed"), speedStr },
+        { QStringLiteral("natural_scroll"), natStr },
+        { QStringLiteral("mouse_natural_scroll"), natStr },
+        { QStringLiteral("tap_to_click"), tapStr }
+    };
+    if (!cursorTheme.trimmed().isEmpty())
+        inputUpdates.append({ QStringLiteral("cursor_theme"), cursorTheme.trimmed() });
+    if (cursorSize > 0)
+        inputUpdates.append({ QStringLiteral("cursor_size"), QString::number(qBound(16, cursorSize, 64)) });
+
+    QString out = updateWayfireIniSection(existingIni, QStringLiteral("input"), inputUpdates);
+
+    const QString ignoreViews = windowDecorations
+        ? QStringLiteral("app_id equals \"io.github.systemdfan.Tessera\"")
+        : QStringLiteral("*");
+    out = updateWayfireIniSection(out, QStringLiteral("decoration"), {
+        { QStringLiteral("ignore_views"), ignoreViews }
+    });
+
+    const QString animMode = windowAnimations.trimmed().toLower();
+    QList<QPair<QString, QString>> animUpdates;
+    if (animMode == QLatin1String("off")) {
+        animUpdates = {
+            { QStringLiteral("open_animation"), QStringLiteral("none") },
+            { QStringLiteral("close_animation"), QStringLiteral("none") },
+            { QStringLiteral("minimize_animation"), QStringLiteral("none") },
+            { QStringLiteral("fade_enabled_for"), QStringLiteral("none") }
+        };
+    } else if (animMode == QLatin1String("simple")) {
+        animUpdates = {
+            { QStringLiteral("open_animation"), QStringLiteral("fade") },
+            { QStringLiteral("close_animation"), QStringLiteral("fade") },
+            { QStringLiteral("minimize_animation"), QStringLiteral("none") },
+            { QStringLiteral("duration"), QStringLiteral("120ms linear") },
+            { QStringLiteral("fade_enabled_for"), QStringLiteral("(type equals \"toplevel\" & !(app_id equals \"io.github.systemdfan.Tessera\")) | type equals \"overlay\"") },
+            { QStringLiteral("fade_duration"), QStringLiteral("120ms") }
+        };
+    } else {
+        animUpdates = {
+            { QStringLiteral("open_animation"), QStringLiteral("zoom") },
+            { QStringLiteral("close_animation"), QStringLiteral("zoom") },
+            { QStringLiteral("minimize_animation"), QStringLiteral("squeezimize") },
+            { QStringLiteral("duration"), QStringLiteral("180ms circle") },
+            { QStringLiteral("fade_enabled_for"), QStringLiteral("type equals \"overlay\"") },
+            { QStringLiteral("fade_duration"), QStringLiteral("140ms") }
+        };
+    }
+    out = updateWayfireIniSection(out, QStringLiteral("animate"), animUpdates);
+    return out;
+}
+
+bool InputSettings::ensureUserWayfireIni(const QString &userIniPath, const QString &systemIniPath)
+{
+    if (QFileInfo::exists(userIniPath))
+        return true;
+
+    QFileInfo fi(userIniPath);
+    if (!fi.dir().mkpath(QStringLiteral(".")))
+        return false;
+
+    if (QFileInfo::exists(systemIniPath)) {
+        if (QFile::copy(systemIniPath, userIniPath)) {
+            QFile::setPermissions(userIniPath, QFile::permissions(systemIniPath));
+            return true;
+        }
+    }
+    return writeTextFileInPlace(userIniPath, QStringLiteral("[core]\n\n[input]\n\n[decoration]\n\n[animate]\n"));
+}
+
 void InputSettings::reload()
 {
+    const QString compText = readTextFile(userCompositorFile()).trimmed().toLower();
+    if (compText.startsWith(QLatin1String("labwc")))
+        m_preferredCompositor = QStringLiteral("labwc");
+    else
+        m_preferredCompositor = QStringLiteral("wayfire");
+
     const QString ud = userConfigDir();
     const QString sd = systemConfigDir();
+
+    if (activeCompositor() == QLatin1String("wayfire")) {
+        const QString uWf = userWayfireIniPath();
+        const QString sWf = systemWayfireIniPath();
+        const QString iniText = QFileInfo::exists(uWf) ? readTextFile(uWf) : readTextFile(sWf);
+        if (!iniText.trimmed().isEmpty()) {
+            const WayfireConfig wf = parseWayfireIniText(iniText);
+            m_layouts = wf.env.layouts;
+            m_toggleShortcut = wf.env.toggleShortcut;
+            m_repeatDelay = wf.rc.repeatDelay;
+            m_repeatRate = wf.rc.repeatRate;
+            m_pointerSpeed = wf.rc.pointerSpeed;
+            m_naturalScroll = wf.rc.naturalScroll;
+            m_tapToClick = wf.rc.tapToClick;
+            m_windowDecorations = wf.rc.windowDecorations;
+            m_cursorTheme = wf.env.cursorTheme;
+            m_cursorSize = wf.env.cursorSize;
+            m_windowAnimations = wf.windowAnimations;
+            if (m_currentLayoutIndex >= m_layouts.size()) m_currentLayoutIndex = 0;
+
+            emit changed();
+            emit layoutChanged();
+            return;
+        }
+    }
 
     if (Toplevels::isTesseraSession(qEnvironmentVariable("XDG_CURRENT_DESKTOP"))
         || qEnvironmentVariableIsSet("TESSERA_MIGRATE_LABWC")) {
@@ -781,6 +1144,49 @@ void InputSettings::setCursorSize(int size)
     scheduleSave();
 }
 
+void InputSettings::setPreferredCompositor(const QString &comp)
+{
+    const QString clean = comp.trimmed().toLower() == QLatin1String("labwc")
+        ? QStringLiteral("labwc")
+        : QStringLiteral("wayfire");
+    if (clean == m_preferredCompositor) return;
+    m_preferredCompositor = clean;
+    emit changed();
+    writeTextFileInPlace(userCompositorFile(), clean + QLatin1Char('\n'));
+}
+
+void InputSettings::setWindowAnimations(const QString &mode)
+{
+    const QString lower = mode.trimmed().toLower();
+    const QString clean = (lower == QLatin1String("off") || lower == QLatin1String("simple"))
+        ? lower
+        : QStringLiteral("normal");
+    if (clean == m_windowAnimations) return;
+    m_windowAnimations = clean;
+    emit changed();
+    scheduleSave();
+}
+
+void InputSettings::exitSession()
+{
+    if (activeCompositor() == QLatin1String("wayfire")) {
+        if (!QProcess::startDetached(QStringLiteral("pkill"),
+                                     { QStringLiteral("-TERM"), QStringLiteral("-u"),
+                                       QString::number(static_cast<qulonglong>(::getuid())),
+                                       QStringLiteral("-x"), QStringLiteral("wayfire") })) {
+            const QString sid = qEnvironmentVariable("XDG_SESSION_ID");
+            if (!sid.isEmpty())
+                QProcess::startDetached(QStringLiteral("loginctl"), { QStringLiteral("terminate-session"), sid });
+        }
+        return;
+    }
+    if (!QProcess::startDetached(QStringLiteral("labwc"), { QStringLiteral("--exit") })) {
+        const QString sid = qEnvironmentVariable("XDG_SESSION_ID");
+        if (!sid.isEmpty())
+            QProcess::startDetached(QStringLiteral("loginctl"), { QStringLiteral("terminate-session"), sid });
+    }
+}
+
 void InputSettings::nextLayout()
 {
     ensureWaylandKeyboard();
@@ -823,6 +1229,21 @@ void InputSettings::scheduleSave()
 
 void InputSettings::applyAndSave()
 {
+    if (activeCompositor() == QLatin1String("wayfire")) {
+        const QString uWf = userWayfireIniPath();
+        if (ensureUserWayfireIni(uWf, systemWayfireIniPath())) {
+            const QString updatedIni = updateWayfireIniText(
+                readTextFile(uWf),
+                m_layouts, m_toggleShortcut,
+                m_repeatDelay, m_repeatRate,
+                m_pointerSpeed, m_naturalScroll, m_tapToClick,
+                m_windowDecorations, m_cursorTheme, m_cursorSize,
+                m_windowAnimations);
+            writeTextFileInPlace(uWf, updatedIni);
+        }
+        return;
+    }
+
     const QString ud = userConfigDir();
     if (!ensureUserConfigDir(ud, systemConfigDir())) return;
 

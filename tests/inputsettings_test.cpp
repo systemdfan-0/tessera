@@ -168,6 +168,76 @@ int main(int argc, char **argv)
         CHECK(QString::fromUtf8(envF.readAll()).contains(QStringLiteral("grp:win_space_toggle")));
     }
 
+    // Проверка Wayfire-бэкенда: определение композитора, INI-редактирование и копирование шаблона
+    CHECK(InputSettings::detectActiveCompositor(QStringLiteral("wayfire"), {}, {}, {}) == QStringLiteral("wayfire"));
+    CHECK(InputSettings::detectActiveCompositor(QStringLiteral("labwc"), QStringLiteral("/tmp/wf.ini"), {}, {}) == QStringLiteral("labwc"));
+    CHECK(InputSettings::detectActiveCompositor({}, QStringLiteral("/tmp/wf.ini"), {}, {}) == QStringLiteral("wayfire"));
+    CHECK(InputSettings::detectActiveCompositor({}, {}, QStringLiteral("wayfire-wayland-0"), {}) == QStringLiteral("wayfire"));
+    CHECK(InputSettings::detectActiveCompositor({}, {}, {}, QStringLiteral("1234")) == QStringLiteral("labwc"));
+
+    const QString sampleWfIni = QStringLiteral(
+        "# Пользовательский комментарий\n"
+        "[core]\n"
+        "plugins = animate command decoration\n\n"
+        "[input]\n"
+        "xkb_layout = us,ru\n"
+        "xkb_options = caps:ctrl_modifier,grp:alt_shift_toggle\n"
+        "kb_repeat_delay = 400\n"
+        "custom_option = keep_me\n\n"
+        "[decoration]\n"
+        "ignore_views = app_id equals \"io.github.systemdfan.Tessera\"\n\n"
+        "[animate]\n"
+        "open_animation = zoom\n"
+        "close_animation = zoom\n");
+
+    const QString updatedWfIni = InputSettings::updateWayfireIniText(
+        sampleWfIni,
+        { QStringLiteral("us"), QStringLiteral("de") },
+        QStringLiteral("win_space"),
+        250, 50, 0.40, true, false, false,
+        QStringLiteral("breeze"), 32,
+        QStringLiteral("simple"));
+
+    CHECK(updatedWfIni.contains(QStringLiteral("# Пользовательский комментарий")));
+    CHECK(updatedWfIni.contains(QStringLiteral("plugins = animate command decoration")));
+    CHECK(updatedWfIni.contains(QStringLiteral("custom_option = keep_me")));
+    CHECK(updatedWfIni.contains(QStringLiteral("xkb_layout = us,de")));
+    CHECK(updatedWfIni.contains(QStringLiteral("xkb_options = caps:ctrl_modifier,grp:win_space_toggle")));
+    CHECK(updatedWfIni.contains(QStringLiteral("cursor_theme = breeze")));
+    CHECK(updatedWfIni.contains(QStringLiteral("cursor_size = 32")));
+    CHECK(updatedWfIni.contains(QStringLiteral("ignore_views = *")));
+    CHECK(updatedWfIni.contains(QStringLiteral("open_animation = fade")));
+
+    const auto parsedWf = InputSettings::parseWayfireIniText(updatedWfIni);
+    CHECK((parsedWf.env.layouts == QStringList{ QStringLiteral("us"), QStringLiteral("de") }));
+    CHECK(parsedWf.env.toggleShortcut == QStringLiteral("win_space"));
+    CHECK(parsedWf.env.cursorTheme == QStringLiteral("breeze"));
+    CHECK(parsedWf.env.cursorSize == 32);
+    CHECK(parsedWf.rc.repeatDelay == 250);
+    CHECK(parsedWf.rc.repeatRate == 50);
+    CHECK(qAbs(parsedWf.rc.pointerSpeed - 0.40) < 0.01);
+    CHECK(parsedWf.rc.naturalScroll == true);
+    CHECK(parsedWf.rc.tapToClick == false);
+    CHECK(parsedWf.rc.windowDecorations == false);
+    CHECK(parsedWf.windowAnimations == QStringLiteral("simple"));
+
+    const QString offWfIni = InputSettings::updateWayfireIniText(
+        updatedWfIni, { QStringLiteral("us") }, QStringLiteral("alt_shift"),
+        400, 25, 0.0, false, true, true, QStringLiteral("default"), 24, QStringLiteral("off"));
+    const auto parsedOff = InputSettings::parseWayfireIniText(offWfIni);
+    CHECK(parsedOff.windowAnimations == QStringLiteral("off"));
+    CHECK(parsedOff.rc.windowDecorations == true);
+
+    const QString userWfPath = cfgHome.filePath(QStringLiteral("tessera/wayfire.ini"));
+    const QString sysWfPath = sysDir.filePath(QStringLiteral("wayfire.ini"));
+    {
+        QFile f(sysWfPath);
+        CHECK(f.open(QIODevice::WriteOnly));
+        f.write(sampleWfIni.toUtf8());
+    }
+    CHECK(InputSettings::ensureUserWayfireIni(userWfPath, sysWfPath));
+    CHECK(QFileInfo::exists(userWfPath));
+
     // Проверка переключения раскладки и индикатора
     InputSettings *is = InputSettings::instance();
     is->reload();

@@ -1,6 +1,8 @@
 #pragma once
 #include <QByteArray>
+#include <QList>
 #include <QObject>
+#include <QPair>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -10,9 +12,9 @@ class VirtualKeyboardManager;
 class VirtualKeyboardDevice;
 struct wl_keyboard;
 
-// Настройки клавиатуры и мыши/тачпада для сеанса Tessera (labwc) и живой индикатор раскладки.
-// При первом изменении инициализирует ~/.config/tessera/labwc из /usr/share/tessera-shell/labwc,
-// не перезаписывая существующие файлы пользователя, и вызывает `labwc --reconfigure`.
+// Настройки клавиатуры, мыши/тачпада, композитора и анимаций для сеанса Tessera (Wayfire и labwc).
+// Для Wayfire обновляет ~/.config/tessera/wayfire.ini ([input]/[decoration]/[animate]),
+// для labwc — ~/.config/tessera/labwc/{environment,rc.xml} + `labwc --reconfigure`.
 class InputSettings : public QObject
 {
     Q_OBJECT
@@ -27,6 +29,9 @@ class InputSettings : public QObject
     Q_PROPERTY(QString cursorTheme READ cursorTheme NOTIFY changed)
     Q_PROPERTY(int cursorSize READ cursorSize NOTIFY changed)
     Q_PROPERTY(QStringList availableCursorThemes READ availableCursorThemes CONSTANT)
+    Q_PROPERTY(QString activeCompositor READ activeCompositor CONSTANT)
+    Q_PROPERTY(QString preferredCompositor READ preferredCompositor NOTIFY changed)
+    Q_PROPERTY(QString windowAnimations READ windowAnimations NOTIFY changed)
     Q_PROPERTY(int currentLayoutIndex READ currentLayoutIndex NOTIFY layoutChanged)
     Q_PROPERTY(QString currentLayoutCode READ currentLayoutCode NOTIFY layoutChanged)
 
@@ -47,6 +52,12 @@ public:
         bool windowDecorations = true;
     };
 
+    struct WayfireConfig {
+        EnvConfig env;
+        RcConfig rc;
+        QString windowAnimations = QStringLiteral("normal");
+    };
+
     TESSERA_SINGLETON(InputSettings)
     explicit InputSettings(QObject *parent = nullptr);
     ~InputSettings() override;
@@ -62,6 +73,9 @@ public:
     QString cursorTheme() const { return m_cursorTheme; }
     int cursorSize() const { return m_cursorSize; }
     QStringList availableCursorThemes() const { return m_availableCursorThemes; }
+    QString activeCompositor() const;
+    QString preferredCompositor() const { return m_preferredCompositor; }
+    QString windowAnimations() const { return m_windowAnimations; }
     int currentLayoutIndex() const { return m_currentLayoutIndex; }
     QString currentLayoutCode() const;
 
@@ -77,9 +91,16 @@ public:
     Q_INVOKABLE void setWindowDecorations(bool on);
     Q_INVOKABLE void setCursorTheme(const QString &theme);
     Q_INVOKABLE void setCursorSize(int size);
+    Q_INVOKABLE void setPreferredCompositor(const QString &comp);
+    Q_INVOKABLE void setWindowAnimations(const QString &mode);
+    Q_INVOKABLE void exitSession();
     Q_INVOKABLE void nextLayout();
 
     // Чистые функции для модульных тестов
+    static QString detectActiveCompositor(const QString &tesseraCompEnv,
+                                          const QString &wayfireCfgEnv,
+                                          const QString &wayfireSocketEnv,
+                                          const QString &labwcPidEnv);
     static QString layoutShortLabel(const QString &code);
     static QString grpOptionForShortcut(const QString &shortcutId);
     static QString shortcutFromGrpOptions(const QString &options);
@@ -102,9 +123,29 @@ public:
     static QString migrateMissingSections(const QString &userXml, const QString &systemXml);
     static bool migrateUserRcXml(const QString &userDir, const QString &systemDir);
     static bool ensureUserConfigDir(const QString &userDir, const QString &systemDir);
+    static WayfireConfig parseWayfireIniText(const QString &ini);
+    static QString updateWayfireIniSection(const QString &existingIni,
+                                           const QString &section,
+                                           const QList<QPair<QString, QString>> &updates);
+    static QString updateWayfireIniText(const QString &existingIni,
+                                        const QStringList &layouts,
+                                        const QString &shortcutId,
+                                        int repeatDelay,
+                                        int repeatRate,
+                                        double pointerSpeed,
+                                        bool naturalScroll,
+                                        bool tapToClick,
+                                        bool windowDecorations,
+                                        const QString &cursorTheme,
+                                        int cursorSize,
+                                        const QString &windowAnimations);
+    static bool ensureUserWayfireIni(const QString &userIniPath, const QString &systemIniPath);
 
     static QString userConfigDir();
     static QString systemConfigDir();
+    static QString userWayfireIniPath();
+    static QString systemWayfireIniPath();
+    static QString userCompositorFile();
 
     // Вызывается из C-коллбэка wl_keyboard
     void onWaylandKeymap(uint format, int fd, uint size);
@@ -131,6 +172,8 @@ private:
     QString m_cursorTheme;
     int m_cursorSize = 24;
     QStringList m_availableCursorThemes;
+    QString m_preferredCompositor = QStringLiteral("wayfire");
+    QString m_windowAnimations = QStringLiteral("normal");
     int m_currentLayoutIndex = 0;
 
     QTimer m_saveTimer;
