@@ -6,10 +6,11 @@ pkgdesc="Tile-based start screen with live tiles for Linux desktops (Metro-inspi
 arch=('x86_64' 'aarch64')
 url="https://github.com/systemdfan-0/tessera"
 license=('MIT' 'OFL-1.1')
-depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'hicolor-icon-theme' 'gcc-libs' 'glibc')
-makedepends=('cmake' 'ninja')
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'hicolor-icon-theme' 'gcc-libs' 'glibc')
+makedepends=('cmake' 'ninja' 'wayland-protocols')
 optdepends=('xdg-utils: open folders from folder tiles'
-            'systemd: start apps in their own scope')
+            'systemd: start apps in their own scope'
+            'layer-shell-qt: Metro taskbar in Tessera Wayland session')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('c2b3b82c2b5964d2de8ca66be81d3447b0001c2e2c107b5f2fff426b6da3e6f8')
 

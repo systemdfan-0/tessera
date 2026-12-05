@@ -86,13 +86,17 @@ qt_add_shaders(tessera "tessera_shaders"
 )
 
 
+add_library(tessera-wlr-toplevel OBJECT)
+target_include_directories(tessera-wlr-toplevel PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(tessera-wlr-toplevel PRIVATE Qt6::Core Qt6::WaylandClient)
+qt6_generate_wayland_protocol_client_sources(tessera-wlr-toplevel PRIVATE_CODE FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml
+)
+
 set_target_properties(tessera PROPERTIES OUTPUT_NAME tessera-shell)
 target_include_directories(tessera PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_definitions(tessera PRIVATE TESSERA_VERSION="${PROJECT_VERSION}")
-target_link_libraries(tessera PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Network Qt6::Svg Qt6::WaylandClient)
-qt6_generate_wayland_protocol_client_sources(tessera PRIVATE_CODE FILES
-    ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml
-)
+target_link_libraries(tessera PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Network Qt6::Svg Qt6::WaylandClient tessera-wlr-toplevel)
 if(LayerShellQt_FOUND)
     target_compile_definitions(tessera PRIVATE TESSERA_HAS_LAYER_SHELL=1)
     target_link_libraries(tessera PRIVATE LayerShellQt::Interface)
@@ -135,5 +139,13 @@ if(BUILD_TESTING)
     target_include_directories(audiolevel-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(audiolevel-test PRIVATE Qt6::Core Qt6::Qml)
     add_test(NAME audiolevel COMMAND audiolevel-test)
+    add_executable(toplevels-test tests/toplevels_test.cpp src/toplevels.cpp src/toplevels.h src/appmodel.cpp src/appmodel.h)
+    target_include_directories(toplevels-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(toplevels-test PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::WaylandClient tessera-wlr-toplevel)
+    if(LayerShellQt_FOUND)
+        target_compile_definitions(toplevels-test PRIVATE TESSERA_HAS_LAYER_SHELL=1)
+        target_link_libraries(toplevels-test PRIVATE LayerShellQt::Interface)
+    endif()
+    add_test(NAME toplevels COMMAND toplevels-test)
     set_tests_properties(tessera-version tessera-screenshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;TESSERA_CONFIG=${CMAKE_CURRENT_BINARY_DIR}/smoke-layout.json")
 endif()

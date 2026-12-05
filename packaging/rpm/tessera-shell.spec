@@ -13,12 +13,15 @@ BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  qt6-qtsvg-devel
 BuildRequires:  qt6-qtshadertools-devel
+BuildRequires:  qt6-qtwayland-devel
 BuildRequires:  desktop-file-utils
 Requires:       qt6-qtdeclarative
 Requires:       qt6-qtsvg
 Requires:       qt6-qtmultimedia
+Requires:       qt6-qtwayland
 Requires:       hicolor-icon-theme
 Recommends:     xdg-utils
+Recommends:     layer-shell-qt
 Suggests:       labwc
 Suggests:       swaybg
 Suggests:       mako
