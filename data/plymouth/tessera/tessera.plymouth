@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Tessera
+Description=Metro-inspired boot splash for Tessera
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/tessera
+ScriptFile=/usr/share/plymouth/themes/tessera/tessera.script

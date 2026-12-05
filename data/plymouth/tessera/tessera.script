@@ -1,0 +1,214 @@
+# Загрузочная заставка Tessera для Plymouth в духе Metro / Windows 8:
+# тёмный фон, логотип Tessera по центру, кольцо из 5 точек и окно ввода пароля LUKS.
+
+Window.SetBackgroundTopColor(0.05, 0.06, 0.08);
+Window.SetBackgroundBottomColor(0.05, 0.06, 0.08);
+
+win_x = Window.GetX();
+win_y = Window.GetY();
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+scale = 1;
+logo_file = "logo.png";
+dot_file = "dot.png";
+if (screen_h >= 1440) {
+    scale = 2;
+    logo_file = "logo-hidpi.png";
+    dot_file = "dot-hidpi.png";
+}
+
+# ---------- логотип Tessera ----------
+logo.image = Image(logo_file);
+logo.sprite = Sprite(logo.image);
+logo_w = logo.image.GetWidth();
+logo_h = logo.image.GetHeight();
+logo_x = win_x + (screen_w - logo_w) / 2;
+logo_y = win_y + screen_h / 2 - logo_h * 0.72;
+logo.sprite.SetPosition(logo_x, logo_y, 10);
+
+# ---------- кольцо из 5 точек ----------
+ring_cx = win_x + screen_w / 2;
+ring_cy = logo_y + logo_h + 72 * scale;
+ring_r = 26 * scale;
+
+num_dots = 5;
+stagger = 0.16;
+active_dur = 3.2;
+cycle_dur = 4.2;
+spinner_time = 0.0;
+status = "normal";
+
+dot_image = Image(dot_file);
+dot_half_w = dot_image.GetWidth() / 2;
+dot_half_h = dot_image.GetHeight() / 2;
+
+for (i = 0; i < num_dots; i++) {
+    dots[i].sprite = Sprite(dot_image);
+    dots[i].sprite.SetOpacity(0);
+    dots[i].sprite.SetZ(20);
+}
+
+fun hide_spinner() {
+    for (i = 0; i < num_dots; i++) {
+        dots[i].sprite.SetOpacity(0);
+    }
+}
+
+fun update_spinner(t) {
+    for (i = 0; i < num_dots; i++) {
+        local_t = t - i * stagger;
+        if (local_t < 0.0 || local_t > active_dur) {
+            dots[i].sprite.SetOpacity(0);
+        } else {
+            u = local_t / active_dur;
+            # Два оборота по часовой от 6 часов с замедлением вверху кольца
+            phase = u * 2.0;
+            turn_idx = Math.Int(phase);
+            p = phase - turn_idx;
+            eased_p = p + 0.68 * Math.Sin(2.0 * Math.Pi * p) / (2.0 * Math.Pi);
+            angle = Math.Pi / 2.0 + (turn_idx + eased_p) * 2.0 * Math.Pi;
+
+            x = ring_cx + ring_r * Math.Cos(angle) - dot_half_w;
+            y = ring_cy + ring_r * Math.Sin(angle) - dot_half_h;
+            dots[i].sprite.SetPosition(x, y, 20);
+
+            alpha = 1.0;
+            if (u < 0.08) {
+                alpha = u / 0.08;
+            } else if (u > 0.92) {
+                alpha = (1.0 - u) / 0.08;
+            }
+            if (alpha < 0.0) alpha = 0.0;
+            if (alpha > 1.0) alpha = 1.0;
+            dots[i].sprite.SetOpacity(alpha);
+        }
+    }
+}
+
+fun refresh_callback() {
+    if (status == "normal") {
+        spinner_time += 1.0 / 50.0;
+        if (spinner_time >= cycle_dur) {
+            spinner_time -= cycle_dur;
+        }
+        update_spinner(spinner_time);
+    }
+}
+
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# ---------- окно ввода пароля LUKS ----------
+dialog_ready = 0;
+
+fun dialog_setup() {
+    global.dialog.entry_image = Image("entry.png");
+    global.dialog.lock_image = Image("lock.png");
+    global.dialog.bullet_image = Image("bullet.png");
+
+    ew = global.dialog.entry_image.GetWidth();
+    eh = global.dialog.entry_image.GetHeight();
+    ex = win_x + (screen_w - ew) / 2;
+    ey = logo_y + logo_h + 64 * scale;
+
+    global.dialog.entry_x = ex;
+    global.dialog.entry_y = ey;
+    global.dialog.entry_w = ew;
+    global.dialog.entry_h = eh;
+
+    global.dialog.entry_sprite = Sprite(global.dialog.entry_image);
+    global.dialog.entry_sprite.SetPosition(ex, ey, 30);
+
+    lw = global.dialog.lock_image.GetWidth();
+    lh = global.dialog.lock_image.GetHeight();
+    global.dialog.lock_sprite = Sprite(global.dialog.lock_image);
+    global.dialog.lock_sprite.SetPosition(ex + 12, ey + (eh - lh) / 2, 31);
+
+    global.dialog.prompt_sprite = Sprite();
+    global.dialog.last_prompt = "";
+    global.dialog_ready = 1;
+}
+
+fun dialog_opacity(op) {
+    if (!global.dialog_ready) return;
+    global.dialog.entry_sprite.SetOpacity(op);
+    global.dialog.lock_sprite.SetOpacity(op);
+    global.dialog.prompt_sprite.SetOpacity(op);
+    for (idx = 0; global.dialog.bullets[idx]; idx++) {
+        global.dialog.bullets[idx].sprite.SetOpacity(op);
+    }
+}
+
+fun display_password_callback(prompt, bullets) {
+    global.status = "password";
+    hide_spinner();
+    if (!global.dialog_ready) {
+        dialog_setup();
+    }
+
+    if (prompt != global.dialog.last_prompt) {
+        global.dialog.last_prompt = prompt;
+        p_img = Image.Text(prompt, 1, 1, 1, 0.92, "Open Sans 13");
+        global.dialog.prompt_sprite.SetImage(p_img);
+        px = win_x + (screen_w - p_img.GetWidth()) / 2;
+        py = global.dialog.entry_y - p_img.GetHeight() - 12;
+        global.dialog.prompt_sprite.SetPosition(px, py, 31);
+    }
+
+    dialog_opacity(1);
+
+    bw = global.dialog.bullet_image.GetWidth();
+    bh = global.dialog.bullet_image.GetHeight();
+    step = bw + 6;
+    start_x = global.dialog.entry_x + 46;
+    max_fit = Math.Int((global.dialog.entry_w - 58) / step);
+    shown = bullets;
+    if (shown > max_fit) shown = max_fit;
+
+    by = global.dialog.entry_y + (global.dialog.entry_h - bh) / 2;
+    for (idx = 0; global.dialog.bullets[idx] || idx < shown; idx++) {
+        if (!global.dialog.bullets[idx]) {
+            global.dialog.bullets[idx].sprite = Sprite(global.dialog.bullet_image);
+            global.dialog.bullets[idx].sprite.SetPosition(start_x + idx * step, by, 32);
+        }
+        if (idx < shown) {
+            global.dialog.bullets[idx].sprite.SetOpacity(1);
+        } else {
+            global.dialog.bullets[idx].sprite.SetOpacity(0);
+        }
+    }
+}
+
+fun display_normal_callback() {
+    global.status = "normal";
+    dialog_opacity(0);
+}
+
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+
+# ---------- сообщения и завершение ----------
+message_sprite = Sprite();
+
+fun display_message_callback(text) {
+    msg_img = Image.Text(text, 1, 1, 1, 0.72, "Open Sans 11");
+    message_sprite.SetImage(msg_img);
+    mx = win_x + (screen_w - msg_img.GetWidth()) / 2;
+    my = win_y + screen_h - msg_img.GetHeight() - 36 * scale;
+    message_sprite.SetPosition(mx, my, 40);
+    message_sprite.SetOpacity(1);
+}
+
+fun hide_message_callback(text) {
+    message_sprite.SetOpacity(0);
+}
+
+Plymouth.SetDisplayMessageFunction(display_message_callback);
+Plymouth.SetHideMessageFunction(hide_message_callback);
+
+fun quit_callback() {
+    logo.sprite.SetOpacity(1);
+    hide_spinner();
+}
+
+Plymouth.SetQuitFunction(quit_callback);
