@@ -10,6 +10,7 @@ Rectangle {
     property string confirm: ""
     signal back()
     signal personalize()
+    signal pcSettings()
     color: "#1D1D1D"
     onOpenChanged: { QuickSettings.active = open; confirm = "" }
 
@@ -111,6 +112,11 @@ Rectangle {
             text: "Персонализация…"
             color: Theme.fg; font.family: Theme.font; font.pixelSize: 15 * qp.uiScale
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: qp.personalize() }
+        }
+        Text {
+            text: "Параметры ПК…"
+            color: Theme.fg; font.family: Theme.font; font.pixelSize: 15 * qp.uiScale
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: qp.pcSettings() }
         }
     }
 

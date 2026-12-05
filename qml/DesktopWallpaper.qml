@@ -139,6 +139,7 @@ Window {
                     { id: "start", text: "Начальный экран" },
                     { id: "terminal", text: "Терминал" },
                     { id: "settings", text: "Персонализация" },
+                    { id: "pcsettings", text: "Параметры ПК" },
                     { id: "exit", text: "Завершить сеанс" }
                 ]
                 delegate: Rectangle {
@@ -178,6 +179,7 @@ Window {
                             if (act === "start") Shell.show()
                             else if (act === "terminal") Launcher.openTerminal()
                             else if (act === "settings") Shell.openSettings()
+                            else if (act === "pcsettings") Shell.openPcSettings()
                         }
                     }
 

@@ -26,5 +26,4 @@ Item {
     }
     Accessible.role: Accessible.Slider
     Accessible.name: "Ползунок"
-    Accessible.value: sl.value
 }

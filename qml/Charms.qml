@@ -13,6 +13,7 @@ Item {
     signal search()
     signal home()
     signal personalize()
+    signal pcSettings()
     signal wallpaper()
 
     function open() { shown = true; hideTimer.stop() }
@@ -147,5 +148,6 @@ Item {
         open: ch.panel
         onBack: ch.panel = false
         onPersonalize: { ch.close(); ch.personalize() }
+        onPcSettings: { ch.close(); ch.pcSettings() }
     }
 }

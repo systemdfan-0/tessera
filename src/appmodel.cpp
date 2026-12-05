@@ -4,7 +4,6 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
-#include <QFileInfo>
 #include <QLocale>
 #include <QSet>
 #include <QStandardPaths>
@@ -251,12 +250,4 @@ QVariantList AppModel::appsByMimeType(const QString &mime) const
         out << QVariantMap { { "appId", a.id }, { "name", a.name }, { "iconName", a.icon }, { "letter", letterOf(a.name) } };
     }
     return out;
-}
-
-QString AppModel::idForDesktopFile(const QString &basename) const
-{
-    if (basename.isEmpty()) return {};
-    for (const AppEntry &a : m_apps)
-        if (QFileInfo(a.file).fileName() == basename) return a.id;
-    return {};
 }

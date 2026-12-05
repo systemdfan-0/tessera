@@ -21,6 +21,9 @@ Window {
     property string selectedKey: ""
     property string selectedApp: ""
     property bool settingsOpen: Shell.startView === "settings"
+    property bool pcSettingsOpen: false
+    property string pcSettingsCategory: "personalization"
+    property string pcSettingsReveal: ""
     property var groups: []
     readonly property real scale: Math.max(0.7, Math.min(1.6, height / 1080))
 
@@ -218,6 +221,19 @@ Window {
 
     function resetLayout() { commit(makeDefaultLayout()) }
 
+    function openPcSettings(category, reveal) {
+        const cat = category || "personalization"
+        pcSettingsCategory = cat
+        pcSettingsReveal = reveal || ""
+        pcSettingsOpen = true
+        win.showShell()
+        pcSettingsView.forceActiveFocus()
+    }
+    function closePcSettings() {
+        pcSettingsOpen = false
+        pcSettingsReveal = ""
+        rootFocus.forceActiveFocus()
+    }
     Component.onCompleted: {
         loadGroups()
         if (Store.firstRun) Store.setGroups(groups)
@@ -226,6 +242,10 @@ Window {
         if (Shell.startView === "glance") glance.open()
         else if (Shell.startView === "switcher") switcher.open()
         else if (Shell.startView === "clipboard") clipboardPanel.open()
+        else if (Shell.startView === "pcsettings" || Shell.startView.startsWith("pcsettings:")) {
+            const c = Shell.startView.indexOf(":") >= 0 ? Shell.startView.substring(Shell.startView.indexOf(":") + 1) : "personalization"
+            openPcSettings(c, "")
+        }
     }
     Timer {
         id: themeSyncTimer
@@ -293,7 +313,7 @@ Window {
         rootFocus.forceActiveFocus()
     }
     function resetTransientPopups() {
-        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; stackPanel.stack = null; bgMenu.close(); charms.close(); switcher.close(); clipboardPanel.close()
+        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; pcSettingsOpen = false; pcSettingsReveal = ""; stackPanel.stack = null; bgMenu.close(); charms.close(); switcher.close(); clipboardPanel.close()
     }
     function hideShellImmediate() {
         closeAnim.stop()
@@ -322,6 +342,7 @@ Window {
         function onShowRequested() { win.showShell() }
         function onHideRequested() { win.hideShell() }
         function onSettingsRequested() { win.showShell(); win.settingsOpen = true }
+        function onPcSettingsRequested(category) { win.openPcSettings(category, "") }
         function onGlanceRequested() { win.showShell(); glance.open() }
         function onSwitcherRequested() { win.showShell(); switcher.open() }
         function onSearchRequested() { win.showShell(); win.view = "apps"; appsView.startSearch("") }
@@ -382,7 +403,7 @@ Window {
     Timer { id: idleTimer; interval: 25000; running: win.visible; onTriggered: { win.idle = true; startView.wave() } }
     Timer {
         interval: 9000; repeat: true
-        running: win.idle && win.visible && win.view === "start" && !win.editing && !win.launching && !win.settingsOpen && Store.settings.tileWall !== false
+        running: win.idle && win.visible && win.view === "start" && !win.editing && !win.launching && !win.settingsOpen && !win.pcSettingsOpen && Store.settings.tileWall !== false
         onTriggered: startView.wave()
     }
     // ---------- пасхалка: ↑↑↓↓←→←→BA — ретро-режим ----------
@@ -438,6 +459,7 @@ Window {
                 else if (charms.shown) charms.close()
                 else if (bgMenu.shown) bgMenu.close()
                 else if (stackPanel.shown) stackPanel.close()
+                else if (win.pcSettingsOpen) win.closePcSettings()
                 else if (win.settingsOpen) win.settingsOpen = false
                 else if (win.selectedKey || win.selectedApp) { win.selectedKey = ""; win.selectedApp = "" }
                 else if (win.editing) win.editing = false
@@ -478,6 +500,7 @@ Window {
             opacity: win.view === "start" ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 200 } }
             onPersonalize: win.settingsOpen = true
+            onPcSettings: win.openPcSettings("personalization", "")
         }
 
         StartView {
@@ -505,7 +528,7 @@ Window {
                 else if (tile.type === "folder") win.openFolder(tile.folder)
                 else if (tile.type === "music") Media.playPause()
                 else if (tile.type === "pomodoro") Pomodoro.toggle()
-                else if (tile.type === "weather") { if (Weather.place) Weather.refresh(); else { win.settingsOpen = true; settings.showWeather() } }
+                else if (tile.type === "weather") { if (Weather.place) Weather.refresh(); else win.openPcSettings("personalization", "weather") }
                 else if (tile.type === "updates") {
                     const sw = Apps.firstOf(["org.kde.discover", "org.gnome.Software", "octopi", "pamac-manager", "org.manjaro.pamac.manager"])
                     if (sw) win.launchApp(sw, rect); else Updates.refresh()
@@ -520,6 +543,7 @@ Window {
             onBackgroundMenu: (x, y) => {
                 const p = startView.mapToItem(null, x, y)
                 bgMenu.openAt(p.x, p.y, [{ id: "wallpaper", text: "Сменить обои…" }, { id: "personalize", text: "Персонализация" },
+                                         { id: "pcsettings", text: "Параметры ПК" },
                                          { id: "edit", text: win.editing ? "Закончить правку" : "Изменить плитки" }])
             }
         }
@@ -707,8 +731,9 @@ Window {
         anchors.fill: parent
         uiScale: win.scale
         onPicked: (id) => {
-            if (id === "wallpaper") { win.settingsOpen = true; settings.showWallpaper() }
+            if (id === "wallpaper") win.openPcSettings("personalization", "wallpaper")
             else if (id === "personalize") win.settingsOpen = true
+            else if (id === "pcsettings") win.openPcSettings("personalization", "")
             else if (id === "edit") { win.editing = !win.editing; win.selectedKey = "" }
         }
     }
@@ -732,7 +757,8 @@ Window {
         onSearch: { win.view = "apps"; appsView.startSearch("") }
         onHome: { if (win.view !== "start") { win.view = "start"; appsView.clear() } else if (!Shell.windowed) win.hideShell() }
         onPersonalize: win.settingsOpen = true
-        onWallpaper: { win.settingsOpen = true; settings.showWallpaper() }
+        onPcSettings: win.openPcSettings("personalization", "")
+        onWallpaper: win.openPcSettings("personalization", "wallpaper")
     }
 
     WindowSwitcher {
@@ -769,8 +795,20 @@ Window {
         uiScale: win.scale
         Behavior on x { NumberAnimation { duration: 380; easing.type: Theme.easeOut } }
         onClose: win.settingsOpen = false
-        onReset: win.resetLayout()
         onPlaySound: (name) => sounds.preview(name)
+        onOpenPcSettings: (category, reveal) => win.openPcSettings(category, reveal)
+    }
+
+    PcSettings {
+        id: pcSettingsView
+        anchors.fill: parent
+        z: 940
+        uiScale: win.scale
+        shown: win.pcSettingsOpen
+        category: win.pcSettingsCategory
+        reveal: win.pcSettingsReveal
+        onClose: win.closePcSettings()
+        onResetLayout: win.resetLayout()
     }
 
     NotificationToast {

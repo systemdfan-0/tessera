@@ -11,6 +11,7 @@ Rectangle {
     property string category: "personalization"
     property string reveal: ""   // раздел, к которому прокрутить (wallpaper | weather)
     signal close()
+    signal resetLayout()
 
     readonly property var categories: [
         { id: "personalization", label: "Персонализация" },
@@ -41,8 +42,16 @@ Rectangle {
     readonly property color contentBg: "#1D1D1D"
 
     visible: shown
+    focus: shown
     anchors.fill: parent
     color: contentBg
+
+    Keys.onPressed: (event) => {
+        if (event.key === Qt.Key_Escape) {
+            event.accepted = true
+            pc.close()
+        }
+    }
 
     // щелчок по контенту не проваливается под панель
     MouseArea { anchors.fill: parent }
@@ -162,6 +171,7 @@ Rectangle {
                 if (!item) return
                 item.uiScale = Qt.binding(function() { return pc.uiScale })
                 if ("reveal" in item) item.reveal = Qt.binding(function() { return pc.reveal })
+                if ("resetLayout" in item) item.resetLayout.connect(function() { pc.resetLayout() })
             }
         }
     }

@@ -5,6 +5,7 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <QLocale>
@@ -34,6 +35,33 @@ SysInfo::SysInfo()
     }
     const QString cpuinfo = readAll("/proc/cpuinfo");
     for (const QString &l : cpuinfo.split('\n')) if (l.startsWith("model name")) { m_cpuModel = l.section(':', 1).trimmed(); break; }
+    // Название дистрибутива из /etc/os-release, версия ядра и видеоадаптер для «О системе».
+    for (const QString &l : readAll("/etc/os-release").split('\n')) {
+        if (l.startsWith("PRETTY_NAME=") || (m_osName.isEmpty() && l.startsWith("NAME="))) {
+            m_osName = l.section('=', 1).trimmed();
+            if (m_osName.size() >= 2 && m_osName.startsWith('"') && m_osName.endsWith('"'))
+                m_osName = m_osName.mid(1, m_osName.size() - 2);
+        }
+    }
+    m_kernelVersion = QSysInfo::kernelType() + " " + QSysInfo::kernelVersion();
+    const QString lspci = QStandardPaths::findExecutable("lspci");
+    if (!lspci.isEmpty()) {
+        QProcess p;
+        p.start(lspci, { "-nn" });
+        if (!p.waitForFinished(1500)) {
+            p.kill();
+            p.waitForFinished(500);
+        }
+        if (p.exitStatus() == QProcess::NormalExit) {
+            for (const QString &l : QString::fromUtf8(p.readAllStandardOutput()).split('\n')) {
+                if (!l.contains("VGA compatible controller") && !l.contains("3D controller")
+                    && !l.contains("Display controller")) continue;
+                const int idx = l.indexOf("]: ");
+                m_gpuModel = idx >= 0 ? l.mid(idx + 3).trimmed() : l.section(':', 2).trimmed();
+                if (!m_gpuModel.isEmpty()) break;
+            }
+        }
+    }
     m_timer.setInterval(2000);
     connect(&m_timer, &QTimer::timeout, this, &SysInfo::poll);
     poll();

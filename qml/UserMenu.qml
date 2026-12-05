@@ -10,8 +10,10 @@ Item {
     property string menu: ""   // "", "user", "power"
     property string confirm: ""
     signal personalize()
+    signal pcSettings()
     function act(id) {
         if (id === "personalize") { menu = ""; personalize() }
+        else if (id === "pcsettings") { menu = ""; pcSettings() }
         else if (id === "quit") Shell.quit()
         else if (id === "suspend") { menu = ""; Launcher.power("suspend") }
         else if (id === "no") { confirm = ""; menu = "" }
@@ -85,7 +87,7 @@ Item {
             width: parent.width
             Repeater {
                 model: um.menu === "user"
-                    ? [{ id: "personalize", text: "Персонализация" }, { id: "quit", text: "Закрыть Tessera" }]
+                    ? [{ id: "personalize", text: "Персонализация" }, { id: "pcsettings", text: "Параметры ПК" }, { id: "quit", text: "Закрыть Tessera" }]
                     : um.confirm
                     ? [{ id: "yes:" + um.confirm, text: ({ poweroff: "Да, выключить", reboot: "Да, перезагрузить", logout: "Да, выйти из сеанса" })[um.confirm] }, { id: "no", text: "Отмена" }]
                     : [{ id: "suspend", text: "Спящий режим" }, { id: "poweroff", text: "Завершение работы" }, { id: "reboot", text: "Перезагрузка" }, { id: "logout", text: "Выйти из сеанса" }]
