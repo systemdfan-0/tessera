@@ -154,7 +154,7 @@ resolve_wayfire_config() {
     # Не удалось восстановить пользовательский файл: работаем с системным,
     # если он хотя бы пригоден для запуска.
     SYS_INI=$(system_wayfire_config || true)
-    if [ -n "$SYS_INI" ]; then
+    if [ -n "$SYS_INI" ] && wayfire_ini_usable "$SYS_INI"; then
         printf '%s\n' "$SYS_INI"
         return 0
     fi
