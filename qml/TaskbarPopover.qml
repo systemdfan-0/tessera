@@ -21,6 +21,62 @@ Window {
     color: "#1D1D1D"
     flags: Qt.FramelessWindowHint | Qt.Tool
 
+    // Стабильные списки ключей для Repeater'ов: делегаты пересоздаются только когда
+    // меняется состав элементов, а не их значения (иначе обрывается перетаскивание
+    // ползунка и стирается введённый пароль Wi-Fi).
+    property var sinkKeys: []
+    property var sourceKeys: []
+    property var streamKeys: []
+    property var apKeys: []
+    property var btKeys: []
+
+    function findBy(list, key, value) {
+        if (!list) return null
+        for (let i = 0; i < list.length; ++i)
+            if (list[i][key] === value) return list[i]
+        return null
+    }
+    function syncKeys(name, list, key) {
+        const next = (list || []).map(x => x[key])
+        const cur = popover[name]
+        if (cur.length === next.length && cur.every((v, i) => v === next[i])) return
+        popover[name] = next
+    }
+    function syncAudio() {
+        syncKeys("sinkKeys", AudioMixer.sinks, "id")
+        syncKeys("sourceKeys", AudioMixer.sources, "id")
+        syncKeys("streamKeys", AudioMixer.streams, "id")
+    }
+    Connections { target: AudioMixer; function onChanged() { popover.syncAudio() } }
+    Connections {
+        target: NetworkControl
+        function onChanged() {
+            popover.syncKeys("apKeys", NetworkControl.accessPoints, "ssid")
+            // Запрос пароля от NetworkManager показываем, даже если панель закрыта или открыта другая вкладка.
+            if (NetworkControl.pendingSecretSsid !== "" && !(popover.visible && popover.mode === "wifi"))
+                popover.open("wifi")
+        }
+    }
+    Connections {
+        target: BluetoothControl
+        function onChanged() {
+            popover.syncKeys("btKeys", BluetoothControl.devices, "path")
+            if (BluetoothControl.confirmPasskey !== "" && !(popover.visible && popover.mode === "bluetooth"))
+                popover.open("bluetooth")
+        }
+    }
+    Component.onCompleted: {
+        syncAudio()
+        syncKeys("apKeys", NetworkControl.accessPoints, "ssid")
+        syncKeys("btKeys", BluetoothControl.devices, "path")
+    }
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: popover.visible
+        onActivated: popover.close()
+    }
+
     function applyLayerConfig() {
         Toplevels.configurePopoverWindow(popover, Math.round(8 * uiScale), barHeight + Math.round(6 * uiScale))
     }
@@ -52,6 +108,9 @@ Window {
     function toggle(nextMode) { open(nextMode) }
 
     function close() {
+        // Не оставляем NetworkManager / BlueZ ждать ответа до их таймаута.
+        if (NetworkControl.pendingSecretSsid !== "") NetworkControl.cancelSecret()
+        if (BluetoothControl.confirmPasskey !== "") BluetoothControl.respondConfirmation(false)
         visible = false
         mode = ""
         expandedSsid = ""
@@ -212,7 +271,6 @@ Window {
         border.width: 1
         border.color: "#383838"
 
-        Keys.onEscapePressed: popover.close()
 
         // Шапка панели
         Rectangle {
@@ -304,8 +362,9 @@ Window {
                             label: QuickSettings.muted ? "Вкл. звук" : "Выкл."
                             active: QuickSettings.muted
                             onClicked: {
+                                // Один переключатель: QuickSettings и AudioMixer управляют одним и тем же sink.
                                 QuickSettings.toggleMute()
-                                if (AudioMixer.defaultSinkId > 0) AudioMixer.toggleNodeMute(AudioMixer.defaultSinkId)
+                                AudioMixer.refresh()
                             }
                         }
                     }
@@ -327,13 +386,14 @@ Window {
                         font.pixelSize: Math.round(12 * popover.uiScale)
                     }
                     Repeater {
-                        model: popover.mode === "audio" ? AudioMixer.sinks : []
+                        model: popover.mode === "audio" ? popover.sinkKeys : []
                         delegate: Rectangle {
                             required property var modelData
+                            readonly property var entry: popover.findBy(AudioMixer.sinks, "id", modelData) || ({})
                             width: contentCol.width
                             height: Math.round(34 * popover.uiScale)
-                            color: modelData.isDefault ? Qt.rgba(1, 1, 1, 0.12) : (sinkMa.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
-                            border.width: modelData.isDefault ? 1 : 0
+                            color: entry.isDefault ? Qt.rgba(1, 1, 1, 0.12) : (sinkMa.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
+                            border.width: entry.isDefault ? 1 : 0
                             border.color: Theme.accent
                             Row {
                                 anchors.fill: parent
@@ -344,12 +404,12 @@ Window {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: Math.round(6 * popover.uiScale)
                                     height: width
-                                    color: modelData.isDefault ? Theme.accent : Theme.faint
+                                    color: entry.isDefault ? Theme.accent : Theme.faint
                                 }
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: parent.width - Math.round(56 * popover.uiScale)
-                                    text: modelData.description
+                                    text: entry.description
                                     color: Theme.fg
                                     font.family: Theme.font
                                     font.pixelSize: Math.round(13 * popover.uiScale)
@@ -357,7 +417,7 @@ Window {
                                 }
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: Math.round(modelData.volume * 100) + "%"
+                                    text: Math.round(entry.volume * 100) + "%"
                                     color: Theme.dim
                                     font.family: Theme.font
                                     font.pixelSize: Math.round(12 * popover.uiScale)
@@ -368,7 +428,7 @@ Window {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: AudioMixer.setDefaultSink(modelData.id)
+                                onClicked: AudioMixer.setDefaultSink(entry.id)
                             }
                         }
                     }
@@ -383,16 +443,17 @@ Window {
                         topPadding: Math.round(4 * popover.uiScale)
                     }
                     Repeater {
-                        model: popover.mode === "audio" ? AudioMixer.sources : []
+                        model: popover.mode === "audio" ? popover.sourceKeys : []
                         delegate: Column {
                             required property var modelData
+                            readonly property var entry: popover.findBy(AudioMixer.sources, "id", modelData) || ({})
                             width: contentCol.width
                             spacing: Math.round(4 * popover.uiScale)
                             Rectangle {
                                 width: parent.width
                                 height: Math.round(32 * popover.uiScale)
-                                color: modelData.isDefault ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.04)
-                                border.width: modelData.isDefault ? 1 : 0
+                                color: entry.isDefault ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.04)
+                                border.width: entry.isDefault ? 1 : 0
                                 border.color: Theme.accent
                                 Row {
                                     anchors.fill: parent
@@ -402,30 +463,30 @@ Window {
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: parent.width - micMuteBtn.width - Math.round(8 * popover.uiScale)
-                                        text: modelData.description
+                                        text: entry.description
                                         color: Theme.fg
                                         font.family: Theme.font
                                         font.pixelSize: Math.round(12 * popover.uiScale)
                                         elide: Text.ElideRight
-                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: AudioMixer.setDefaultSource(modelData.id) }
+                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: AudioMixer.setDefaultSource(entry.id) }
                                     }
                                     FlatBtn {
                                         id: micMuteBtn
                                         anchors.verticalCenter: parent.verticalCenter
                                         height: Math.round(24 * popover.uiScale)
-                                        label: modelData.muted ? "Выкл." : Math.round(modelData.volume * 100) + "%"
-                                        active: modelData.muted
-                                        onClicked: AudioMixer.toggleNodeMute(modelData.id)
+                                        label: entry.muted ? "Выкл." : Math.round(entry.volume * 100) + "%"
+                                        active: entry.muted
+                                        onClicked: AudioMixer.toggleNodeMute(entry.id)
                                     }
                                 }
                             }
                             MetroSlider {
-                                visible: modelData.isDefault
+                                visible: entry.isDefault
                                 width: parent.width
-                                value: modelData.volume
+                                value: entry.volume
                                 maxVal: 1.0
-                                muted: modelData.muted
-                                onMoved: (v) => AudioMixer.setNodeVolume(modelData.id, v)
+                                muted: entry.muted
+                                onMoved: (v) => AudioMixer.setNodeVolume(entry.id, v)
                             }
                         }
                     }
@@ -446,9 +507,10 @@ Window {
                         font.pixelSize: Math.round(12 * popover.uiScale)
                     }
                     Repeater {
-                        model: popover.mode === "audio" ? AudioMixer.streams : []
+                        model: popover.mode === "audio" ? popover.streamKeys : []
                         delegate: Column {
                             required property var modelData
+                            readonly property var entry: popover.findBy(AudioMixer.streams, "id", modelData) || ({})
                             width: contentCol.width
                             spacing: Math.round(3 * popover.uiScale)
                             Row {
@@ -457,7 +519,7 @@ Window {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: parent.width - stMute.width - Math.round(8 * popover.uiScale)
-                                    text: modelData.name + (modelData.mediaName ? " · " + modelData.mediaName : "")
+                                    text: entry.name + (entry.mediaName ? " · " + entry.mediaName : "")
                                     color: Theme.fg
                                     font.family: Theme.font
                                     font.pixelSize: Math.round(12 * popover.uiScale)
@@ -466,17 +528,17 @@ Window {
                                 FlatBtn {
                                     id: stMute
                                     height: Math.round(24 * popover.uiScale)
-                                    label: modelData.muted ? "Выкл." : Math.round(modelData.volume * 100) + "%"
-                                    active: modelData.muted
-                                    onClicked: AudioMixer.toggleNodeMute(modelData.id)
+                                    label: entry.muted ? "Выкл." : Math.round(entry.volume * 100) + "%"
+                                    active: entry.muted
+                                    onClicked: AudioMixer.toggleNodeMute(entry.id)
                                 }
                             }
                             MetroSlider {
                                 width: parent.width
-                                value: modelData.volume
+                                value: entry.volume
                                 maxVal: 1.5
-                                muted: modelData.muted
-                                onMoved: (v) => AudioMixer.setNodeVolume(modelData.id, v)
+                                muted: entry.muted
+                                onMoved: (v) => AudioMixer.setNodeVolume(entry.id, v)
                             }
                         }
                     }
@@ -586,18 +648,19 @@ Window {
                     }
 
                     Repeater {
-                        model: popover.mode === "wifi" && NetworkControl.wifiEnabled ? NetworkControl.accessPoints : []
+                        model: popover.mode === "wifi" && NetworkControl.wifiEnabled ? popover.apKeys : []
                         delegate: Column {
                             required property var modelData
-                            readonly property bool expanded: popover.expandedSsid === modelData.ssid
+                            readonly property var entry: popover.findBy(NetworkControl.accessPoints, "ssid", modelData) || ({})
+                            readonly property bool expanded: popover.expandedSsid === entry.ssid
                             width: contentCol.width
                             spacing: Math.round(4 * popover.uiScale)
 
                             Rectangle {
                                 width: parent.width
                                 height: Math.round(40 * popover.uiScale)
-                                color: modelData.active ? Qt.rgba(1, 1, 1, 0.12) : (apMa.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.04))
-                                border.width: modelData.active ? 1 : 0
+                                color: entry.active ? Qt.rgba(1, 1, 1, 0.12) : (apMa.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.04))
+                                border.width: entry.active ? 1 : 0
                                 border.color: Theme.accent
 
                                 Row {
@@ -608,17 +671,17 @@ Window {
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: parent.width - Math.round(92 * popover.uiScale)
-                                        text: modelData.ssid + (modelData.secured ? " 🔒" : "")
+                                        text: entry.ssid + (entry.secured ? " 🔒" : "")
                                         color: Theme.fg
                                         font.family: Theme.font
-                                        font.weight: modelData.active ? Font.DemiBold : Font.Normal
+                                        font.weight: entry.active ? Font.DemiBold : Font.Normal
                                         font.pixelSize: Math.round(13 * popover.uiScale)
                                         elide: Text.ElideRight
                                     }
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: modelData.active ? "Подключено" : (modelData.strength + "%")
-                                        color: modelData.active ? Theme.accent : Theme.dim
+                                        text: entry.active ? "Подключено" : (entry.strength + "%")
+                                        color: entry.active ? Theme.accent : Theme.dim
                                         font.family: Theme.font
                                         font.pixelSize: Math.round(11 * popover.uiScale)
                                     }
@@ -630,13 +693,13 @@ Window {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        if (modelData.active) return
-                                        if (!modelData.secured || modelData.saved) {
+                                        if (entry.active) return
+                                        if (!entry.secured || entry.saved) {
                                             popover.expandedSsid = ""
-                                            NetworkControl.connectToNetwork(modelData.ssid, modelData.apPath, "", modelData.secured)
+                                            NetworkControl.connectToNetwork(entry.ssid, entry.apPath, "", entry.secured)
                                         } else {
-                                            popover.expandedSsid = expanded ? "" : modelData.ssid
-                                            if (popover.expandedSsid === modelData.ssid) passField.forceActiveFocus()
+                                            popover.expandedSsid = expanded ? "" : entry.ssid
+                                            if (popover.expandedSsid === entry.ssid) passField.forceActiveFocus()
                                         }
                                     }
                                 }
@@ -670,7 +733,7 @@ Window {
                                             font.pixelSize: Math.round(12 * popover.uiScale)
                                             echoMode: TextInput.Password
                                             onAccepted: {
-                                                NetworkControl.connectToNetwork(modelData.ssid, modelData.apPath, text, true)
+                                                NetworkControl.connectToNetwork(entry.ssid, entry.apPath, text, true)
                                                 text = ""
                                                 popover.expandedSsid = ""
                                             }
@@ -683,7 +746,7 @@ Window {
                                             label: "Подключить"
                                             active: true
                                             onClicked: {
-                                                NetworkControl.connectToNetwork(modelData.ssid, modelData.apPath, passField.text, true)
+                                                NetworkControl.connectToNetwork(entry.ssid, entry.apPath, passField.text, true)
                                                 passField.text = ""
                                                 popover.expandedSsid = ""
                                             }
@@ -778,13 +841,14 @@ Window {
                     }
 
                     Repeater {
-                        model: popover.mode === "bluetooth" && BluetoothControl.powered ? BluetoothControl.devices : []
+                        model: popover.mode === "bluetooth" && BluetoothControl.powered ? popover.btKeys : []
                         delegate: Rectangle {
                             required property var modelData
+                            readonly property var entry: popover.findBy(BluetoothControl.devices, "path", modelData) || ({})
                             width: contentCol.width
                             height: Math.round(46 * popover.uiScale)
-                            color: modelData.connected ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.04)
-                            border.width: modelData.connected ? 1 : 0
+                            color: entry.connected ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.04)
+                            border.width: entry.connected ? 1 : 0
                             border.color: Theme.accent
 
                             Row {
@@ -798,16 +862,16 @@ Window {
                                     width: Math.max(0, parent.width - btActBtn.width - (btRmBtn.visible ? btRmBtn.width + Math.round(6 * popover.uiScale) : 0) - Math.round(12 * popover.uiScale))
                                     Text {
                                         width: parent.width
-                                        text: modelData.name
+                                        text: entry.name
                                         color: Theme.fg
                                         font.family: Theme.font
-                                        font.weight: modelData.connected ? Font.DemiBold : Font.Normal
+                                        font.weight: entry.connected ? Font.DemiBold : Font.Normal
                                         font.pixelSize: Math.round(13 * popover.uiScale)
                                         elide: Text.ElideRight
                                     }
                                     Text {
-                                        text: modelData.connected ? "Подключено" : (modelData.paired ? "Сопряжено" : "Доступно")
-                                        color: modelData.connected ? Theme.accent : Theme.dim
+                                        text: entry.connected ? "Подключено" : (entry.paired ? "Сопряжено" : "Доступно")
+                                        color: entry.connected ? Theme.accent : Theme.dim
                                         font.family: Theme.font
                                         font.pixelSize: Math.round(11 * popover.uiScale)
                                     }
@@ -817,18 +881,18 @@ Window {
                                     id: btActBtn
                                     anchors.verticalCenter: parent.verticalCenter
                                     height: Math.round(26 * popover.uiScale)
-                                    label: modelData.connected ? "Откл." : (modelData.paired ? "Подкл." : "Связать")
-                                    active: modelData.connected
-                                    onClicked: modelData.connected ? BluetoothControl.disconnectDevice(modelData.path)
-                                                                   : BluetoothControl.connectDevice(modelData.path)
+                                    label: entry.connected ? "Откл." : (entry.paired ? "Подкл." : "Связать")
+                                    active: entry.connected
+                                    onClicked: entry.connected ? BluetoothControl.disconnectDevice(entry.path)
+                                                                   : BluetoothControl.connectDevice(entry.path)
                                 }
                                 FlatBtn {
                                     id: btRmBtn
-                                    visible: modelData.paired
+                                    visible: entry.paired
                                     anchors.verticalCenter: parent.verticalCenter
                                     height: Math.round(26 * popover.uiScale)
                                     label: "✕"
-                                    onClicked: BluetoothControl.removeDevice(modelData.path)
+                                    onClicked: BluetoothControl.removeDevice(entry.path)
                                 }
                             }
                         }

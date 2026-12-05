@@ -49,10 +49,15 @@ Window {
         repeat: true
         running: bar.visible
         triggeredOnStart: true
+        property int tick: 0
         onTriggered: {
             QuickSettings.refresh()
-            NetworkControl.refresh()
-            BluetoothControl.refresh()
+            // Полный опрос NM/BlueZ дорогой (десятки D-Bus вызовов): раз в 30 с,
+            // пока открытая панель не обновляет их сама.
+            if (tick++ % 6 === 0) {
+                NetworkControl.refresh()
+                BluetoothControl.refresh()
+            }
         }
     }
 
