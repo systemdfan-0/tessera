@@ -8,6 +8,18 @@
 #include <algorithm>
 
 namespace {
+// Сеанс Tessera: XDG_CURRENT_DESKTOP содержит «Tessera» (без зависимости от Toplevels, чтобы тесты линковались)
+bool inTesseraSessionEnv()
+{
+    const QStringList parts = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(QLatin1Char(':'), Qt::SkipEmptyParts);
+    for (const QString &p : parts)
+        if (p.trimmed().compare(QLatin1String("tessera"), Qt::CaseInsensitive) == 0) return true;
+    return false;
+}
+} // namespace
+
+
+namespace {
 
 constexpr auto kBluezService = "org.bluez";
 constexpr auto kBluezObjMgrIface = "org.freedesktop.DBus.ObjectManager";
@@ -42,8 +54,27 @@ BlueZAgentAdaptor::BlueZAgentAdaptor(BluetoothControl *owner)
 }
 
 void BlueZAgentAdaptor::Release() {}
-QString BlueZAgentAdaptor::RequestPinCode(const QDBusObjectPath &) { return QStringLiteral("0000"); }
-uint BlueZAgentAdaptor::RequestPasskey(const QDBusObjectPath &) { return 0; }
+namespace {
+void rejectAgentRequest(const QDBusMessage &message)
+{
+    message.setDelayedReply(true);
+    QDBusConnection::systemBus().send(message.createErrorReply(
+        QStringLiteral("org.bluez.Error.Rejected"), QStringLiteral("Rejected by Tessera")));
+}
+} // namespace
+
+// Старые устройства без экрана (гарнитуры) просят PIN «0000» — отвечаем только при сопряжении, начатом нами
+QString BlueZAgentAdaptor::RequestPinCode(const QDBusObjectPath &device, const QDBusMessage &message)
+{
+    if (m_owner && m_owner->isOwnPairing(device.path())) return QStringLiteral("0000");
+    rejectAgentRequest(message);
+    return {};
+}
+uint BlueZAgentAdaptor::RequestPasskey(const QDBusObjectPath &, const QDBusMessage &message)
+{
+    rejectAgentRequest(message);
+    return 0;
+}
 void BlueZAgentAdaptor::DisplayPasskey(const QDBusObjectPath &, uint, ushort) {}
 void BlueZAgentAdaptor::DisplayPinCode(const QDBusObjectPath &, const QString &) {}
 
@@ -53,8 +84,28 @@ void BlueZAgentAdaptor::RequestConfirmation(const QDBusObjectPath &device, uint 
         m_owner->handleRequestConfirmation(device.path(), passkey, message);
 }
 
-void BlueZAgentAdaptor::RequestAuthorization(const QDBusObjectPath &) {}
-void BlueZAgentAdaptor::AuthorizeService(const QDBusObjectPath &, const QString &) {}
+// Входящее сопряжение без подтверждения — отклоняем: иначе любое устройство рядом сопрягается молча
+void BlueZAgentAdaptor::RequestAuthorization(const QDBusObjectPath &device, const QDBusMessage &message)
+{
+    if (m_owner && m_owner->isOwnPairing(device.path())) return;
+    rejectAgentRequest(message);
+}
+// Подключение к службе разрешаем только уже сопряжённым устройствам
+void BlueZAgentAdaptor::AuthorizeService(const QDBusObjectPath &device, const QString &, const QDBusMessage &message)
+{
+    if (m_owner && (m_owner->isPairedDevice(device.path()) || m_owner->isOwnPairing(device.path()))) return;
+    rejectAgentRequest(message);
+}
+
+bool BluetoothControl::isPairedDevice(const QString &path) const
+{
+    for (const QVariant &v : m_devices) {
+        const QVariantMap m = v.toMap();
+        if (m.value(QStringLiteral("path")).toString() == path)
+            return m.value(QStringLiteral("paired")).toBool();
+    }
+    return false;
+}
 void BlueZAgentAdaptor::Cancel()
 {
     if (m_owner) m_owner->cancelConfirmation();
@@ -164,7 +215,9 @@ void BluetoothControl::ensureAgentAndSignals()
                     SLOT(onPropertiesChanged(QString, QVariantMap, QStringList)));
     }
 
-    if (!m_agentRegistered && !skipAgentInEnvironment()) {
+    // Агент сопряжения — только в сеансе Tessera: в GNOME/KDE свой агент, его не подменяем
+    if (!m_agentRegistered && !skipAgentInEnvironment()
+        && inTesseraSessionEnv()) {
         if (!m_agentAdaptor)
             m_agentAdaptor = new BlueZAgentAdaptor(this);
         bus.registerObject(QLatin1String(kBluezAgentPath), this);
@@ -274,10 +327,12 @@ void BluetoothControl::connectDevice(const QString &path)
     emit changed();
 
     if (!isPaired) {
+        m_pairingPath = path;
         auto *pw = new QDBusPendingCallWatcher(
             bluezCall(path, QLatin1String(kBluezDeviceIface), QStringLiteral("Pair")), this);
         connect(pw, &QDBusPendingCallWatcher::finished, this, [this, path, pw]() {
             const bool err = pw->isError();
+            m_pairingPath.clear();
             if (err) m_lastError = pw->error().message();
             pw->deleteLater();
             if (err) {

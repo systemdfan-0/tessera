@@ -13,6 +13,18 @@
 #include <memory>
 
 namespace {
+// Сеанс Tessera: XDG_CURRENT_DESKTOP содержит «Tessera» (без зависимости от Toplevels, чтобы тесты линковались)
+bool inTesseraSessionEnv()
+{
+    const QStringList parts = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(QLatin1Char(':'), Qt::SkipEmptyParts);
+    for (const QString &p : parts)
+        if (p.trimmed().compare(QLatin1String("tessera"), Qt::CaseInsensitive) == 0) return true;
+    return false;
+}
+} // namespace
+
+
+namespace {
 
 constexpr auto kNmService = "org.freedesktop.NetworkManager";
 constexpr auto kNmPath = "/org/freedesktop/NetworkManager";
@@ -171,6 +183,8 @@ NMSettingsMap NetworkControl::buildWifiConnectionSettings(const QString &ssid,
 void NetworkControl::ensureAgentRegistered()
 {
     if (m_agentRegistered || skipAgentsInEnvironment()) return;
+    // Агент паролей — только в сеансе Tessera: в GNOME/KDE свой, его не подменяем
+    if (!inTesseraSessionEnv()) return;
     QDBusConnection bus = QDBusConnection::systemBus();
     if (!bus.isConnected()) return;
 
@@ -479,6 +493,14 @@ void NetworkControl::handleGetSecrets(const NMSettingsMap &connection,
                                       const QString &settingName,
                                       const QDBusMessage &msg)
 {
+    // Спрашиваем только пароль Wi-Fi (PSK); VPN, 802.1X и прочее — не наше дело
+    if (!settingName.isEmpty() && settingName != QLatin1String("802-11-wireless-security")) {
+        msg.setDelayedReply(true);
+        QDBusConnection::systemBus().send(msg.createErrorReply(
+            QStringLiteral("org.freedesktop.NetworkManager.SecretAgent.NoSecrets"),
+            QStringLiteral("Tessera handles only Wi-Fi passwords")));
+        return;
+    }
     if (m_hasPendingSecretReply)
         cancelSecret();
 

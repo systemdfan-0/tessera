@@ -564,7 +564,7 @@ Rectangle {
                 visible: parent.showInputSettings
                 width: body.width
                 wrapMode: Text.WordWrap
-                text: "Синхронизирует тёмную тему, акцент и плоские углы GTK в сеансе Tessera"
+                text: "Тёмная тема, акцент и плоские углы для GTK-приложений. Внимание: эти настройки общие с GNOME — после возвращения в GNOME тема и шрифт останутся изменёнными"
                 color: Theme.dim
                 font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
             }

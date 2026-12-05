@@ -81,6 +81,11 @@ private slots:
 private:
     void ensureAgentAndSignals();
     void setTrustedAndConnect(const QString &path);
+    friend class BlueZAgentAdaptor;
+    // Запросы агента принимаем только для устройства, которое сопрягаем мы сами
+    bool isOwnPairing(const QString &path) const { return !m_pairingPath.isEmpty() && path == m_pairingPath; }
+    bool isPairedDevice(const QString &path) const;
+    QString m_pairingPath;
 
     bool m_available = false;
     bool m_powered = false;
@@ -111,13 +116,13 @@ public:
 
 public slots:
     void Release();
-    QString RequestPinCode(const QDBusObjectPath &device);
-    uint RequestPasskey(const QDBusObjectPath &device);
+    QString RequestPinCode(const QDBusObjectPath &device, const QDBusMessage &message);
+    uint RequestPasskey(const QDBusObjectPath &device, const QDBusMessage &message);
     void DisplayPasskey(const QDBusObjectPath &device, uint passkey, ushort entered);
     void DisplayPinCode(const QDBusObjectPath &device, const QString &pincode);
     void RequestConfirmation(const QDBusObjectPath &device, uint passkey, const QDBusMessage &message);
-    void RequestAuthorization(const QDBusObjectPath &device);
-    void AuthorizeService(const QDBusObjectPath &device, const QString &uuid);
+    void RequestAuthorization(const QDBusObjectPath &device, const QDBusMessage &message);
+    void AuthorizeService(const QDBusObjectPath &device, const QString &uuid, const QDBusMessage &message);
     void Cancel();
 
 private:
