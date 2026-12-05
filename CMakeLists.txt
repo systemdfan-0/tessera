@@ -20,6 +20,7 @@ qt_add_executable(tessera
     src/shell.cpp src/shell.h
     src/livedata.cpp src/livedata.h
     src/pixelart.cpp src/pixelart.h
+    src/updates.cpp src/updates.h
 )
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -89,5 +90,9 @@ if(BUILD_TESTING)
     target_include_directories(pixelart-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(pixelart-test PRIVATE Qt6::Core Qt6::Gui Qt6::Quick)
     add_test(NAME pixelart COMMAND pixelart-test)
+    add_executable(updates-test tests/updates_test.cpp src/updates.cpp src/updates.h)
+    target_include_directories(updates-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(updates-test PRIVATE Qt6::Core Qt6::Qml)
+    add_test(NAME updates COMMAND updates-test)
     set_tests_properties(tessera-version tessera-screenshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;TESSERA_CONFIG=${CMAKE_CURRENT_BINARY_DIR}/smoke-layout.json")
 endif()
