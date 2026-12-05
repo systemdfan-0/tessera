@@ -7,7 +7,7 @@
   </core>
 
   <theme>
-    <name>Tessera-Metro</name>
+    <name>Tessera</name>
     <cornerRadius>0</cornerRadius>
     <dropShadows>no</dropShadows>
     <font place="ActiveWindow">

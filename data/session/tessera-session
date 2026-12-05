@@ -32,7 +32,7 @@ else
     exit 1
 fi
 
-# Чтобы labwc находил тему Tessera-Metro в $XDG_DATA_DIRS/themes/
+# Чтобы labwc находил тему Tessera в $XDG_DATA_DIRS/themes/
 DATA_BASE=""
 if [ -d "$SYS_SHARE_DIR/themes" ]; then
     DATA_BASE="$SYS_SHARE_DIR"

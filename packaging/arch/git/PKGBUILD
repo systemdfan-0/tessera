@@ -14,7 +14,8 @@ optdepends=('xdg-utils: open folders from folder tiles'
             'brightnessctl: brightness in quick settings'
             'labwc: standalone Tessera Wayland session'
             'swaybg: fallback wallpaper in Tessera session'
-            'mako: notification daemon in Tessera session')
+            'mako: notification daemon in Tessera session'
+            'plymouth: Tessera boot splash')
 provides=('tessera-shell')
 conflicts=('tessera-shell')
 source=("tessera::git+$url.git")

@@ -97,8 +97,10 @@ install(FILES data/session/wayland-sessions/tessera.desktop DESTINATION ${CMAKE_
 install(FILES data/session/labwc/rc.xml data/session/labwc/menu.xml data/session/labwc/themerc-override
         DESTINATION ${CMAKE_INSTALL_DATADIR}/tessera-shell/labwc)
 install(PROGRAMS data/session/labwc/autostart DESTINATION ${CMAKE_INSTALL_DATADIR}/tessera-shell/labwc)
-install(FILES data/session/themes/Tessera-Metro/openbox-3/themerc
-        DESTINATION ${CMAKE_INSTALL_DATADIR}/tessera-shell/themes/Tessera-Metro/openbox-3)
+install(DIRECTORY data/session/themes/Tessera/openbox-3
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/tessera-shell/themes/Tessera)
+# Загрузочная заставка Plymouth (включается вручную: plymouth-set-default-theme -R tessera)
+install(DIRECTORY data/plymouth/tessera DESTINATION ${CMAKE_INSTALL_DATADIR}/plymouth/themes)
 install(FILES fonts/OFL.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/tessera-shell RENAME OFL-OpenSans.txt)
 
 # Проверка, что программа запускается и QML-модуль собран (без экрана)

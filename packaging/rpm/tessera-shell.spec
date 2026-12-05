@@ -22,6 +22,7 @@ Recommends:     xdg-utils
 Suggests:       labwc
 Suggests:       swaybg
 Suggests:       mako
+Suggests:       plymouth
 
 %description
 Tessera is a full-screen start screen for Linux desktops inspired by the Metro
@@ -52,6 +53,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.systemdfan.
 %{_bindir}/tessera-session
 %{_datadir}/wayland-sessions/tessera.desktop
 %{_datadir}/tessera-shell/
+%{_datadir}/plymouth/themes/tessera/
 
 %changelog
 * Fri Dec 04 2026 systemdfan-0 <353041342+systemdfan-0@users.noreply.github.com> - 0.1.1-1
