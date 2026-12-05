@@ -655,6 +655,59 @@ Rectangle {
                 checked: InputSettings.tapToClick
                 onToggled: (v) => InputSettings.setTapToClick(v)
             }
+            Text {
+                visible: parent.showInputSettings && InputSettings.availableCursorThemes.length > 0
+                text: "Тема курсора" + (InputSettings.cursorTheme ? " · " + InputSettings.cursorTheme : "")
+                color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale
+                topPadding: 10 * pane.uiScale; bottomPadding: 6 * pane.uiScale
+            }
+            Flow {
+                visible: parent.showInputSettings && InputSettings.availableCursorThemes.length > 0
+                width: body.width
+                spacing: 6 * pane.uiScale
+                Repeater {
+                    model: InputSettings.availableCursorThemes
+                    delegate: Rectangle {
+                        required property string modelData
+                        readonly property bool on: InputSettings.cursorTheme === modelData
+                        width: (body.width - 6 * pane.uiScale) / 2
+                        height: 34 * pane.uiScale
+                        color: on ? Theme.accent : "transparent"
+                        border.width: on ? 0 : 1
+                        border.color: Theme.faint
+                        Text {
+                            anchors.centerIn: parent
+                            width: parent.width - 12 * pane.uiScale
+                            horizontalAlignment: Text.AlignHCenter
+                            text: modelData
+                            color: Theme.fg
+                            font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
+                            elide: Text.ElideRight
+                        }
+                        MouseArea {
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            onClicked: InputSettings.setCursorTheme(modelData)
+                        }
+                    }
+                }
+            }
+            Text {
+                visible: parent.showInputSettings
+                text: "Размер курсора"
+                color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale
+                topPadding: 10 * pane.uiScale; bottomPadding: 4 * pane.uiScale
+            }
+            Choice {
+                visible: parent.showInputSettings
+                options: [
+                    { id: "16", name: "16 px" },
+                    { id: "24", name: "24 px" },
+                    { id: "32", name: "32 px" },
+                    { id: "48", name: "48 px" }
+                ]
+                value: String(InputSettings.cursorSize)
+                onPicked: (id) => InputSettings.setCursorSize(Number(id))
+            }
 
             Heading { text: "Клавиша Super" }
             Text {

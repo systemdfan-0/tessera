@@ -37,11 +37,28 @@ int main(int argc, char **argv)
     const QString updatedEnv = InputSettings::updateEnvironmentText(
         userEnvSample,
         { QStringLiteral("us"), QStringLiteral("ru"), QStringLiteral("de") },
-        QStringLiteral("ctrl_shift"));
+        QStringLiteral("ctrl_shift"),
+        QStringLiteral("breeze"),
+        32);
     CHECK(updatedEnv.contains(QStringLiteral("MOZ_ENABLE_WAYLAND=1")));
     CHECK(updatedEnv.contains(QStringLiteral("# Пользовательские переменные")));
     CHECK(updatedEnv.contains(QStringLiteral("XKB_DEFAULT_LAYOUT=us,ru,de")));
     CHECK(updatedEnv.contains(QStringLiteral("XKB_DEFAULT_OPTIONS=caps:ctrl_modifier,grp:ctrl_shift_toggle")));
+    CHECK(updatedEnv.contains(QStringLiteral("XCURSOR_THEME=breeze")));
+    CHECK(updatedEnv.contains(QStringLiteral("XCURSOR_SIZE=32")));
+
+    const auto parsedCursorEnv = InputSettings::parseEnvironmentText(updatedEnv);
+    CHECK(parsedCursorEnv.cursorTheme == QStringLiteral("breeze"));
+    CHECK(parsedCursorEnv.cursorSize == 32);
+
+    // Поиск тем курсоров в каталогах (только подкаталоги с cursors/)
+    QTemporaryDir iconDir;
+    CHECK(iconDir.isValid());
+    QDir().mkpath(iconDir.filePath(QStringLiteral("Adwaita/cursors")));
+    QDir().mkpath(iconDir.filePath(QStringLiteral("breeze-dark/cursors")));
+    QDir().mkpath(iconDir.filePath(QStringLiteral("not-a-cursor-theme")));
+    const QStringList discovered = InputSettings::discoverCursorThemes({ iconDir.path() });
+    CHECK((discovered == QStringList{ QStringLiteral("Adwaita"), QStringLiteral("breeze-dark") }));
 
     // Разбор и обновление rc.xml с сохранением keybind и валидным XML
     const QString sampleRc = QStringLiteral(

@@ -113,6 +113,7 @@ InputSettings::InputSettings(QObject *parent)
     m_saveTimer.setInterval(200);
     connect(&m_saveTimer, &QTimer::timeout, this, &InputSettings::applyAndSave);
 
+    m_availableCursorThemes = discoverCursorThemes();
     reload();
     if (qGuiApp && QGuiApplication::platformName().contains(QLatin1String("wayland"), Qt::CaseInsensitive)) {
         m_vkbManager = new VirtualKeyboardManager;
@@ -191,11 +192,44 @@ QString InputSettings::shortcutFromGrpOptions(const QString &options)
     return QStringLiteral("alt_shift");
 }
 
+QStringList InputSettings::discoverCursorThemes(const QStringList &searchDirs)
+{
+    QStringList dirs = searchDirs;
+    if (dirs.isEmpty()) {
+        const QString home = QDir::homePath();
+        dirs = {
+            QStringLiteral("/usr/share/icons"),
+            home + QStringLiteral("/.local/share/icons"),
+            home + QStringLiteral("/.icons")
+        };
+    }
+
+    QSet<QString> seen;
+    QStringList themes;
+    for (const QString &base : dirs) {
+        QDir d(base);
+        if (!d.exists()) continue;
+        const QFileInfoList entries = d.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+        for (const QFileInfo &fi : entries) {
+            if (!QFileInfo::exists(fi.absoluteFilePath() + QStringLiteral("/cursors")))
+                continue;
+            const QString name = fi.fileName();
+            if (!seen.contains(name)) {
+                seen.insert(name);
+                themes.append(name);
+            }
+        }
+    }
+    themes.sort(Qt::CaseInsensitive);
+    return themes;
+}
+
 InputSettings::EnvConfig InputSettings::parseEnvironmentText(const QString &text)
 {
     EnvConfig cfg;
     cfg.layouts = { QStringLiteral("us"), QStringLiteral("ru") };
     cfg.toggleShortcut = QStringLiteral("alt_shift");
+    cfg.cursorSize = 24;
 
     for (const QString &rawLine : text.split('\n')) {
         const QString line = rawLine.trimmed();
@@ -216,6 +250,12 @@ InputSettings::EnvConfig InputSettings::parseEnvironmentText(const QString &text
             if (!parsed.isEmpty()) cfg.layouts = parsed;
         } else if (key == QLatin1String("XKB_DEFAULT_OPTIONS")) {
             cfg.toggleShortcut = shortcutFromGrpOptions(val);
+        } else if (key == QLatin1String("XCURSOR_THEME")) {
+            cfg.cursorTheme = val;
+        } else if (key == QLatin1String("XCURSOR_SIZE")) {
+            bool ok = false;
+            const int sz = val.toInt(&ok);
+            if (ok && sz > 0) cfg.cursorSize = qBound(16, sz, 64);
         }
     }
     return cfg;
@@ -223,7 +263,9 @@ InputSettings::EnvConfig InputSettings::parseEnvironmentText(const QString &text
 
 QString InputSettings::updateEnvironmentText(const QString &existing,
                                              const QStringList &layouts,
-                                             const QString &shortcutId)
+                                             const QString &shortcutId,
+                                             const QString &cursorTheme,
+                                             int cursorSize)
 {
     QStringList cleanLayouts;
     for (const QString &l : layouts) {
@@ -233,11 +275,16 @@ QString InputSettings::updateEnvironmentText(const QString &existing,
     if (cleanLayouts.isEmpty()) cleanLayouts = { QStringLiteral("us") };
 
     const QString grpStr = grpOptionForShortcut(shortcutId);
+    const QString cleanTheme = cursorTheme.trimmed();
+    const int cleanSize = cursorSize > 0 ? qBound(16, cursorSize, 64) : 0;
+
     QStringList lines = existing.isEmpty() ? QStringList{} : existing.split('\n');
     if (!lines.isEmpty() && lines.last().isEmpty()) lines.removeLast();
 
     bool wroteLayout = false;
     bool wroteOptions = false;
+    bool wroteCursorTheme = false;
+    bool wroteCursorSize = false;
     for (QString &line : lines) {
         const QString t = line.trimmed();
         if (t.startsWith('#')) continue;
@@ -258,6 +305,12 @@ QString InputSettings::updateEnvironmentText(const QString &existing,
                 kept.append(g);
             line = QStringLiteral("XKB_DEFAULT_OPTIONS=") + kept.join(',');
             wroteOptions = true;
+        } else if (key == QLatin1String("XCURSOR_THEME") && !cleanTheme.isEmpty()) {
+            line = QStringLiteral("XCURSOR_THEME=") + cleanTheme;
+            wroteCursorTheme = true;
+        } else if (key == QLatin1String("XCURSOR_SIZE") && cleanSize > 0) {
+            line = QStringLiteral("XCURSOR_SIZE=") + QString::number(cleanSize);
+            wroteCursorSize = true;
         }
     }
 
@@ -265,6 +318,10 @@ QString InputSettings::updateEnvironmentText(const QString &existing,
         lines.append(QStringLiteral("XKB_DEFAULT_LAYOUT=") + cleanLayouts.join(','));
     if (!wroteOptions)
         lines.append(QStringLiteral("XKB_DEFAULT_OPTIONS=") + grpStr);
+    if (!cleanTheme.isEmpty() && !wroteCursorTheme)
+        lines.append(QStringLiteral("XCURSOR_THEME=") + cleanTheme);
+    if (cleanSize > 0 && !wroteCursorSize)
+        lines.append(QStringLiteral("XCURSOR_SIZE=") + QString::number(cleanSize));
 
     return lines.join('\n') + '\n';
 }
@@ -607,6 +664,8 @@ void InputSettings::reload()
     m_naturalScroll = rc.naturalScroll;
     m_tapToClick = rc.tapToClick;
     m_windowDecorations = rc.windowDecorations;
+    m_cursorTheme = ec.cursorTheme;
+    m_cursorSize = ec.cursorSize;
     if (m_currentLayoutIndex >= m_layouts.size()) m_currentLayoutIndex = 0;
 
     emit changed();
@@ -704,6 +763,24 @@ void InputSettings::setWindowDecorations(bool on)
     scheduleSave();
 }
 
+void InputSettings::setCursorTheme(const QString &theme)
+{
+    const QString t = theme.trimmed();
+    if (t.isEmpty() || t == m_cursorTheme) return;
+    m_cursorTheme = t;
+    emit changed();
+    scheduleSave();
+}
+
+void InputSettings::setCursorSize(int size)
+{
+    const int s = qBound(16, size, 64);
+    if (s == m_cursorSize) return;
+    m_cursorSize = s;
+    emit changed();
+    scheduleSave();
+}
+
 void InputSettings::nextLayout()
 {
     ensureWaylandKeyboard();
@@ -750,7 +827,8 @@ void InputSettings::applyAndSave()
     if (!ensureUserConfigDir(ud, systemConfigDir())) return;
 
     const QString envPath = ud + QStringLiteral("/environment");
-    const QString updatedEnv = updateEnvironmentText(readTextFile(envPath), m_layouts, m_toggleShortcut);
+    const QString updatedEnv = updateEnvironmentText(readTextFile(envPath), m_layouts, m_toggleShortcut,
+                                                     m_cursorTheme, m_cursorSize);
     writeTextFile(envPath, updatedEnv);
 
     const QString rcPath = ud + QStringLiteral("/rc.xml");
