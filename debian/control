@@ -29,9 +29,9 @@ Depends: ${shlibs:Depends}, ${misc:Depends},
          qt6-wayland,
          hicolor-icon-theme
 Recommends: xdg-utils,
-            layer-shell-qt
-Suggests: labwc,
-          swaybg,
+            layer-shell-qt,
+            wayfire | labwc
+Suggests: swaybg,
           plymouth
 Description: tile-based start screen with live tiles
  Tessera is a full-screen start screen for Linux desktops inspired by the
