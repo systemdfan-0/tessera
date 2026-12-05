@@ -227,7 +227,7 @@ Window {
         }
     }
 
-    // Правый блок: громкость, сеть из QuickSettings и часы
+    // Правый блок: трей (SNI), громкость, сеть, Bluetooth, раскладка и часы
     Row {
         id: statusArea
         anchors.right: parent.right
@@ -235,6 +235,57 @@ Window {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         spacing: Math.round(6 * bar.uiScale)
+
+        // Системный трей StatusNotifierItem (SNI)
+        Repeater {
+            model: Tray
+            delegate: Rectangle {
+                required property int index
+                required property string title
+                required property string status
+                required property string iconSource
+                required property string tooltip
+
+                visible: status !== "Passive"
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: visible ? Math.round(28 * bar.uiScale) : 0
+                color: trayMa.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+
+                Image {
+                    anchors.centerIn: parent
+                    width: Math.round(18 * bar.uiScale)
+                    height: width
+                    source: iconSource.indexOf("image://") === 0
+                          ? iconSource
+                          : Theme.iconUrl(iconSource || "application-x-generic")
+                    sourceSize: Qt.size(Math.round(32 * bar.uiScale), Math.round(32 * bar.uiScale))
+                    smooth: true
+                    mipmap: true
+                }
+
+                MouseArea {
+                    id: trayMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: (m) => {
+                        winMenu.visible = false
+                        popover.close()
+                        const pt = parent.mapToItem(null, 0, 0)
+                        const gx = Math.round(pt.x)
+                        const gy = Math.round((Screen.height > 0 ? Screen.height : 1080) - bar.height)
+                        if (m.button === Qt.LeftButton) Tray.activate(index, gx, gy)
+                        else if (m.button === Qt.MiddleButton) Tray.secondaryActivate(index, gx, gy)
+                        else if (m.button === Qt.RightButton) Tray.contextMenu(index, gx, gy)
+                    }
+                }
+
+                Accessible.role: Accessible.Button
+                Accessible.name: tooltip || title
+            }
+        }
 
         // Громкость
         Rectangle {

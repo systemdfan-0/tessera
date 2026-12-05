@@ -23,6 +23,7 @@
 #include "audiomixer.h"
 #include "networkcontrol.h"
 #include "bluetoothcontrol.h"
+#include "statusnotifier.h"
 #include <QFileInfo>
 #include "media.h"
 #include "sysinfo.h"
@@ -118,16 +119,20 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "AudioMixer", AudioMixer::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "NetworkControl", NetworkControl::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "BluetoothControl", BluetoothControl::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Tray", StatusNotifier::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Media", Media::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Shell", shell);
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Live", LiveData::instance());
 
     if (!shot || qEnvironmentVariableIsSet("TESSERA_NOTIFICATIONS_ENABLE"))
         Notifications::instance()->startService();
+    if (!shot || qEnvironmentVariableIsSet("TESSERA_SNI_ENABLE"))
+        StatusNotifier::instance()->startService();
 
     QQmlApplicationEngine engine;
     engine.addImageProvider("icon", new IconProvider);
     engine.addImageProvider("pixelart", new PixelArtProvider);
+    engine.addImageProvider("sni", new StatusNotifierImageProvider(StatusNotifier::instance()));
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("Tessera", "Main");
     if (engine.rootObjects().isEmpty()) return 1;
