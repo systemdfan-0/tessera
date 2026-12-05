@@ -31,6 +31,8 @@
 
 ## Установка
 
+Пошагово для Arch и CachyOS, со входом в сеанс Tessera и клавишами: [docs/INSTALL.md](docs/INSTALL.md).
+
 Готовые пакеты для Arch, Fedora и Debian/Ubuntu лежат в [релизах](https://github.com/systemdfan-0/tessera/releases/latest).
 
 ### Arch Linux и производные
