@@ -19,6 +19,9 @@ Requires:       qt6-qtsvg
 Requires:       qt6-qtmultimedia
 Requires:       hicolor-icon-theme
 Recommends:     xdg-utils
+Suggests:       labwc
+Suggests:       swaybg
+Suggests:       mako
 
 %description
 Tessera is a full-screen start screen for Linux desktops inspired by the Metro
@@ -46,6 +49,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.systemdfan.
 %{_datadir}/applications/io.github.systemdfan.Tessera.desktop
 %{_datadir}/icons/hicolor/scalable/apps/io.github.systemdfan.Tessera.svg
 %{_metainfodir}/io.github.systemdfan.Tessera.metainfo.xml
+%{_bindir}/tessera-session
+%{_datadir}/wayland-sessions/tessera.desktop
+%{_datadir}/tessera-shell/
 
 %changelog
 * Fri Dec 04 2026 systemdfan-0 <353041342+systemdfan-0@users.noreply.github.com> - 0.1.1-1

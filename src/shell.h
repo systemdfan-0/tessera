@@ -29,6 +29,7 @@ signals:
     void hideRequested();
     void settingsRequested();
     void charmsRequested();
+    void glanceRequested();
     void wallpaperRequested(const QString &path);
 
 private:

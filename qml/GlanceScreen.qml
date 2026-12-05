@@ -203,7 +203,7 @@ FocusScope {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.max(0, parent.width - 28 * root.uiScale)
-                        text: (Media.title || "Музыка") + (Media.artist ? " — " + Media.artist : "")
+                        text: (Media.title || "Музыка") + (Media.artist && Media.artist.trim() ? " — " + Media.artist.trim() : "")
                         color: Qt.rgba(1, 1, 1, 0.92)
                         font.family: Theme.font
                         font.weight: Font.Normal

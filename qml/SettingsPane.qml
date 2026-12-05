@@ -529,6 +529,13 @@ Rectangle {
             Toggle { text: "Стена плиток: плитки переворачиваются волнами, когда Пуск простаивает"; checked: Store.settings.tileWall !== false; onToggled: (v) => Store.set("tileWall", v) }
 
             Heading { text: "Поведение" }
+            Toggle { text: "Экран ожидания при простое (часы, музыка, погода; это не блокировка)"; checked: Theme.glanceEnabled; onToggled: (v) => Store.set("glanceEnabled", v) }
+            Choice {
+                visible: Theme.glanceEnabled
+                options: [{ id: "1", name: "1 мин" }, { id: "3", name: "3 мин" }, { id: "5", name: "5 мин" }, { id: "10", name: "10 мин" }]
+                value: String(Theme.glanceMinutes)
+                onPicked: (id) => Store.set("glanceMinutes", Number(id))
+            }
             Toggle { text: "Прятать Пуск после запуска приложения"; checked: Store.settings.hideAfterLaunch !== false; onToggled: (v) => Store.set("hideAfterLaunch", v) }
 
             Heading { text: "Клавиша Super" }

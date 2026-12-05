@@ -55,7 +55,8 @@
     <keybind key="W-i">
       <action name="Execute" command="tessera-shell settings" />
     </keybind>
-    <keybind key="W-l">
+    <!-- Super+G, а не Super+L: экран ожидания не блокирует сеанс -->
+    <keybind key="W-g">
       <action name="Execute" command="tessera-shell glance" />
     </keybind>
     <keybind key="W-Return">

@@ -22,6 +22,9 @@ QtObject {
     readonly property bool iconColors: Store.settings.iconColors !== false
     readonly property bool moreTiles: Store.settings.moreTiles === true
     readonly property bool musicPulse: Store.settings.musicPulse === true
+    // Экран ожидания (не блокировка — без пароля)
+    readonly property bool glanceEnabled: Store.settings.glanceEnabled === true
+    readonly property int glanceMinutes: Store.settings.glanceMinutes !== undefined ? Store.settings.glanceMinutes : 5
     readonly property string tileStyle: Store.settings.tileStyle === "glass" ? "glass" : "flat"
 
     // Обои: none | image | pixel | ascii

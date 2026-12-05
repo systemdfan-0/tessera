@@ -52,6 +52,7 @@ qt_add_qml_module(tessera
         qml/PopupMenu.qml
         qml/Charms.qml
         qml/QuickPanel.qml
+        qml/GlanceScreen.qml
         qml/effects/GlassTile.qml
         qml/tiles/AppTile.qml
         qml/tiles/ClockTile.qml
@@ -90,6 +91,14 @@ install(TARGETS tessera RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES data/io.github.systemdfan.Tessera.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES data/io.github.systemdfan.Tessera.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES data/io.github.systemdfan.Tessera.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
+# Сеанс Tessera на Wayland (labwc): пункт в экране входа, скрипт и конфиг композитора
+install(PROGRAMS data/session/tessera-session DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES data/session/wayland-sessions/tessera.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/wayland-sessions)
+install(FILES data/session/labwc/rc.xml data/session/labwc/menu.xml data/session/labwc/themerc-override
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/tessera-shell/labwc)
+install(PROGRAMS data/session/labwc/autostart DESTINATION ${CMAKE_INSTALL_DATADIR}/tessera-shell/labwc)
+install(FILES data/session/themes/Tessera-Metro/openbox-3/themerc
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/tessera-shell/themes/Tessera-Metro/openbox-3)
 install(FILES fonts/OFL.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/tessera-shell RENAME OFL-OpenSans.txt)
 
 # Проверка, что программа запускается и QML-модуль собран (без экрана)

@@ -220,6 +220,7 @@ Window {
         loadGroups()
         if (Store.firstRun) Store.setGroups(groups)
         startView.enter()
+        if (Shell.startView === "glance") glance.open()
     }
     Connections {
         target: Apps
@@ -253,6 +254,7 @@ Window {
         function onShowRequested() { win.showShell() }
         function onHideRequested() { win.hideShell() }
         function onSettingsRequested() { win.showShell(); win.settingsOpen = true }
+        function onGlanceRequested() { win.showShell(); glance.open() }
         function onCharmsRequested() { win.showShell(); charms.open() }
         function onWallpaperRequested(path) { Theme.useImage(path); win.showShell() }
     }
@@ -312,7 +314,7 @@ Window {
         konamiAt = e.key === konamiSeq[0] ? 1 : 0
         return false
     }
-    function wake() { idle = false; idleTimer.restart() }
+    function wake() { idle = false; idleTimer.restart(); glance.resetIdle() }
     // Слой обоев: из него же стеклянные плитки берут размытую подложку
     Item {
         id: wallpaperLayer
@@ -632,6 +634,18 @@ Window {
         onHome: { if (win.view !== "start") { win.view = "start"; appsView.clear() } else if (!Shell.windowed) win.hideShell() }
         onPersonalize: win.settingsOpen = true
         onWallpaper: { win.settingsOpen = true; settings.showWallpaper() }
+    }
+
+    GlanceScreen {
+        id: glance
+        anchors.fill: parent
+        z: 900
+        uiScale: win.scale
+        wallpaperOffset: startView.scrollX
+        pointer: hoverPt.point.position
+        idleMinutes: Theme.glanceEnabled ? Theme.glanceMinutes : 0
+        idleArmed: win.visible && win.view === "start" && !win.editing && !win.launching && !win.settingsOpen && !charms.shown
+        onDismissed: { win.wake(); rootFocus.forceActiveFocus() }
     }
 
     SettingsPane {
