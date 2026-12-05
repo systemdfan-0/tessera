@@ -269,7 +269,25 @@ Window {
     property alias startView: startView
 
     // ---------- сцена ----------
-    HoverHandler { id: hoverPt }
+    HoverHandler {
+        id: hoverPt
+        property point last
+        // pointChanged приходит и без движения — будим только при настоящем сдвиге курсора
+        onPointChanged: {
+            const p = point.position
+            if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) > 2) { last = p; win.wake() }
+        }
+    }
+
+    // Простой: 25 с без мыши и клавиатуры — плитки начинают переворачиваться волнами
+    property bool idle: false
+    Timer { id: idleTimer; interval: 25000; running: win.visible; onTriggered: { win.idle = true; startView.wave() } }
+    Timer {
+        interval: 9000; repeat: true
+        running: win.idle && win.visible && win.view === "start" && !win.editing && !win.launching && !win.settingsOpen && Store.settings.tileWall !== false
+        onTriggered: startView.wave()
+    }
+    function wake() { idle = false; idleTimer.restart() }
     Loader {
         anchors.fill: parent
         active: Theme.wallpaper !== "none"
@@ -288,6 +306,7 @@ Window {
         focus: true
 
         Keys.onPressed: (e) => {
+            win.wake()
             if (e.key === Qt.Key_Escape) {
                 if (bgMenu.shown) bgMenu.close()
                 else if (stackPanel.shown) stackPanel.close()
@@ -541,6 +560,7 @@ Window {
     }
 
     onActiveChanged: {
+        wake()
         Sys.active = win.visible && win.active || Shell.windowed
         Media.active = Sys.active
     }

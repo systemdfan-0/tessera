@@ -450,6 +450,7 @@ Rectangle {
             Heading { text: "Плитки" }
             Toggle { text: "Цвет плитки по иконке приложения"; checked: Theme.iconColors; onToggled: (v) => Store.set("iconColors", v) }
             Toggle { text: "Больше плиток на экране"; checked: Theme.moreTiles; onToggled: (v) => Store.set("moreTiles", v) }
+            Toggle { text: "Стена плиток: плитки переворачиваются волнами, когда Пуск простаивает"; checked: Store.settings.tileWall !== false; onToggled: (v) => Store.set("tileWall", v) }
 
             Heading { text: "Поведение" }
             Toggle { text: "Прятать Пуск после запуска приложения"; checked: Store.settings.hideAfterLaunch !== false; onToggled: (v) => Store.set("hideAfterLaunch", v) }

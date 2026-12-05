@@ -62,6 +62,21 @@ Item {
         }
     }
 
+    // ---------- «стена плиток»: переворот волной при простое ----------
+    property real waveFlip: 0
+    function wave(delay) {
+        if (waveAnim.running || area.pressed || area.drag.active) return
+        waveAnim.delay = delay
+        waveAnim.restart()
+    }
+    SequentialAnimation {
+        id: waveAnim
+        property int delay: 0
+        PauseAnimation { duration: waveAnim.delay }
+        NumberAnimation { target: root; property: "waveFlip"; from: 0; to: 360; duration: 1100; easing.type: Easing.InOutCubic }
+        ScriptAction { script: root.waveFlip = 0 }
+    }
+
     // ---------- наклон при нажатии ----------
     property real tiltX: 0
     property real tiltY: 0
@@ -82,6 +97,7 @@ Item {
         transform: [
             Rotation { origin.x: face.width / 2; origin.y: face.height / 2; axis { x: root.tiltX; y: root.tiltY; z: 0 } angle: root.tiltA },
             Rotation { origin.x: 0; origin.y: face.height / 2; axis { x: 0; y: 1; z: 0 } angle: root.flip },
+            Rotation { origin.x: face.width / 2; origin.y: face.height / 2; axis { x: 1; y: 0; z: 0 } angle: root.waveFlip },
             Translate { x: root.shift },
             Scale {
                 origin.x: face.width / 2; origin.y: face.height / 2

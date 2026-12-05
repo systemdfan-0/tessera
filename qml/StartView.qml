@@ -53,6 +53,18 @@ Item {
             }
         })
     }
+    // Волна переворотов от случайной точки: ближние плитки раньше, примерно половина плиток
+    function wave() {
+        const ts = allTiles().filter(t => { const p = t.mapToItem(view, 0, 0); return p.x + t.width > 0 && p.x < view.width })
+        if (ts.length === 0) return
+        const o = ts[Math.floor(Math.random() * ts.length)].mapToItem(view, 0, 0)
+        for (const t of ts) {
+            if (Math.random() > 0.5) continue
+            const p = t.mapToItem(view, t.width / 2, t.height / 2)
+            const d = Math.sqrt((p.x - o.x) * (p.x - o.x) + (p.y - o.y) * (p.y - o.y)) / uiScale
+            t.wave(Math.round(d * 0.9 + Math.random() * 120))
+        }
+    }
     function leave() {
         const ts = allTiles()
         for (const t of ts) {
