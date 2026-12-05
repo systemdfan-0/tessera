@@ -1,0 +1,25 @@
+#!/bin/sh
+# Автозапуск сеанса Tessera под labwc. Все вспомогательные утилиты опциональны.
+
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE >/dev/null 2>&1 || true
+fi
+
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE >/dev/null 2>&1 || true
+fi
+
+# Запасной фон рабочего стола (если swaybg установлен)
+if command -v swaybg >/dev/null 2>&1; then
+    swaybg -c '#0B1E2D' >/dev/null 2>&1 &
+fi
+
+# Демон уведомлений (если mako установлен)
+if command -v mako >/dev/null 2>&1; then
+    mako >/dev/null 2>&1 &
+fi
+
+# Запуск оболочки Tessera с показом начального экрана
+if command -v tessera-shell >/dev/null 2>&1; then
+    tessera-shell show >/dev/null 2>&1 &
+fi

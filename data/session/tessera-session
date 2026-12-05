@@ -1,0 +1,50 @@
+#!/bin/sh
+# Запуск Wayland-сеанса Tessera на базе композитора labwc.
+set -eu
+
+if ! command -v labwc >/dev/null 2>&1; then
+    printf '%s\n' "tessera-session: labwc not found in PATH" >&2
+    exit 127
+fi
+
+export XDG_CURRENT_DESKTOP="Tessera"
+export XDG_SESSION_DESKTOP="Tessera"
+export XDG_SESSION_TYPE="wayland"
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
+export MOZ_ENABLE_WAYLAND="${MOZ_ENABLE_WAYLAND:-1}"
+export ELECTRON_OZONE_PLATFORM_HINT="${ELECTRON_OZONE_PLATFORM_HINT:-auto}"
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+USER_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/tessera/labwc"
+SYS_SHARE_DIR="/usr/share/tessera-shell"
+REL_SHARE_DIR="$SCRIPT_DIR/../share/tessera-shell"
+
+if [ -n "${TESSERA_LABWC_CONFIG:-}" ] && [ -d "$TESSERA_LABWC_CONFIG" ]; then
+    LABWC_CONFIG_DIR="$TESSERA_LABWC_CONFIG"
+elif [ -f "$USER_CONFIG_DIR/rc.xml" ]; then
+    LABWC_CONFIG_DIR="$USER_CONFIG_DIR"
+elif [ -d "$SYS_SHARE_DIR/labwc" ]; then
+    LABWC_CONFIG_DIR="$SYS_SHARE_DIR/labwc"
+elif [ -d "$REL_SHARE_DIR/labwc" ]; then
+    LABWC_CONFIG_DIR="$REL_SHARE_DIR/labwc"
+else
+    printf '%s\n' "tessera-session: labwc config directory not found" >&2
+    exit 1
+fi
+
+# Чтобы labwc находил тему Tessera-Metro в $XDG_DATA_DIRS/themes/
+DATA_BASE=""
+if [ -d "$SYS_SHARE_DIR/themes" ]; then
+    DATA_BASE="$SYS_SHARE_DIR"
+elif [ -d "$REL_SHARE_DIR/themes" ]; then
+    DATA_BASE="$REL_SHARE_DIR"
+fi
+
+if [ -n "$DATA_BASE" ]; then
+    case ":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:" in
+        *":$DATA_BASE:"*) ;;
+        *) export XDG_DATA_DIRS="$DATA_BASE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
+    esac
+fi
+
+exec labwc -C "$LABWC_CONFIG_DIR" "$@"

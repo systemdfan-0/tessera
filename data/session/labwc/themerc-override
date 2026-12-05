@@ -1,0 +1,5 @@
+# Локальный оверрайд темы для labwc (перекрывает настройки темы из XDG_DATA_DIRS при необходимости).
+window.active.border.color: #1BA1E2
+window.active.title.bg.color: #1BA1E2
+window.inactive.border.color: #2D2D2D
+window.inactive.title.bg.color: #252525
