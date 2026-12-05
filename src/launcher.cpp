@@ -89,6 +89,25 @@ bool Launcher::openPath(const QString &path)
     return start({ "xdg-open", path }, QDir::homePath());
 }
 
+bool Launcher::openTerminal()
+{
+    const QString envTerm = qEnvironmentVariable("TERMINAL");
+    QString prog;
+    if (!envTerm.isEmpty() && !QStandardPaths::findExecutable(envTerm).isEmpty()) {
+        prog = envTerm;
+    } else {
+        for (const char *cand : { "kitty", "alacritty", "foot", "konsole", "xfce4-terminal", "xterm", "kgx", "ptyxis", "gnome-terminal" }) {
+            if (!QStandardPaths::findExecutable(QLatin1String(cand)).isEmpty()) {
+                prog = QLatin1String(cand);
+                break;
+            }
+        }
+    }
+    if (prog.isEmpty()) return false;
+    if (m_dryRun) { qInfo().noquote() << "[dry-run] terminal" << prog; return true; }
+    return start({ prog }, QDir::homePath());
+}
+
 QString Launcher::folder(const QString &kind) const
 {
     QStandardPaths::StandardLocation loc = QStandardPaths::HomeLocation;

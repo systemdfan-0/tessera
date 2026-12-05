@@ -25,6 +25,9 @@ public:
     QString startView() const { return m_startView; }
     void setStartView(const QString &v) { m_startView = v; }
     Q_INVOKABLE void toggle() { emit toggleRequested(); }
+    Q_INVOKABLE void show() { emit showRequested(); }
+    Q_INVOKABLE void openSettings() { emit settingsRequested(); }
+    Q_INVOKABLE void openCharms() { emit charmsRequested(); }
     Q_INVOKABLE void quit();
 
 signals:
