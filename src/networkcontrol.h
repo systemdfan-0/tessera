@@ -16,6 +16,7 @@ Q_DECLARE_METATYPE(NMSettingsMap)
 #endif
 
 class NMSecretAgentAdaptor;
+class QDBusServiceWatcher;
 
 // Управление Wi-Fi через D-Bus NetworkManager:
 // список сетей, статус Ethernet, подключение (с паролем или к сохранённой сети) и SecretAgent.
@@ -75,6 +76,7 @@ signals:
 
 private:
     void ensureAgentRegistered();
+    void ensureServiceWatcher();
     void fetchAccessPoints(const QString &devicePath,
                            const QMap<QString, QString> &savedBySsid);
 
@@ -85,6 +87,7 @@ private:
     bool m_connecting = false;
     bool m_refreshing = false;
     bool m_agentRegistered = false;
+    bool m_agentRegistrationPending = false;
 
     QString m_wifiDevicePath;
     QString m_activeSsid;
@@ -94,8 +97,10 @@ private:
     QVariantList m_accessPoints;
 
     NMSecretAgentAdaptor *m_agentAdaptor = nullptr;
+    QDBusServiceWatcher *m_serviceWatcher = nullptr;
     bool m_hasPendingSecretReply = false;
     QString m_pendingSecretSetting;
+    QString m_pendingSecretKeyName;
     QDBusMessage m_pendingSecretReply;
 };
 
