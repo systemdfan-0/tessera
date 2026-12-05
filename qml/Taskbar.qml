@@ -13,7 +13,7 @@ Window {
     property bool menuMaximized: false
 
     width: Screen.width > 0 ? Screen.width : 1920
-    height: Math.round(44 * uiScale)
+    height: Math.round(Theme.taskbarBaseHeight * uiScale)
     visible: false
     color: "#141414"
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus

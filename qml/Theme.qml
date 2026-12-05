@@ -26,6 +26,9 @@ QtObject {
     readonly property bool glanceEnabled: Store.settings.glanceEnabled === true
     readonly property int glanceMinutes: Store.settings.glanceMinutes !== undefined ? Store.settings.glanceMinutes : 5
     readonly property bool taskbar: Store.settings.taskbar !== false
+    // Базовая высота панели задач (до масштабирования по uiScale)
+    readonly property int taskbarBaseHeight: 44
+    readonly property int taskbarGap: 8
     // По умолчанию выключено: gsettings и ~/.config/gtk-3.0/gtk.css общие с GNOME
     readonly property bool appThemeSync: Store.settings.appThemeSync === true
     readonly property string tileStyle: Store.settings.tileStyle === "glass" ? "glass" : "flat"

@@ -705,8 +705,26 @@ Rectangle {
                 Accessible.name: "Скорость повтора клавиш"
             }
             Text {
+                visible: parent.showInputSettings && InputSettings.activeCompositor === "wayfire"
+                text: "Устройство указателя"
+                color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale
+                topPadding: 8 * pane.uiScale; bottomPadding: 4 * pane.uiScale
+            }
+            Choice {
+                visible: parent.showInputSettings && InputSettings.activeCompositor === "wayfire"
+                options: [
+                    { id: "touchpad", name: "Тачпад" },
+                    { id: "mouse", name: "Мышь" }
+                ]
+                value: InputSettings.pointerDevice
+                onPicked: (id) => InputSettings.setPointerDevice(id)
+            }
+            Text {
                 visible: parent.showInputSettings
-                text: "Скорость мыши и тачпада · " + (InputSettings.pointerSpeed >= 0 ? "+" : "") + InputSettings.pointerSpeed.toFixed(2)
+                text: (InputSettings.activeCompositor === "wayfire"
+                       ? "Скорость " + (InputSettings.pointerDevice === "mouse" ? "мыши" : "тачпада")
+                       : "Скорость мыши и тачпада")
+                      + " · " + (InputSettings.pointerSpeed >= 0 ? "+" : "") + InputSettings.pointerSpeed.toFixed(2)
                 color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale; topPadding: 6 * pane.uiScale
             }
             Slider {
@@ -717,7 +735,9 @@ Rectangle {
             }
             Toggle {
                 visible: parent.showInputSettings
-                text: "Естественная прокрутка"
+                text: InputSettings.activeCompositor === "wayfire"
+                      ? "Естественная прокрутка (" + (InputSettings.pointerDevice === "mouse" ? "мышь" : "тачпад") + ")"
+                      : "Естественная прокрутка"
                 checked: InputSettings.naturalScroll
                 onToggled: (v) => InputSettings.setNaturalScroll(v)
             }
