@@ -1,0 +1,397 @@
+import QtQuick
+import QtQuick.Window
+import Tessera
+import Tessera.Core
+
+// Нижняя панель задач в стиле Metro: кнопка Пуска, окна Wayland, быстрые индикаторы и часы.
+Window {
+    id: bar
+    property real uiScale: 1
+    property date now: new Date()
+    property int menuIndex: -1
+    property bool menuMinimized: false
+    property bool menuMaximized: false
+
+    width: Screen.width > 0 ? Screen.width : 1920
+    height: Math.round(44 * uiScale)
+    visible: true
+    color: "#141414"
+    flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
+
+    Component.onCompleted: Toplevels.configureTaskbarWindow(bar, bar.height)
+    onHeightChanged: Toplevels.configureTaskbarWindow(bar, bar.height)
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: bar.visible
+        triggeredOnStart: true
+        onTriggered: bar.now = new Date()
+    }
+
+    Timer {
+        interval: 5000
+        repeat: true
+        running: bar.visible
+        triggeredOnStart: true
+        onTriggered: QuickSettings.refresh()
+    }
+
+    function two(n) { return n < 10 ? "0" + n : "" + n }
+
+    function openContextMenu(idx, itemX, isMin, isMax) {
+        menuIndex = idx
+        menuMinimized = isMin
+        menuMaximized = isMax
+        winMenu.x = Math.max(4, Math.min(bar.width - winMenu.width - 4, Math.round(itemX)))
+        winMenu.y = Math.max(0, (Screen.height > 0 ? Screen.height : 1080) - bar.height - winMenu.height - 4)
+        winMenu.visible = true
+    }
+
+    // Верхняя тонкая линия-разделитель
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: 1
+        color: Qt.rgba(1, 1, 1, 0.14)
+    }
+
+    // Кнопка «Пуск» слева
+    Rectangle {
+        id: startBtn
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: Math.round(54 * bar.uiScale)
+        color: startMouse.containsMouse ? Theme.accent : "transparent"
+        Behavior on color { ColorAnimation { duration: 120 } }
+
+        Grid {
+            anchors.centerIn: parent
+            columns: 2
+            spacing: Math.max(2, Math.round(2 * bar.uiScale))
+            readonly property real tileSz: Math.round(8 * bar.uiScale)
+
+            Rectangle { width: parent.tileSz; height: width; color: Theme.fg }
+            Rectangle { width: parent.tileSz; height: width; color: Theme.fg }
+            Rectangle { width: parent.tileSz; height: width; color: Theme.fg }
+            Rectangle { width: parent.tileSz; height: width; color: startMouse.containsMouse ? Theme.fg : Theme.accent }
+        }
+
+        MouseArea {
+            id: startMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: Shell.toggle()
+        }
+        Accessible.role: Accessible.Button
+        Accessible.name: "Пуск"
+    }
+
+    // Список открытых окон
+    ListView {
+        id: taskList
+        anchors.left: startBtn.right
+        anchors.leftMargin: Math.round(4 * bar.uiScale)
+        anchors.right: statusArea.left
+        anchors.rightMargin: Math.round(8 * bar.uiScale)
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        orientation: ListView.Horizontal
+        spacing: Math.round(2 * bar.uiScale)
+        clip: true
+        model: Toplevels
+
+        delegate: Item {
+            id: taskItem
+            required property int index
+            required property string title
+            required property string appId
+            required property string iconName
+            required property bool active
+            required property bool minimized
+            required property bool maximized
+
+            height: taskList.height
+            width: Math.min(Math.round(210 * bar.uiScale),
+                            Math.max(Math.round(112 * bar.uiScale),
+                                     (taskList.width - Math.max(0, Toplevels.count - 1) * taskList.spacing) / Math.max(1, Toplevels.count)))
+
+            Rectangle {
+                anchors.fill: parent
+                color: taskItem.active ? Qt.rgba(1, 1, 1, 0.14)
+                     : taskMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08)
+                     : "transparent"
+                Behavior on color { ColorAnimation { duration: 120 } }
+            }
+
+            // Полоса активного окна снизу в цвете акцента Metro
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: Math.max(2, Math.round((taskItem.active ? 3 : 2) * bar.uiScale))
+                color: taskItem.active ? Theme.accent : (taskItem.minimized ? "transparent" : Qt.rgba(1, 1, 1, 0.35))
+            }
+
+            Row {
+                anchors.fill: parent
+                anchors.leftMargin: Math.round(10 * bar.uiScale)
+                anchors.rightMargin: Math.round(10 * bar.uiScale)
+                spacing: Math.round(8 * bar.uiScale)
+                opacity: taskItem.minimized && !taskItem.active ? 0.58 : 1.0
+
+                Image {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.round(20 * bar.uiScale)
+                    height: width
+                    source: Theme.iconUrl(taskItem.iconName)
+                    sourceSize: Qt.size(Math.round(32 * bar.uiScale), Math.round(32 * bar.uiScale))
+                    smooth: true
+                    mipmap: true
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, parent.width - Math.round(28 * bar.uiScale))
+                    text: taskItem.title || taskItem.appId || "Окно"
+                    color: taskItem.active ? Theme.fg : Qt.rgba(1, 1, 1, 0.85)
+                    font.family: Theme.font
+                    font.weight: taskItem.active ? Font.DemiBold : Font.Normal
+                    font.pixelSize: Math.round(13 * bar.uiScale)
+                    elide: Text.ElideRight
+                }
+            }
+
+            MouseArea {
+                id: taskMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                cursorShape: Qt.PointingHandCursor
+                onClicked: (m) => {
+                    if (m.button === Qt.LeftButton) {
+                        Toplevels.toggleMinimize(taskItem.index)
+                    } else if (m.button === Qt.MiddleButton) {
+                        Toplevels.close(taskItem.index)
+                    } else if (m.button === Qt.RightButton) {
+                        const pt = taskItem.mapToItem(null, 0, 0)
+                        bar.openContextMenu(taskItem.index, pt.x, taskItem.minimized, taskItem.maximized)
+                    }
+                }
+            }
+
+            Accessible.role: Accessible.Button
+            Accessible.name: taskItem.title || taskItem.appId
+        }
+    }
+
+    // Правый блок: громкость, сеть из QuickSettings и часы
+    Row {
+        id: statusArea
+        anchors.right: parent.right
+        anchors.rightMargin: Math.round(12 * bar.uiScale)
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        spacing: Math.round(6 * bar.uiScale)
+
+        // Громкость
+        Rectangle {
+            visible: QuickSettings.hasVolume
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: volRow.implicitWidth + Math.round(16 * bar.uiScale)
+            color: volMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+
+            Row {
+                id: volRow
+                anchors.centerIn: parent
+                spacing: Math.round(5 * bar.uiScale)
+
+                Canvas {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.round(16 * bar.uiScale)
+                    height: width
+                    readonly property bool muted: QuickSettings.muted
+                    readonly property real vol: QuickSettings.volume
+                    onMutedChanged: requestPaint()
+                    onVolChanged: requestPaint()
+                    onPaint: {
+                        const c = getContext("2d"), s = width
+                        c.reset()
+                        c.fillStyle = "#FFFFFF"
+                        c.strokeStyle = "#FFFFFF"
+                        c.lineWidth = Math.max(1.2, s * 0.1)
+                        c.beginPath()
+                        c.moveTo(s * 0.12, s * 0.36)
+                        c.lineTo(s * 0.34, s * 0.36)
+                        c.lineTo(s * 0.56, s * 0.18)
+                        c.lineTo(s * 0.56, s * 0.82)
+                        c.lineTo(s * 0.34, s * 0.64)
+                        c.lineTo(s * 0.12, s * 0.64)
+                        c.closePath()
+                        c.fill()
+                        if (muted || vol <= 0.01) {
+                            c.beginPath()
+                            c.moveTo(s * 0.70, s * 0.34); c.lineTo(s * 0.92, s * 0.66)
+                            c.moveTo(s * 0.92, s * 0.34); c.lineTo(s * 0.70, s * 0.66)
+                            c.stroke()
+                        } else {
+                            c.beginPath(); c.arc(s * 0.56, s * 0.5, s * 0.22, -0.7, 0.7); c.stroke()
+                            if (vol > 0.45) {
+                                c.beginPath(); c.arc(s * 0.56, s * 0.5, s * 0.38, -0.7, 0.7); c.stroke()
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: QuickSettings.muted ? "Выкл" : Math.round(QuickSettings.volume * 100) + "%"
+                    color: QuickSettings.muted ? Theme.dim : Theme.fg
+                    font.family: Theme.font
+                    font.pixelSize: Math.round(12 * bar.uiScale)
+                }
+            }
+
+            MouseArea {
+                id: volMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: QuickSettings.toggleMute()
+                onWheel: (w) => {
+                    const step = w.angleDelta.y > 0 ? 0.05 : -0.05
+                    QuickSettings.setVolume(Math.max(0, Math.min(1, QuickSettings.volume + step)))
+                }
+            }
+        }
+
+        // Wi-Fi / Сеть
+        Rectangle {
+            visible: QuickSettings.hasWifi
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: Math.round(34 * bar.uiScale)
+            color: wifiMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+
+            Canvas {
+                anchors.centerIn: parent
+                width: Math.round(16 * bar.uiScale)
+                height: width
+                readonly property bool on: QuickSettings.wifi
+                onOnChanged: requestPaint()
+                onPaint: {
+                    const c = getContext("2d"), s = width
+                    c.reset()
+                    c.strokeStyle = on ? "#FFFFFF" : "#808080"
+                    c.fillStyle = on ? "#FFFFFF" : "#808080"
+                    c.lineWidth = Math.max(1.2, s * 0.1)
+                    c.lineCap = "round"
+                    c.beginPath(); c.arc(s * 0.5, s * 0.80, s * 0.08, 0, Math.PI * 2); c.fill()
+                    c.beginPath(); c.arc(s * 0.5, s * 0.80, s * 0.28, -Math.PI * 0.78, -Math.PI * 0.22); c.stroke()
+                    c.beginPath(); c.arc(s * 0.5, s * 0.80, s * 0.48, -Math.PI * 0.78, -Math.PI * 0.22); c.stroke()
+                }
+            }
+
+            MouseArea {
+                id: wifiMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: QuickSettings.setWifi(!QuickSettings.wifi)
+            }
+        }
+
+        // Часы и дата
+        Column {
+            anchors.verticalCenter: parent.verticalCenter
+            leftPadding: Math.round(6 * bar.uiScale)
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: bar.now.getHours() + ":" + bar.two(bar.now.getMinutes())
+                color: Theme.fg
+                font.family: Theme.font
+                font.pixelSize: Math.round(13 * bar.uiScale)
+                lineHeight: 1.0
+            }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: bar.two(bar.now.getDate()) + "." + bar.two(bar.now.getMonth() + 1)
+                color: Theme.dim
+                font.family: Theme.font
+                font.pixelSize: Math.round(11 * bar.uiScale)
+                lineHeight: 1.0
+            }
+        }
+    }
+
+    // Контекстное меню окна по правому клику
+    Window {
+        id: winMenu
+        transientParent: bar
+        width: Math.round(190 * bar.uiScale)
+        height: menuCol.implicitHeight + Math.round(8 * bar.uiScale)
+        visible: false
+        color: "#1F1F1F"
+        flags: Qt.Popup | Qt.FramelessWindowHint
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#1F1F1F"
+            border.width: 1
+            border.color: "#3A3A3A"
+
+            Column {
+                id: menuCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+
+                Repeater {
+                    model: [
+                        { id: "activate", text: "Активировать" },
+                        { id: "minimize", text: bar.menuMinimized ? "Восстановить" : "Свернуть" },
+                        { id: "maximize", text: bar.menuMaximized ? "Обычный размер" : "Развернуть" },
+                        { id: "close", text: "Закрыть" }
+                    ]
+                    delegate: Rectangle {
+                        required property var modelData
+                        width: menuCol.width
+                        height: Math.round(34 * bar.uiScale)
+                        color: miMouse.containsMouse ? Theme.accent : "transparent"
+
+                        Text {
+                            x: Math.round(14 * bar.uiScale)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.text
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: Math.round(13 * bar.uiScale)
+                        }
+
+                        MouseArea {
+                            id: miMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                const idx = bar.menuIndex
+                                const act = modelData.id
+                                winMenu.visible = false
+                                if (act === "activate") Toplevels.activate(idx)
+                                else if (act === "minimize") Toplevels.toggleMinimize(idx)
+                                else if (act === "maximize") Toplevels.toggleMaximize(idx)
+                                else if (act === "close") Toplevels.close(idx)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

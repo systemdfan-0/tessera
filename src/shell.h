@@ -10,6 +10,7 @@ class Shell : public QObject
     Q_OBJECT
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(bool windowed READ windowed CONSTANT)
+    Q_PROPERTY(bool taskbarFlag READ taskbarFlag CONSTANT)
     Q_PROPERTY(QString startView READ startView CONSTANT)
 public:
     TESSERA_SINGLETON(Shell)
@@ -19,8 +20,11 @@ public:
     QString version() const { return QStringLiteral(TESSERA_VERSION); }
     bool windowed() const { return m_windowed; }
     void setWindowed(bool w) { m_windowed = w; }
+    bool taskbarFlag() const { return m_taskbarFlag; }
+    void setTaskbarFlag(bool t) { m_taskbarFlag = t; }
     QString startView() const { return m_startView; }
     void setStartView(const QString &v) { m_startView = v; }
+    Q_INVOKABLE void toggle() { emit toggleRequested(); }
     Q_INVOKABLE void quit();
 
 signals:
@@ -30,10 +34,12 @@ signals:
     void settingsRequested();
     void charmsRequested();
     void glanceRequested();
+    void switcherRequested();
     void wallpaperRequested(const QString &path);
 
 private:
     QLocalServer m_server;
     bool m_windowed = false;
+    bool m_taskbarFlag = false;
     QString m_startView = "start";
 };

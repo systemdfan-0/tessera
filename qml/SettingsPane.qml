@@ -536,6 +536,7 @@ Rectangle {
                 value: String(Theme.glanceMinutes)
                 onPicked: (id) => Store.set("glanceMinutes", Number(id))
             }
+            Toggle { text: "Панель задач (в сеансе Tessera)"; checked: Theme.taskbar; onToggled: (v) => Store.set("taskbar", v) }
             Toggle { text: "Прятать Пуск после запуска приложения"; checked: Store.settings.hideAfterLaunch !== false; onToggled: (v) => Store.set("hideAfterLaunch", v) }
 
             Heading { text: "Клавиша Super" }

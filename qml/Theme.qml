@@ -25,6 +25,7 @@ QtObject {
     // Экран ожидания (не блокировка — без пароля)
     readonly property bool glanceEnabled: Store.settings.glanceEnabled === true
     readonly property int glanceMinutes: Store.settings.glanceMinutes !== undefined ? Store.settings.glanceMinutes : 5
+    readonly property bool taskbar: Store.settings.taskbar !== false
     readonly property string tileStyle: Store.settings.tileStyle === "glass" ? "glass" : "flat"
 
     // Обои: none | image | pixel | ascii

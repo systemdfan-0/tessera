@@ -1,10 +1,10 @@
 cmake_minimum_required(VERSION 3.21)
-project(tessera-shell VERSION 0.1.1 LANGUAGES CXX)
+project(tessera-shell VERSION 0.1.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick DBus Network Svg ShaderTools)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick DBus Network Svg ShaderTools WaylandClient)
 find_package(LayerShellQt QUIET)
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -25,6 +25,7 @@ qt_add_executable(tessera
     src/quicksettings.cpp src/quicksettings.h
     src/audiolevel.cpp src/audiolevel.h
     src/notifications.cpp src/notifications.h
+    src/toplevels.cpp src/toplevels.h
 )
 
 set_source_files_properties(qml/Theme.qml qml/Weather.qml qml/Pomodoro.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -56,6 +57,8 @@ qt_add_qml_module(tessera
         qml/QuickPanel.qml
         qml/GlanceScreen.qml
         qml/NotificationToast.qml
+        qml/Taskbar.qml
+        qml/WindowSwitcher.qml
         qml/effects/GlassTile.qml
         qml/tiles/AppTile.qml
         qml/tiles/ClockTile.qml
@@ -86,10 +89,17 @@ qt_add_shaders(tessera "tessera_shaders"
 )
 
 
+add_library(tessera-wlr-toplevel OBJECT)
+target_include_directories(tessera-wlr-toplevel PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(tessera-wlr-toplevel PRIVATE Qt6::Core Qt6::WaylandClient)
+qt6_generate_wayland_protocol_client_sources(tessera-wlr-toplevel PRIVATE_CODE FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml
+)
+
 set_target_properties(tessera PROPERTIES OUTPUT_NAME tessera-shell)
 target_include_directories(tessera PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_definitions(tessera PRIVATE TESSERA_VERSION="${PROJECT_VERSION}")
-target_link_libraries(tessera PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Network Qt6::Svg)
+target_link_libraries(tessera PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Network Qt6::Svg Qt6::WaylandClient tessera-wlr-toplevel)
 if(LayerShellQt_FOUND)
     target_compile_definitions(tessera PRIVATE TESSERA_HAS_LAYER_SHELL=1)
     target_link_libraries(tessera PRIVATE LayerShellQt::Interface)
@@ -137,5 +147,13 @@ if(BUILD_TESTING)
     target_compile_definitions(notifications-test PRIVATE TESSERA_VERSION="${PROJECT_VERSION}")
     target_link_libraries(notifications-test PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Qml)
     add_test(NAME notifications COMMAND notifications-test)
+    add_executable(toplevels-test tests/toplevels_test.cpp src/toplevels.cpp src/toplevels.h src/appmodel.cpp src/appmodel.h)
+    target_include_directories(toplevels-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(toplevels-test PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::WaylandClient tessera-wlr-toplevel)
+    if(LayerShellQt_FOUND)
+        target_compile_definitions(toplevels-test PRIVATE TESSERA_HAS_LAYER_SHELL=1)
+        target_link_libraries(toplevels-test PRIVATE LayerShellQt::Interface)
+    endif()
+    add_test(NAME toplevels COMMAND toplevels-test)
     set_tests_properties(tessera-version tessera-screenshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;TESSERA_CONFIG=${CMAKE_CURRENT_BINARY_DIR}/smoke-layout.json")
 endif()

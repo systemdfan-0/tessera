@@ -8,7 +8,8 @@ Build-Depends: debhelper-compat (= 13),
                qt6-base-dev,
                qt6-declarative-dev,
                qt6-shadertools-dev,
-               qt6-svg-dev
+               qt6-svg-dev,
+               qt6-wayland-dev
 Standards-Version: 4.7.0
 Homepage: https://github.com/systemdfan-0/tessera
 Rules-Requires-Root: no
@@ -25,8 +26,10 @@ Depends: ${shlibs:Depends}, ${misc:Depends},
          qml6-module-qtmultimedia,
          qml6-module-qtqml-workerscript,
          qt6-svg-plugins,
+         qt6-wayland,
          hicolor-icon-theme
-Recommends: xdg-utils
+Recommends: xdg-utils,
+            layer-shell-qt
 Suggests: labwc,
           swaybg,
           plymouth

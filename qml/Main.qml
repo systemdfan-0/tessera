@@ -222,6 +222,7 @@ Window {
         if (Store.firstRun) Store.setGroups(groups)
         startView.enter()
         if (Shell.startView === "glance") glance.open()
+        else if (Shell.startView === "switcher") switcher.open()
     }
     Connections {
         target: Apps
@@ -243,7 +244,7 @@ Window {
         rootFocus.forceActiveFocus()
     }
     function hideShell() {
-        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; stackPanel.stack = null; bgMenu.close(); charms.close()
+        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; stackPanel.stack = null; bgMenu.close(); charms.close(); switcher.close()
         if (Shell.windowed) { view = "start"; startView.enter(); return }
         win.visible = false
         view = "start"
@@ -256,6 +257,7 @@ Window {
         function onHideRequested() { win.hideShell() }
         function onSettingsRequested() { win.showShell(); win.settingsOpen = true }
         function onGlanceRequested() { win.showShell(); glance.open() }
+        function onSwitcherRequested() { win.showShell(); switcher.open() }
         function onCharmsRequested() { win.showShell(); charms.open() }
         function onWallpaperRequested(path) { Theme.useImage(path); win.showShell() }
     }
@@ -351,7 +353,8 @@ Window {
             win.wake()
             if (win.konami(e)) { e.accepted = true; return }
             if (e.key === Qt.Key_Escape) {
-                if (charms.shown) charms.close()
+                if (switcher.shown) switcher.close()
+                else if (charms.shown) charms.close()
                 else if (bgMenu.shown) bgMenu.close()
                 else if (stackPanel.shown) stackPanel.close()
                 else if (win.settingsOpen) win.settingsOpen = false
@@ -639,6 +642,18 @@ Window {
         onWallpaper: { win.settingsOpen = true; settings.showWallpaper() }
     }
 
+    WindowSwitcher {
+        id: switcher
+        anchors.fill: parent
+        z: 880
+        uiScale: win.scale
+        onActivated: {
+            if (!Shell.windowed) win.hideShell()
+            else rootFocus.forceActiveFocus()
+        }
+        onClosed: rootFocus.forceActiveFocus()
+    }
+
     GlanceScreen {
         id: glance
         anchors.fill: parent
@@ -667,6 +682,11 @@ Window {
 
     NotificationToast {
         uiScale: win.scale
+    }
+
+    Loader {
+        active: Toplevels.hasLayerShell && Theme.taskbar && (Toplevels.inTesseraSession || Shell.taskbarFlag) && !Shell.windowed
+        sourceComponent: Taskbar { uiScale: win.scale }
     }
 
     onActiveChanged: {
