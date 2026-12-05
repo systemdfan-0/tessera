@@ -18,6 +18,7 @@ struct AppEntry {
     QString file;      // полный путь к .desktop
     QStringList keywords;
     QStringList categories;
+    QStringList mimeTypes;
     bool terminal = false;
 };
 
@@ -41,6 +42,7 @@ public:
     Q_INVOKABLE QStringList search(const QString &query) const;
     Q_INVOKABLE QStringList byCategory(const QString &category, int max) const;
     Q_INVOKABLE QVariantList all() const;
+    Q_INVOKABLE QVariantList appsByMimeType(const QString &mime) const;
     Q_INVOKABLE void reload();
 
     const AppEntry *entry(const QString &id) const;

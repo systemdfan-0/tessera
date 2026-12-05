@@ -20,6 +20,9 @@ class SysInfo : public QObject
     Q_PROPERTY(QString hostName READ hostName CONSTANT)
     Q_PROPERTY(QString avatar READ avatar CONSTANT)
     Q_PROPERTY(QString cpuModel READ cpuModel CONSTANT)
+    Q_PROPERTY(QString osName READ osName CONSTANT)
+    Q_PROPERTY(QString kernelVersion READ kernelVersion CONSTANT)
+    Q_PROPERTY(QString gpuModel READ gpuModel CONSTANT)
 public:
     TESSERA_SINGLETON(SysInfo)
     SysInfo();
@@ -36,6 +39,9 @@ public:
     QString hostName() const { return m_host; }
     QString avatar() const { return m_avatar; }
     QString cpuModel() const { return m_cpuModel; }
+    QString osName() const { return m_osName; }
+    QString kernelVersion() const { return m_kernelVersion; }
+    QString gpuModel() const { return m_gpuModel; }
     Q_INVOKABLE QStringList pictures(int max) const;
 
 signals:
@@ -48,6 +54,7 @@ private:
     quint64 m_lastIdle = 0, m_lastTotal = 0;
     double m_cpu = 0, m_mem = 0;
     QString m_memText, m_uptime, m_userName, m_login, m_host, m_avatar, m_cpuModel;
+    QString m_osName, m_kernelVersion, m_gpuModel;
     int m_battery = -1;
     bool m_charging = false;
 };

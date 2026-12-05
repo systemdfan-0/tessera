@@ -36,6 +36,7 @@
 #include "livedata.h"
 #include "shell.h"
 #include "store.h"
+#include "defaultapps.h"
 
 // Служебный режим для tessera-session: обновляет пользовательский wayfire.ini
 // до версии системного шаблона, перенося только пользовательские ключи.
@@ -111,13 +112,13 @@ int main(int argc, char *argv[])
                                   "Повторный запуск показывает или прячет Пуск: привяжите `tessera-shell` к клавише Super.");
     cli.addHelpOption();
     cli.addVersionOption();
-    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, charms, glance, switcher, search, layout-next, clipboard или wallpaper <картинка>", "[command] [file]");
+    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, pcsettings[:категория], charms, glance, switcher, search, layout-next, clipboard или wallpaper <картинка>", "[command] [file]");
     QCommandLineOption windowed("windowed", "Открыть в окне, а не на весь экран");
     QCommandLineOption taskbarOpt("taskbar", "Включить панель задач даже вне сеанса Tessera");
     QCommandLineOption screenshot("screenshot", "Сохранить снимок интерфейса в файл и выйти", "file");
     QCommandLineOption size("size", "Размер окна для --screenshot, например 1920x1080", "WxH", "1920x1080");
     QCommandLineOption delay("delay", "Пауза перед снимком, мс", "ms", "1800");
-    QCommandLineOption view("view", "Экран при запуске: start, apps, settings, edit, glance, switcher, clipboard", "name", "start");
+    QCommandLineOption view("view", "Экран при запуске: start, apps, settings, pcsettings[:категория], edit, glance, switcher, clipboard", "name", "start");
     QCommandLineOption dry("dry-run", "Не запускать приложения, только писать в журнал");
     QCommandLineOption actions("actions", "Для --screenshot: действия до снимка, например \"click:300,400;wait:400;rclick:300,400;drag:300,400,900,400;type:fir;key:esc\"", "list");
     cli.addOptions({ windowed, taskbarOpt, screenshot, size, delay, view, dry, actions });
@@ -141,6 +142,7 @@ int main(int argc, char *argv[])
         if (!shell->listenOrForward(cmd)) return 0; // оболочка уже запущена — команда передана ей
         if (cmd == "quit" || cmd == "hide") return 0;
         if (cmd == "settings") shell->setStartView("settings");
+        if (cmd.startsWith("pcsettings")) shell->setStartView(cmd);
         if (cmd == "glance") QTimer::singleShot(0, shell, [shell] { emit shell->glanceRequested(); });
         if (cmd == "switcher") QTimer::singleShot(0, shell, [shell] { emit shell->switcherRequested(); });
         if (cmd == "search") QTimer::singleShot(0, shell, [shell] { emit shell->searchRequested(); });
@@ -174,6 +176,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Drives", Drives::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Shell", shell);
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Live", LiveData::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "DefaultApps", DefaultApps::instance());
 
     QObject::connect(shell, &Shell::layoutNextRequested,
                      InputSettings::instance(), &InputSettings::nextLayout);

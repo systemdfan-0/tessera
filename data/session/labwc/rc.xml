@@ -54,7 +54,7 @@
       <action name="Execute" command="tessera-shell charms" />
     </keybind>
     <keybind key="W-i">
-      <action name="Execute" command="tessera-shell settings" />
+      <action name="Execute" command="tessera-shell pcsettings" />
     </keybind>
     <!-- Super+G, а не Super+L: экран ожидания не блокирует сеанс -->
     <keybind key="W-g">
