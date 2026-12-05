@@ -55,6 +55,7 @@ public:
     Q_INVOKABLE void toggleMaximize(int index);
     Q_INVOKABLE void close(int index);
     Q_INVOKABLE void configureTaskbarWindow(QObject *window, int height);
+    Q_INVOKABLE void configureWallpaperWindow(QObject *window, QObject *screen = nullptr);
 
     // Чистые вспомогательные функции и методы для модульных тестов
     static bool isTesseraSession(const QString &xdgCurrentDesktop);

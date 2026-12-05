@@ -14,11 +14,14 @@ Window {
 
     width: Screen.width > 0 ? Screen.width : 1920
     height: Math.round(44 * uiScale)
-    visible: true
+    visible: false
     color: "#141414"
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
 
-    Component.onCompleted: Toplevels.configureTaskbarWindow(bar, bar.height)
+    Component.onCompleted: {
+        Toplevels.configureTaskbarWindow(bar, bar.height)
+        bar.visible = true
+    }
     onHeightChanged: Toplevels.configureTaskbarWindow(bar, bar.height)
 
     Timer {
@@ -303,6 +306,35 @@ Window {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: QuickSettings.setWifi(!QuickSettings.wifi)
             }
+        }
+
+        // Переключатель раскладки (EN / RU)
+        Rectangle {
+            visible: InputSettings.layouts.length > 0
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: Math.round(38 * bar.uiScale)
+            color: langMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+
+            Text {
+                anchors.centerIn: parent
+                text: InputSettings.currentLayoutCode
+                color: Theme.fg
+                font.family: Theme.font
+                font.weight: Font.DemiBold
+                font.pixelSize: Math.round(12 * bar.uiScale)
+            }
+
+            MouseArea {
+                id: langMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: InputSettings.nextLayout()
+            }
+
+            Accessible.role: Accessible.Button
+            Accessible.name: "Раскладка: " + InputSettings.currentLayoutCode
         }
 
         // Часы и дата

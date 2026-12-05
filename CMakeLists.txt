@@ -26,6 +26,7 @@ qt_add_executable(tessera
     src/audiolevel.cpp src/audiolevel.h
     src/notifications.cpp src/notifications.h
     src/toplevels.cpp src/toplevels.h
+    src/inputsettings.cpp src/inputsettings.h
 )
 
 set_source_files_properties(qml/Theme.qml qml/Weather.qml qml/Pomodoro.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -58,6 +59,7 @@ qt_add_qml_module(tessera
         qml/GlanceScreen.qml
         qml/NotificationToast.qml
         qml/Taskbar.qml
+        qml/DesktopWallpaper.qml
         qml/WindowSwitcher.qml
         qml/effects/GlassTile.qml
         qml/tiles/AppTile.qml
@@ -94,6 +96,7 @@ target_include_directories(tessera-wlr-toplevel PUBLIC ${CMAKE_CURRENT_BINARY_DI
 target_link_libraries(tessera-wlr-toplevel PRIVATE Qt6::Core Qt6::WaylandClient)
 qt6_generate_wayland_protocol_client_sources(tessera-wlr-toplevel PRIVATE_CODE FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml
+    ${CMAKE_CURRENT_SOURCE_DIR}/protocols/virtual-keyboard-unstable-v1.xml
 )
 
 set_target_properties(tessera PROPERTIES OUTPUT_NAME tessera-shell)
@@ -155,5 +158,13 @@ if(BUILD_TESTING)
         target_link_libraries(toplevels-test PRIVATE LayerShellQt::Interface)
     endif()
     add_test(NAME toplevels COMMAND toplevels-test)
+    add_executable(inputsettings-test tests/inputsettings_test.cpp src/inputsettings.cpp src/inputsettings.h src/toplevels.cpp src/toplevels.h src/appmodel.cpp src/appmodel.h)
+    target_include_directories(inputsettings-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(inputsettings-test PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::WaylandClient tessera-wlr-toplevel)
+    if(LayerShellQt_FOUND)
+        target_compile_definitions(inputsettings-test PRIVATE TESSERA_HAS_LAYER_SHELL=1)
+        target_link_libraries(inputsettings-test PRIVATE LayerShellQt::Interface)
+    endif()
+    add_test(NAME inputsettings COMMAND inputsettings-test)
     set_tests_properties(tessera-version tessera-screenshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;TESSERA_CONFIG=${CMAKE_CURRENT_BINARY_DIR}/smoke-layout.json")
 endif()

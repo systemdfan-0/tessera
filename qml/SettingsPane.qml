@@ -539,6 +539,109 @@ Rectangle {
             Toggle { text: "Панель задач (в сеансе Tessera)"; checked: Theme.taskbar; onToggled: (v) => Store.set("taskbar", v) }
             Toggle { text: "Прятать Пуск после запуска приложения"; checked: Store.settings.hideAfterLaunch !== false; onToggled: (v) => Store.set("hideAfterLaunch", v) }
 
+            readonly property bool showInputSettings: Toplevels.inTesseraSession || Shell.taskbarFlag
+            Heading { visible: parent.showInputSettings; text: "Клавиатура и мышь" }
+            Text {
+                visible: parent.showInputSettings
+                text: "Раскладки: " + InputSettings.layouts.join(", ").toUpperCase()
+                color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale; bottomPadding: 6 * pane.uiScale
+            }
+            Flow {
+                visible: parent.showInputSettings
+                width: body.width
+                spacing: 6 * pane.uiScale
+                Repeater {
+                    model: [
+                        { id: "us", name: "EN (us)" },
+                        { id: "ru", name: "RU (ru)" },
+                        { id: "de", name: "DE (de)" },
+                        { id: "fr", name: "FR (fr)" },
+                        { id: "ua", name: "UK (ua)" },
+                        { id: "es", name: "ES (es)" }
+                    ]
+                    delegate: Rectangle {
+                        required property var modelData
+                        readonly property bool on: InputSettings.layouts.indexOf(modelData.id) >= 0
+                        width: (body.width - 12 * pane.uiScale) / 3
+                        height: 36 * pane.uiScale
+                        color: on ? Theme.accent : "transparent"
+                        border.width: on ? 0 : 1
+                        border.color: Theme.faint
+                        Text {
+                            anchors.centerIn: parent
+                            text: modelData.name
+                            color: Theme.fg
+                            font.family: Theme.font; font.pixelSize: 13 * pane.uiScale
+                        }
+                        MouseArea {
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            onClicked: InputSettings.toggleLayout(modelData.id)
+                        }
+                    }
+                }
+            }
+            Text {
+                visible: parent.showInputSettings
+                text: "Переключение раскладки"
+                color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale
+                topPadding: 10 * pane.uiScale; bottomPadding: 4 * pane.uiScale
+            }
+            Choice {
+                visible: parent.showInputSettings
+                options: [
+                    { id: "alt_shift", name: "Alt+Shift" },
+                    { id: "win_space", name: "Super+Space" },
+                    { id: "ctrl_shift", name: "Ctrl+Shift" }
+                ]
+                value: InputSettings.toggleShortcut
+                onPicked: (id) => InputSettings.setToggleShortcut(id)
+            }
+            Text {
+                visible: parent.showInputSettings
+                text: "Задержка повтора клавиш · " + InputSettings.repeatDelay + " мс"
+                color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale; topPadding: 10 * pane.uiScale
+            }
+            Slider {
+                visible: parent.showInputSettings
+                value: Math.max(0, Math.min(1, (InputSettings.repeatDelay - 150) / 850))
+                onMoved: (v) => InputSettings.setRepeatDelay(Math.round(150 + v * 850))
+                Accessible.name: "Задержка повтора клавиш"
+            }
+            Text {
+                visible: parent.showInputSettings
+                text: "Скорость повтора клавиш · " + InputSettings.repeatRate + " симв/с"
+                color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale; topPadding: 4 * pane.uiScale
+            }
+            Slider {
+                visible: parent.showInputSettings
+                value: Math.max(0, Math.min(1, (InputSettings.repeatRate - 10) / 50))
+                onMoved: (v) => InputSettings.setRepeatRate(Math.round(10 + v * 50))
+                Accessible.name: "Скорость повтора клавиш"
+            }
+            Text {
+                visible: parent.showInputSettings
+                text: "Скорость мыши и тачпада · " + (InputSettings.pointerSpeed >= 0 ? "+" : "") + InputSettings.pointerSpeed.toFixed(2)
+                color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale; topPadding: 6 * pane.uiScale
+            }
+            Slider {
+                visible: parent.showInputSettings
+                value: Math.max(0, Math.min(1, (InputSettings.pointerSpeed + 1.0) / 2.0))
+                onMoved: (v) => InputSettings.setPointerSpeed(v * 2.0 - 1.0)
+                Accessible.name: "Скорость указателя"
+            }
+            Toggle {
+                visible: parent.showInputSettings
+                text: "Естественная прокрутка"
+                checked: InputSettings.naturalScroll
+                onToggled: (v) => InputSettings.setNaturalScroll(v)
+            }
+            Toggle {
+                visible: parent.showInputSettings
+                text: "Касание тачпада = клик"
+                checked: InputSettings.tapToClick
+                onToggled: (v) => InputSettings.setTapToClick(v)
+            }
+
             Heading { text: "Клавиша Super" }
             Text {
                 width: body.width

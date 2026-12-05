@@ -19,6 +19,7 @@
 #include "audiolevel.h"
 #include "notifications.h"
 #include "toplevels.h"
+#include "inputsettings.h"
 #include <QFileInfo>
 #include "media.h"
 #include "sysinfo.h"
@@ -109,6 +110,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "AudioLevel", AudioLevel::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Notifications", Notifications::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Toplevels", Toplevels::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "InputSettings", InputSettings::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Media", Media::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Shell", shell);
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Live", LiveData::instance());

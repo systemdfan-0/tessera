@@ -1,4 +1,5 @@
 import QtQuick
+import QtQml
 import QtQuick.Window
 import Tessera
 import Tessera.Core
@@ -687,6 +688,15 @@ Window {
     Loader {
         active: Toplevels.hasLayerShell && Theme.taskbar && (Toplevels.inTesseraSession || Shell.taskbarFlag) && !Shell.windowed
         sourceComponent: Taskbar { uiScale: win.scale }
+    }
+
+    Instantiator {
+        active: Toplevels.hasLayerShell && (Toplevels.inTesseraSession || Shell.taskbarFlag) && !Shell.windowed
+        model: Qt.application.screens
+        delegate: DesktopWallpaper {
+            required property var modelData
+            targetScreen: modelData
+        }
     }
 
     onActiveChanged: {
