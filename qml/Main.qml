@@ -27,6 +27,12 @@ Window {
     onViewChanged: if (view === "apps") sounds.play("apps")
     onEditingChanged: if (editing) sounds.play("edit")
     Sounds { id: sounds }
+    // «Пуск под музыку»: слушаем, что играет в колонках, только пока Пуск на экране и музыка играет
+    Binding {
+        target: AudioLevel; property: "active"
+        value: Theme.musicPulse && AudioLevel.available && win.visible && win.view === "start" && !win.editing && !win.launching && !win.retro && Media.playing
+    }
+    Connections { target: AudioLevel; function onBeat() { startView.beat() } }
     Connections { target: Pomodoro; function onFinished(phase) { sounds.preview(phase === "work" ? "start-open" : "edit") } }
 
     // ---------- данные ----------
@@ -379,6 +385,7 @@ Window {
             anchors.topMargin: 150 * win.scale
             anchors.bottomMargin: 96 * win.scale
             uiScale: win.scale
+            pulse: AudioLevel.running ? AudioLevel.bass : 0
             groups: win.groups
             editing: win.editing
             selectedKey: win.selectedKey

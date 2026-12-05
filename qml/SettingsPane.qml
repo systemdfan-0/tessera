@@ -508,6 +508,12 @@ Rectangle {
             Heading { text: "Плитки" }
             Toggle { text: "Цвет плитки по иконке приложения"; checked: Theme.iconColors; onToggled: (v) => Store.set("iconColors", v) }
             Toggle { text: "Больше плиток на экране"; checked: Theme.moreTiles; onToggled: (v) => Store.set("moreTiles", v) }
+            Toggle {
+                visible: AudioLevel.available
+                text: "Пуск под музыку: плитки слегка дышат в такт тому, что играет"
+                checked: Theme.musicPulse
+                onToggled: (v) => Store.set("musicPulse", v)
+            }
             Toggle { text: "Стена плиток: плитки переворачиваются волнами, когда Пуск простаивает"; checked: Store.settings.tileWall !== false; onToggled: (v) => Store.set("tileWall", v) }
 
             Heading { text: "Поведение" }

@@ -30,6 +30,12 @@ Item {
     readonly property real gridH: rows * cell + (rows - 1) * gap
     readonly property real gridTop: Math.max(titleH, (height - gridH) / 2 + titleH / 2)
     property bool dragging: false
+    property real pulse: 0
+    // на сильную долю вспыхивают одна-две случайные плитки
+    function beat() {
+        const ts = allTiles()
+        for (let i = 0; i < Math.min(2, ts.length); i++) ts[Math.floor(Math.random() * ts.length)].flash()
+    }
 
     function unit(n) { return n * cell + (n - 1) * gap }
 
@@ -212,6 +218,7 @@ Item {
                             width: view.unit(groupItem.packed.pos[index].w)
                             height: view.unit(groupItem.packed.pos[index].h)
                             uiScale: view.uiScale
+                            pulse: view.pulse
                             editing: view.editing
                             selected: view.selectedKey === modelData.key
                             onActivated: { const p = mapToItem(null, 0, 0); view.activated(modelData, Qt.rect(p.x, p.y, width, height)) }

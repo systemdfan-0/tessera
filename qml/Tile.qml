@@ -14,6 +14,10 @@ Item {
     property bool editing: false
     property bool selected: false
     property bool capSnow: true
+    // «Пуск под музыку»: лёгкое дыхание по басу и вспышка на долю
+    property real pulse: 0
+    readonly property real pulseWeight: 0.5 + ((packX * 7 + packY * 3) % 5) / 8
+    function flash() { flashAnim.restart() }
     readonly property bool live: !tile.still && Window.window && Window.window.visible
 
     signal activated()
@@ -101,7 +105,7 @@ Item {
             Translate { x: root.shift },
             Scale {
                 origin.x: face.width / 2; origin.y: face.height / 2
-                xScale: root.press * (root.editing && !area.drag.active ? 0.92 : 1)
+                xScale: root.press * (root.editing && !area.drag.active ? 0.92 : 1) * (1 + root.pulse * 0.022 * root.pulseWeight)
                 yScale: xScale
                 Behavior on xScale { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
             }
@@ -132,6 +136,14 @@ Item {
             width: parent.width
             uiScale: root.uiScale
             active: Theme.snow && root.capSnow
+        }
+
+        Rectangle {
+            id: flashRect
+            anchors.fill: parent
+            color: "#FFFFFF"
+            opacity: 0
+            NumberAnimation { id: flashAnim; target: flashRect; property: "opacity"; from: 0.2; to: 0; duration: 420; easing.type: Easing.OutCubic }
         }
 
         // рамка при наведении

@@ -8,7 +8,10 @@ url="https://github.com/systemdfan-0/tessera"
 license=('MIT' 'OFL-1.1')
 depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-multimedia' 'hicolor-icon-theme' 'gcc-libs' 'glibc')
 makedepends=('git' 'cmake' 'ninja' 'qt6-shadertools')
-optdepends=('xdg-utils: open folders from folder tiles')
+optdepends=('xdg-utils: open folders from folder tiles'
+            'pipewire: Start pulses with music'
+            'pacman-contrib: system updates tile'
+            'brightnessctl: brightness in quick settings')
 provides=('tessera-shell')
 conflicts=('tessera-shell')
 source=("tessera::git+$url.git")
