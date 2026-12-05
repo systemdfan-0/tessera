@@ -99,7 +99,9 @@ if [ "$IDLE_ENABLED" -eq 1 ] && command -v swayidle >/dev/null 2>&1 &&
     [ "$LOCK_MINUTES" -lt 1 ] && LOCK_MINUTES=10
 
     # Metro-палитра: тёмный фон и акцент Tessera (#1BA1E2).
-    LOCK_CMD="swaylock -c 1d1d1d --ring-color 1ba1e2 --key-hl-color 1ba1e2 --bs-hl-color 1ba1e2 --line-color 1ba1e2 --text-color ffffff --inside-color 1d1d1dcc --separator-color 00000000"
+    # -f: swaylock уходит в фон после блокировки (нужно для before-sleep с -w);
+    # pidof: не запускать второй экземпляр поверх уже открытого.
+    LOCK_CMD="pidof swaylock >/dev/null || swaylock -f -c 1d1d1d --ring-color 1ba1e2 --key-hl-color 1ba1e2 --bs-hl-color 1ba1e2 --line-color 1ba1e2 --text-color ffffff --inside-color 1d1d1dcc --separator-color 00000000"
 
     if ! process_running "swayidle"; then
         if [ "${TESSERA_COMPOSITOR:-}" = "labwc" ] && command -v wlopm >/dev/null 2>&1; then
