@@ -27,12 +27,16 @@ qt_add_executable(tessera
     src/notifications.cpp src/notifications.h
     src/toplevels.cpp src/toplevels.h
     src/inputsettings.cpp src/inputsettings.h
+    src/wayfireipc.cpp src/wayfireipc.h
     src/audiomixer.cpp src/audiomixer.h
     src/networkcontrol.cpp src/networkcontrol.h
     src/bluetoothcontrol.cpp src/bluetoothcontrol.h
     src/statusnotifier.cpp src/statusnotifier.h
     src/themesync.cpp src/themesync.h
     src/defaultapps.cpp src/defaultapps.h
+    src/autostart.cpp src/autostart.h
+    src/drives.cpp src/drives.h
+    src/clipboard.cpp src/clipboard.h
 )
 
 set_source_files_properties(qml/Theme.qml qml/Weather.qml qml/Pomodoro.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -64,6 +68,7 @@ qt_add_qml_module(tessera
         qml/QuickPanel.qml
         qml/GlanceScreen.qml
         qml/NotificationToast.qml
+        qml/ClipboardPanel.qml
         qml/Taskbar.qml
         qml/TaskbarPopover.qml
         qml/DesktopWallpaper.qml
@@ -120,6 +125,8 @@ target_link_libraries(tessera-wlr-toplevel PRIVATE Qt6::Core Qt6::WaylandClient)
 qt6_generate_wayland_protocol_client_sources(tessera-wlr-toplevel PRIVATE_CODE FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/virtual-keyboard-unstable-v1.xml
+    ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-data-control-v1.xml
+    ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-data-control-unstable-v1.xml
 )
 
 set_target_properties(tessera PROPERTIES OUTPUT_NAME tessera-shell)
@@ -137,7 +144,11 @@ install(FILES data/io.github.systemdfan.Tessera.svg DESTINATION ${CMAKE_INSTALL_
 install(FILES data/io.github.systemdfan.Tessera.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
 # Сеанс Tessera на Wayland (Wayfire с анимациями и запасной labwc): пункт в экране входа, скрипт и конфиги композиторов
 install(PROGRAMS data/session/tessera-session data/session/tessera-screenshot DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(PROGRAMS data/session/tessera-session-services DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES data/session/wayland-sessions/tessera.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/wayland-sessions)
+# Порталы: gtk — файловые диалоги и настройки, wlr — ScreenCast/Screenshot в wlroots
+install(FILES data/session/portals/tessera-portals.conf
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/xdg-desktop-portal)
 install(FILES data/session/wayfire/wayfire.ini
         DESTINATION ${CMAKE_INSTALL_DATADIR}/tessera-shell/wayfire)
 install(FILES data/session/labwc/rc.xml data/session/labwc/menu.xml data/session/labwc/themerc-override
@@ -183,7 +194,7 @@ if(BUILD_TESTING)
         target_link_libraries(toplevels-test PRIVATE LayerShellQt::Interface)
     endif()
     add_test(NAME toplevels COMMAND toplevels-test)
-    add_executable(inputsettings-test tests/inputsettings_test.cpp src/inputsettings.cpp src/inputsettings.h src/toplevels.cpp src/toplevels.h src/appmodel.cpp src/appmodel.h)
+    add_executable(inputsettings-test tests/inputsettings_test.cpp src/inputsettings.cpp src/inputsettings.h src/wayfireipc.cpp src/wayfireipc.h src/toplevels.cpp src/toplevels.h src/appmodel.cpp src/appmodel.h)
     target_include_directories(inputsettings-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(inputsettings-test PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::WaylandClient tessera-wlr-toplevel)
     if(LayerShellQt_FOUND)
@@ -191,6 +202,10 @@ if(BUILD_TESTING)
         target_link_libraries(inputsettings-test PRIVATE LayerShellQt::Interface)
     endif()
     add_test(NAME inputsettings COMMAND inputsettings-test)
+    add_executable(wayfireipc-test tests/wayfireipc_test.cpp src/wayfireipc.cpp src/wayfireipc.h)
+    target_include_directories(wayfireipc-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(wayfireipc-test PRIVATE Qt6::Core Qt6::Network)
+    add_test(NAME wayfireipc COMMAND wayfireipc-test)
     add_executable(audiomixer-test tests/audiomixer_test.cpp src/audiomixer.cpp src/audiomixer.h)
     target_include_directories(audiomixer-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(audiomixer-test PRIVATE Qt6::Core Qt6::Gui Qt6::Qml)
@@ -223,5 +238,27 @@ if(BUILD_TESTING)
     target_include_directories(defaultapps-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(defaultapps-test PRIVATE Qt6::Core Qt6::Gui Qt6::Quick)
     add_test(NAME defaultapps COMMAND defaultapps-test)
+    add_executable(autostart-test tests/autostart_test.cpp src/autostart.cpp src/autostart.h)
+    target_include_directories(autostart-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(autostart-test PRIVATE Qt6::Core Qt6::Qml)
+    add_test(NAME autostart COMMAND autostart-test)
+    add_executable(drives-test tests/drives_test.cpp
+        src/drives.cpp src/drives.h
+        src/notifications.cpp src/notifications.h
+        src/launcher.cpp src/launcher.h
+        src/appmodel.cpp src/appmodel.h)
+    target_include_directories(drives-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_definitions(drives-test PRIVATE TESSERA_VERSION="${PROJECT_VERSION}")
+    target_link_libraries(drives-test PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Qml)
+    add_test(NAME drives COMMAND drives-test)
+    add_executable(clipboard-test tests/clipboard_test.cpp src/clipboard.cpp src/clipboard.h src/store.cpp src/store.h)
+    target_include_directories(clipboard-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(clipboard-test PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml Qt6::WaylandClient tessera-wlr-toplevel)
+    if(LayerShellQt_FOUND)
+        target_compile_definitions(clipboard-test PRIVATE TESSERA_HAS_LAYER_SHELL=1)
+        target_link_libraries(clipboard-test PRIVATE LayerShellQt::Interface)
+    endif()
+    add_test(NAME clipboard COMMAND clipboard-test)
+    set_tests_properties(clipboard PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     set_tests_properties(tessera-version tessera-screenshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;TESSERA_CONFIG=${CMAKE_CURRENT_BINARY_DIR}/smoke-layout.json")
 endif()

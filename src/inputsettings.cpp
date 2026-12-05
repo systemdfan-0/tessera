@@ -1,5 +1,6 @@
 #include "inputsettings.h"
 #include "toplevels.h"
+#include "wayfireipc.h"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -8,6 +9,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QProcess>
+#include <QHash>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
@@ -270,17 +272,23 @@ InputSettings::InputSettings(QObject *parent)
 
     m_availableCursorThemes = discoverCursorThemes();
     reload();
+    ensureWayfireIpc();
     if (qGuiApp && QGuiApplication::platformName().contains(QLatin1String("wayland"), Qt::CaseInsensitive)) {
         m_vkbManager = new VirtualKeyboardManager;
         ensureWaylandKeyboard();
         connect(qGuiApp, &QGuiApplication::focusWindowChanged, this, [this](QWindow *) {
             ensureWaylandKeyboard();
+            // При смене фокуса Wayland больше не присылает нам modifiers,
+            // поэтому перечитываем состояние раскладки у композитора.
+            if (m_wayfireIpc) m_wayfireIpc->requestKeyboardState();
         });
     }
 }
 
 InputSettings::~InputSettings()
 {
+    delete m_wayfireIpc;
+    m_wayfireIpc = nullptr;
     delete m_vkbDevice;
     m_vkbDevice = nullptr;
     delete m_vkbManager;
@@ -354,6 +362,9 @@ QString InputSettings::activeCompositor() const
 
 QString InputSettings::currentLayoutCode() const
 {
+    // Имя из IPC-состояния Wayfire — самый точный источник (например, "ru").
+    if (!m_currentLayoutName.isEmpty())
+        return layoutShortLabel(m_currentLayoutName);
     if (m_layouts.isEmpty()) return QStringLiteral("EN");
     const int idx = qBound(0, m_currentLayoutIndex, m_layouts.size() - 1);
     return layoutShortLabel(m_layouts.at(idx));
@@ -362,10 +373,20 @@ QString InputSettings::currentLayoutCode() const
 QString InputSettings::layoutShortLabel(const QString &code)
 {
     const QString c = code.trimmed().toLower();
-    if (c == QLatin1String("us") || c == QLatin1String("gb") || c == QLatin1String("en"))
+    if (c == QLatin1String("us") || c == QLatin1String("gb") || c == QLatin1String("en")
+        || c == QLatin1String("english") || c.startsWith(QLatin1String("english")))
         return QStringLiteral("EN");
-    if (c == QLatin1String("ua"))
+    if (c == QLatin1String("ua") || c == QLatin1String("ukrainian")
+        || c.startsWith(QLatin1String("ukrain")))
         return QStringLiteral("UK");
+    if (c == QLatin1String("russian") || c.startsWith(QLatin1String("russian")))
+        return QStringLiteral("RU");
+    if (c == QLatin1String("german") || c.startsWith(QLatin1String("german")))
+        return QStringLiteral("DE");
+    if (c == QLatin1String("french") || c.startsWith(QLatin1String("french")))
+        return QStringLiteral("FR");
+    if (c == QLatin1String("spanish") || c.startsWith(QLatin1String("spanish")))
+        return QStringLiteral("ES");
     return c.left(2).toUpper();
 }
 
@@ -377,6 +398,24 @@ QString InputSettings::grpOptionForShortcut(const QString &shortcutId)
         return QStringLiteral("grp:ctrl_shift_toggle");
     if (shortcutId == QLatin1String("alt_shift+win_space"))
         return QStringLiteral("grp:alt_shift_toggle,grp:win_space_toggle");
+    return QStringLiteral("grp:alt_shift_toggle");
+}
+
+bool InputSettings::shortcutUsesWinSpace(const QString &shortcutId)
+{
+    return shortcutId == QLatin1String("win_space")
+        || shortcutId == QLatin1String("alt_shift+win_space");
+}
+
+QString InputSettings::wayfireXkbGrpOptions(const QString &shortcutId)
+{
+    // Super+Space в Wayfire обрабатывается биндингом [command] -> IPC:
+    // XKB-опция grp:win_space_toggle вместе с одиночным <super> (Пуск)
+    // приводила к тому, что смена раскладки и открытие Пуска конкурировали.
+    if (shortcutId == QLatin1String("win_space"))
+        return QString();
+    if (shortcutId == QLatin1String("ctrl_shift"))
+        return QStringLiteral("grp:ctrl_shift_toggle");
     return QStringLiteral("grp:alt_shift_toggle");
 }
 
@@ -851,6 +890,9 @@ InputSettings::WayfireConfig InputSettings::parseWayfireIniText(const QString &i
     QString section;
     QString openAnim = QStringLiteral("zoom");
     QString closeAnim = QStringLiteral("zoom");
+    bool hasAltShift = false;
+    bool hasCtrlShift = false;
+    bool hasWinSpaceBinding = false;
 
     for (const QString &rawLine : ini.split('\n')) {
         const QString line = rawLine.trimmed();
@@ -874,6 +916,11 @@ InputSettings::WayfireConfig InputSettings::parseWayfireIniText(const QString &i
                 if (!parsed.isEmpty()) cfg.env.layouts = parsed;
             } else if (key == QLatin1String("xkb_options")) {
                 cfg.env.toggleShortcut = shortcutFromGrpOptions(val);
+                for (const QString &part : val.split(',', Qt::SkipEmptyParts)) {
+                    const QString p = part.trimmed();
+                    if (p == QLatin1String("grp:alt_shift_toggle")) hasAltShift = true;
+                    else if (p == QLatin1String("grp:ctrl_shift_toggle")) hasCtrlShift = true;
+                }
             } else if (key == QLatin1String("kb_repeat_delay")) {
                 bool ok = false;
                 if (const int d = val.toInt(&ok); ok) cfg.rc.repeatDelay = qBound(150, d, 1000);
@@ -915,7 +962,21 @@ InputSettings::WayfireConfig InputSettings::parseWayfireIniText(const QString &i
         } else if (section == QLatin1String("animate")) {
             if (key == QLatin1String("open_animation")) openAnim = val.trimmed().toLower();
             else if (key == QLatin1String("close_animation")) closeAnim = val.trimmed().toLower();
+        } else if (section == QLatin1String("command")) {
+            if (key == QLatin1String("binding_layout_next")) {
+                const QString v = val.trimmed().toLower();
+                hasWinSpaceBinding = v.contains(QLatin1String("key_space"))
+                    && v.contains(QLatin1String("super"));
+            }
         }
+    }
+
+    // Super+Space вынесен в [command], поэтому восстанавливаем комбинацию
+    // «Alt+Shift + Win+Space» из двух источников: xkb_options и биндинга.
+    if (hasWinSpaceBinding) {
+        if (hasAltShift) cfg.env.toggleShortcut = QStringLiteral("alt_shift+win_space");
+        else if (hasCtrlShift) cfg.env.toggleShortcut = QStringLiteral("ctrl_shift");
+        else cfg.env.toggleShortcut = QStringLiteral("win_space");
     }
 
     if (openAnim == QLatin1String("none") && closeAnim == QLatin1String("none"))
@@ -1055,7 +1116,7 @@ QString InputSettings::updateWayfireIniText(const QString &existingIni,
         const QString o = opt.trimmed();
         if (!o.startsWith(QLatin1String("grp:"))) keptOpts.append(o);
     }
-    const QString grpStr = grpOptionForShortcut(shortcutId);
+    const QString grpStr = wayfireXkbGrpOptions(shortcutId);
     for (const QString &g : grpStr.split(',', Qt::SkipEmptyParts))
         keptOpts.append(g);
 
@@ -1149,6 +1210,15 @@ QString InputSettings::updateWayfireIniText(const QString &existingIni,
         };
     }
     out = updateWayfireIniSection(out, QStringLiteral("animate"), animUpdates);
+
+    // Super+Space: не XKB-опция, а биндинг Wayfire, который через IPC меняет
+    // раскладку. Так одиночный <super> (Пуск) не срабатывает на combos.
+    const bool wantsWinSpace = shortcutUsesWinSpace(shortcutId);
+    out = updateWayfireIniSection(out, QStringLiteral("command"), {
+        { QStringLiteral("binding_layout_next"),
+          wantsWinSpace ? QStringLiteral("<super> KEY_SPACE") : QStringLiteral("none") },
+        { QStringLiteral("command_layout_next"), QStringLiteral("tessera-shell layout-next") }
+    });
     return out;
 }
 
@@ -1178,54 +1248,231 @@ bool InputSettings::wayfireIniUsable(const QString &ini)
     return hasCore && hasPlugins && hasAutostart;
 }
 
-bool InputSettings::ensureUserWayfireIni(const QString &userIniPath, const QString &systemIniPath)
+int InputSettings::wayfireConfigVersion(const QString &ini)
 {
-    if (QFileInfo::exists(userIniPath)) {
-        QString existing;
-        bool validUtf8 = true;
-        if (readTextFileChecked(userIniPath, &existing, &validUtf8)) {
-            if (!validUtf8) {
-                // Не переписываем файл, который не сможем прочитать без потерь.
-                qWarning() << "tessera: refusing to rewrite invalid UTF-8 Wayfire config" << userIniPath;
-                return false;
-            }
-            if (wayfireIniUsable(existing))
-                return true;
+    static const QRegularExpression re(
+        QStringLiteral("^\\s*#\\s*tessera-config-version\\s*=\\s*(\\d+)"));
+    for (const QString &raw : ini.split(QLatin1Char('\n'))) {
+        const auto m = re.match(stripIniLineEnding(raw));
+        if (!m.hasMatch()) continue;
+        bool ok = false;
+        const int version = m.captured(1).toInt(&ok);
+        return ok ? version : 0;
+    }
+    return 0; // файл без маркера — самая старая версия
+}
+
+// Единственный список ключей, которые принадлежат пользователю (их пишет
+// updateWayfireIniText). Всё остальное при миграции берётся из системного
+// шаблона: plugins, новые [command]-биндинги, [idle] и т. п.
+QList<QPair<QString, QString>> InputSettings::managedWayfireKeys()
+{
+    return {
+        { QStringLiteral("input"), QStringLiteral("xkb_layout") },
+        { QStringLiteral("input"), QStringLiteral("xkb_options") },
+        { QStringLiteral("input"), QStringLiteral("kb_repeat_delay") },
+        { QStringLiteral("input"), QStringLiteral("kb_repeat_rate") },
+        { QStringLiteral("input"), QStringLiteral("tap_to_click") },
+        { QStringLiteral("input"), QStringLiteral("mouse_cursor_speed") },
+        { QStringLiteral("input"), QStringLiteral("mouse_natural_scroll") },
+        { QStringLiteral("input"), QStringLiteral("touchpad_cursor_speed") },
+        { QStringLiteral("input"), QStringLiteral("natural_scroll") },
+        { QStringLiteral("input"), QStringLiteral("cursor_theme") },
+        { QStringLiteral("input"), QStringLiteral("cursor_size") },
+        { QStringLiteral("decoration"), QStringLiteral("ignore_views") },
+        { QStringLiteral("animate"), QStringLiteral("open_animation") },
+        { QStringLiteral("animate"), QStringLiteral("close_animation") },
+        { QStringLiteral("animate"), QStringLiteral("minimize_animation") },
+        { QStringLiteral("animate"), QStringLiteral("enabled_for") },
+        { QStringLiteral("animate"), QStringLiteral("duration") },
+        { QStringLiteral("animate"), QStringLiteral("fade_enabled_for") },
+        { QStringLiteral("animate"), QStringLiteral("fade_duration") },
+        { QStringLiteral("animate"), QStringLiteral("zoom_enabled_for") },
+        { QStringLiteral("animate"), QStringLiteral("zoom_duration") },
+        { QStringLiteral("animate"), QStringLiteral("fire_enabled_for") },
+        { QStringLiteral("command"), QStringLiteral("binding_layout_next") },
+        { QStringLiteral("command"), QStringLiteral("command_layout_next") },
+    };
+}
+
+QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &systemIni)
+{
+    // Собираем последние значения управляемых ключей из старого файла
+    // (Wayfire читает последнюю секцию/ключ, поэтому побеждает последнее значение).
+    QHash<QString, QString> userValues;
+    QString section;
+    for (const QString &raw : userIni.split(QLatin1Char('\n'))) {
+        const QString line = stripIniLineEnding(raw).trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#')) || line.startsWith(QLatin1Char(';')))
+            continue;
+        if (QString parsedSection; parseIniHeaderLine(line, &parsedSection)) {
+            section = parsedSection;
+            continue;
         }
+        const int eq = line.indexOf(QLatin1Char('='));
+        if (eq <= 0) continue;
+        const QString key = line.left(eq).trimmed().toLower();
+        QString value = line.mid(eq + 1);
+        const int comment = iniCommentStart(value);
+        if (comment >= 0) value = value.left(comment);
+        value = value.trimmed();
+        userValues.insert(section + QLatin1Char('\x1f') + key, value);
     }
 
-    // Никогда не создаём «минимальный» wayfire.ini без plugins/autostart:
-    // такой файл сломал бы следующий вход в сеанс. Берём только системный шаблон.
+    // Раскладка: файлы до версии 3 могли держать grp:win_space_toggle в xkb_options.
+    // Теперь Super+Space — это биндинг [command] (IPC), и вместе с XKB-опцией
+    // раскладка переключалась бы дважды. Пересобираем пару ключей из выбранного
+    // пользователем сочетания так же, как это делает InputSettings при записи.
+    const QString xkbKey = QStringLiteral("input") + QLatin1Char('\x1f') + QStringLiteral("xkb_options");
+    if (userValues.contains(xkbKey)) {
+        const QString oldOptions = userValues.value(xkbKey);
+        const QString shortcutId = shortcutFromGrpOptions(oldOptions);
+        QStringList kept;
+        for (const QString &part : oldOptions.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+            const QString p = part.trimmed();
+            if (!p.isEmpty() && !p.startsWith(QLatin1String("grp:"))) kept.append(p);
+        }
+        const QString grp = wayfireXkbGrpOptions(shortcutId);
+        if (!grp.isEmpty()) kept.append(grp);
+        userValues.insert(xkbKey, kept.join(QLatin1Char(',')));
+        userValues.insert(QStringLiteral("command") + QLatin1Char('\x1f') + QStringLiteral("binding_layout_next"),
+                          shortcutUsesWinSpace(shortcutId) ? QStringLiteral("<super> KEY_SPACE")
+                                                           : QStringLiteral("none"));
+    }
+
+    // Переносим только управляемые ключи, сохраняя новый системный шаблон.
+    const auto managed = managedWayfireKeys();
+    QHash<QString, QList<QPair<QString, QString>>> updatesBySection;
+    for (const auto &entry : managed) {
+        const QString sectionLower = entry.first.toLower();
+        const QString fullKey = sectionLower + QLatin1Char('\x1f') + entry.second.toLower();
+        if (userValues.contains(fullKey))
+            updatesBySection[sectionLower].append({ entry.second, userValues.value(fullKey) });
+    }
+
+    QString out = systemIni;
+    for (const auto &entry : managed) {
+        const QString sectionLower = entry.first.toLower();
+        if (!updatesBySection.contains(sectionLower)) continue;
+        out = updateWayfireIniSection(out, entry.first, updatesBySection.take(sectionLower));
+    }
+    return out;
+}
+
+InputSettings::WayfireMigrationResult InputSettings::migrateUserWayfireIni(
+    const QString &userIniPath, const QString &systemIniPath)
+{
+    WayfireMigrationResult result;
+
     QString systemText;
     bool systemUtf8 = true;
     if (!readTextFileChecked(systemIniPath, &systemText, &systemUtf8)) {
-        qWarning() << "tessera: system Wayfire config not found:" << systemIniPath;
-        return false;
+        result.error = QStringLiteral("system Wayfire config not found: %1").arg(systemIniPath);
+        qWarning() << "tessera:" << result.error;
+        return result;
     }
     if (!systemUtf8 || !wayfireIniUsable(systemText)) {
-        qWarning() << "tessera: system Wayfire config is unusable:" << systemIniPath;
-        return false;
+        result.error = QStringLiteral("system Wayfire config is unusable: %1").arg(systemIniPath);
+        qWarning() << "tessera:" << result.error;
+        return result;
     }
+    result.newVersion = wayfireConfigVersion(systemText);
 
     QFileInfo fi(userIniPath);
+    const bool userExists = QFileInfo::exists(userIniPath);
+    if (!userExists) {
+        if (!fi.dir().mkpath(QStringLiteral("."))) {
+            result.error = QStringLiteral("cannot create directory %1").arg(fi.dir().absolutePath());
+            qWarning() << "tessera:" << result.error;
+            return result;
+        }
+        QString error;
+        if (!writeTextFileAtomic(userIniPath, systemText, &error)) {
+            result.error = error;
+            qWarning() << "tessera: cannot seed Wayfire config:" << error;
+            return result;
+        }
+        result.action = WayfireMigrationAction::Seeded;
+        return result;
+    }
+
+    QString userText;
+    bool userUtf8 = true;
+    if (!readTextFileChecked(userIniPath, &userText, &userUtf8)) {
+        result.error = QStringLiteral("cannot read user Wayfire config: %1").arg(userIniPath);
+        qWarning() << "tessera:" << result.error;
+        return result;
+    }
+    if (!userUtf8) {
+        // Не переписываем файл, который не сможем прочитать без потерь.
+        result.error = QStringLiteral("user Wayfire config is not valid UTF-8: %1").arg(userIniPath);
+        qWarning() << "tessera: refusing to rewrite invalid UTF-8 Wayfire config" << userIniPath;
+        return result;
+    }
+    result.oldVersion = wayfireConfigVersion(userText);
+
     if (!fi.dir().mkpath(QStringLiteral("."))) {
-        qWarning() << "tessera: cannot create directory for" << userIniPath;
-        return false;
+        result.error = QStringLiteral("cannot create directory %1").arg(fi.dir().absolutePath());
+        qWarning() << "tessera:" << result.error;
+        return result;
     }
 
-    // Повреждённый/пустой пользовательский файл сохраняем рядом, чтобы не потерять данные.
-    if (QFileInfo::exists(userIniPath)) {
-        const QString backup = userIniPath + QStringLiteral(".broken");
-        QFile::remove(backup);
-        QFile::rename(userIniPath, backup);
+    // Нерабочий файл (нет [core]/plugins или [autostart]) не мигрируем:
+    // сохраняем как .broken и берём целый системный шаблон.
+    if (!wayfireIniUsable(userText)) {
+        const QString brokenBackup = userIniPath + QStringLiteral(".broken");
+        QString error;
+        if (!writeTextFileAtomic(brokenBackup, userText, &error)) {
+            result.error = error;
+            qWarning() << "tessera: cannot back up broken Wayfire config:" << error;
+            return result;
+        }
+        if (!writeTextFileAtomic(userIniPath, systemText, &error)) {
+            result.error = error;
+            qWarning() << "tessera: cannot repair Wayfire config:" << error;
+            return result;
+        }
+        result.action = WayfireMigrationAction::Repaired;
+        result.backupPath = brokenBackup;
+        return result;
     }
 
+    if (result.oldVersion >= result.newVersion) {
+        // Файл не старше шаблона (в том числе новее после отката пакета) — не трогаем.
+        result.action = WayfireMigrationAction::Unchanged;
+        return result;
+    }
+
+    const QString migrated = rebaseWayfireIni(userText, systemText);
+    if (!wayfireIniUsable(migrated)) {
+        result.error = QStringLiteral("migrated Wayfire config lost [core]/plugins or [autostart]");
+        qWarning() << "tessera:" << result.error;
+        return result;
+    }
+
+    // Сначала сохраняем старый файл, затем атомарно заменяем его новым.
+    const QString backup = userIniPath + QStringLiteral(".bak-")
+        + QString::number(result.oldVersion);
     QString error;
-    if (!writeTextFileAtomic(userIniPath, systemText, &error)) {
-        qWarning() << "tessera: cannot write Wayfire config:" << error;
-        return false;
+    if (!writeTextFileAtomic(backup, userText, &error)) {
+        result.error = error;
+        qWarning() << "tessera: cannot back up Wayfire config:" << error;
+        return result;
     }
-    return true;
+    if (!writeTextFileAtomic(userIniPath, migrated, &error)) {
+        result.error = error;
+        qWarning() << "tessera: cannot write migrated Wayfire config:" << error;
+        return result;
+    }
+
+    result.action = WayfireMigrationAction::Migrated;
+    result.backupPath = backup;
+    return result;
+}
+
+bool InputSettings::ensureUserWayfireIni(const QString &userIniPath, const QString &systemIniPath)
+{
+    return migrateUserWayfireIni(userIniPath, systemIniPath).ok();
 }
 
 void InputSettings::reload()
@@ -1343,6 +1590,9 @@ void InputSettings::setLayouts(const QStringList &layouts)
     }
     if (clean.isEmpty() || clean == m_layouts) return;
     m_layouts = clean;
+    // Состав раскладок изменился — имя из прошлого IPC-состояния больше не
+    // гарантированно актуально, пока композитор не пришлёт новое.
+    m_currentLayoutName.clear();
     if (m_currentLayoutIndex >= m_layouts.size()) {
         m_currentLayoutIndex = 0;
         emit layoutChanged();
@@ -1500,10 +1750,27 @@ void InputSettings::exitSession()
 
 void InputSettings::nextLayout()
 {
+    ensureWayfireIpc();
+    if (m_wayfireIpc && m_wayfireIpc->isConnected()) {
+        // Wayfire: переключаем раскладку на уровне композитора через IPC.
+        // Так индикатор обновляется даже когда панель не в фокусе,
+        // а XKB-опция win_space больше не конфликтует с биндингом Пуска.
+        const WayfireIpc::KeyboardState state = m_wayfireIpc->state();
+        const int count = state.possibleLayouts.isEmpty()
+            ? m_layouts.size() : state.possibleLayouts.size();
+        if (count > 1) {
+            const int current = state.layoutIndex >= 0 ? state.layoutIndex : m_currentLayoutIndex;
+            m_wayfireIpc->setKeyboardLayout((current + 1) % count);
+        }
+        m_wayfireIpc->requestKeyboardState();
+        return;
+    }
+
     ensureWaylandKeyboard();
     if (m_layouts.size() <= 1) return;
     const int nextIdx = (m_currentLayoutIndex + 1) % m_layouts.size();
     m_currentLayoutIndex = nextIdx;
+    m_currentLayoutName.clear();
     emit layoutChanged();
 
     if (!QGuiApplication::platformName().contains(QLatin1String("wayland"), Qt::CaseInsensitive))
@@ -1659,10 +1926,73 @@ void InputSettings::onWaylandKeymap(uint format, int fd, uint size)
 
 void InputSettings::onWaylandModifiers(uint group)
 {
+    // Wayfire присылает wl_keyboard.modifiers только сфокусированной поверхности,
+    // поэтому для него источник истины — IPC. Для labwc оставляем прежний путь.
+    if (m_wayfireIpc && m_wayfireIpc->isConnected())
+        return;
     if (m_layouts.isEmpty()) return;
     const int idx = static_cast<int>(group) % m_layouts.size();
     if (idx != m_currentLayoutIndex) {
         m_currentLayoutIndex = idx;
+        m_currentLayoutName.clear();
+        emit layoutChanged();
+    }
+}
+
+void InputSettings::ensureWayfireIpc()
+{
+    if (m_wayfireIpc) {
+        if (activeCompositor() == QLatin1String("wayfire"))
+            m_wayfireIpc->start();
+        return;
+    }
+    if (activeCompositor() != QLatin1String("wayfire"))
+        return;
+    // Без IPC-плагина Wayfire не публикует сокет; тогда работает старый
+    // механизм через wl_keyboard + virtual-keyboard.
+    const QString socketPath = WayfireIpc::deriveSocketPath(
+        qEnvironmentVariable("WAYFIRE_SOCKET"),
+        qEnvironmentVariable("_WAYFIRE_SOCKET"),
+        qEnvironmentVariable("XDG_RUNTIME_DIR"),
+        qEnvironmentVariable("WAYLAND_DISPLAY"));
+    if (socketPath.isEmpty())
+        return;
+
+    m_wayfireIpc = new WayfireIpc(this);
+    connect(m_wayfireIpc, &WayfireIpc::keyboardStateChanged,
+            this, &InputSettings::onWayfireKeyboardState);
+    connect(m_wayfireIpc, &WayfireIpc::connectionChanged, this, [this](bool connected) {
+        if (connected) m_wayfireIpc->requestKeyboardState();
+    });
+    m_wayfireIpc->start();
+}
+
+void InputSettings::onWayfireKeyboardState(int layoutIndex, const QString &layout,
+                                           const QStringList &possibleLayouts)
+{
+    Q_UNUSED(possibleLayouts);
+    const QString name = layout.trimmed();
+    const QString normalized = name.toLower();
+
+    // Индекс в списке настроенных раскладок важнее «сырого» индекса keymap:
+    // пользователь может включить не все раскладки, которые знает XKB.
+    int index = layoutIndex;
+    const int mapped = m_layouts.indexOf(normalized);
+    if (mapped >= 0) {
+        index = mapped;
+    } else if (index < 0) {
+        index = m_currentLayoutIndex;
+    }
+    if (!m_layouts.isEmpty())
+        index = qBound(0, index, m_layouts.size() - 1);
+
+    const bool changed = index != m_currentLayoutIndex
+        || normalized != m_currentLayoutName.toLower();
+    m_currentLayoutIndex = index;
+    m_currentLayoutName = name;
+    if (changed) {
+        qInfo().noquote() << "tessera-layout: indicator" << currentLayoutCode()
+                          << "index" << index << "layout" << (name.isEmpty() ? QStringLiteral("unknown") : name);
         emit layoutChanged();
     }
 }

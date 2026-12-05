@@ -23,6 +23,12 @@ Requires:       hicolor-icon-theme
 Recommends:     xdg-utils
 Recommends:     layer-shell-qt
 Recommends:     wayfire
+Recommends:     xdg-desktop-portal-gtk
+Recommends:     xdg-desktop-portal-wlr
+Recommends:     lxqt-policykit
+Recommends:     swayidle
+Recommends:     swaylock
+Recommends:     udisks2
 Suggests:       labwc
 Suggests:       swaybg
 Suggests:       grim
@@ -57,8 +63,10 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.systemdfan.
 %{_datadir}/icons/hicolor/scalable/apps/io.github.systemdfan.Tessera.svg
 %{_metainfodir}/io.github.systemdfan.Tessera.metainfo.xml
 %{_bindir}/tessera-session
+%{_bindir}/tessera-session-services
 %{_bindir}/tessera-screenshot
 %{_datadir}/wayland-sessions/tessera.desktop
+%{_datadir}/xdg-desktop-portal/tessera-portals.conf
 %{_datadir}/tessera-shell/
 %{_datadir}/plymouth/themes/tessera/
 

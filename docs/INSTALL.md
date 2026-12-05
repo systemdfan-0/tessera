@@ -24,6 +24,21 @@ sudo pacman -S --needed pacman-contrib brightnessctl playerctl swaybg
 - `playerctl` — клавиша «пауза»;
 - `swaybg` — запасные обои рабочего стола.
 
+Интеграция с сеансом (порталы, polkit, блокировка, съёмные диски) тоже
+необязательна, но без неё часть системных диалогов и горячих сценариев
+не работает:
+
+```bash
+sudo pacman -S --needed xdg-desktop-portal xdg-desktop-portal-gtk \
+  xdg-desktop-portal-wlr lxqt-policykit swayidle swaylock udisks2
+```
+
+- `xdg-desktop-portal`, `xdg-desktop-portal-gtk` — файловые диалоги, настройки и прочие порталы;
+- `xdg-desktop-portal-wlr` — захват экрана и снимки через порталы (Zoom, браузеры, OBS);
+- `lxqt-policykit` — запрос пароля для действий через polkit (первым запускается `tessera-session-services`, если агент ещё не работает);
+- `swayidle`, `swaylock` — блокировка экрана через 10 минут бездействия и перед сном; экран гаснет через 5 минут силами Wayfire;
+- `udisks2` — уведомление «Подключён диск …» с действиями «Открыть» и «Игнорировать».
+
 ## 2. Сборка и установка
 
 ```bash
@@ -68,6 +83,28 @@ makepkg -si
 ### Выбор композитора (Wayfire / labwc)
 
 По умолчанию `tessera-session` запускает **Wayfire** (если он установлен и есть устройство GPU `/dev/dri/renderD*`), иначе автоматически выбирает **labwc**; если Wayfire не смог стартовать при запуске, сеанс также сам переключится на `labwc`. Переключить композитор вручную можно в **Персонализации → Поведение → Композитор сеанса** (пишет `wayfire` или `labwc` в `~/.config/tessera/compositor`, применяется после повторного входа) или переменной окружения `TESSERA_COMPOSITOR=labwc`.
+
+#### Версии пользовательского wayfire.ini (для разработчиков)
+
+Системный шаблон `wayfire.ini` начинается с маркера `# tessera-config-version = 3`.
+Перед запуском Wayfire `tessera-session` вызывает
+`tessera-shell --migrate-wayfire-config <user-ini> <system-ini>`:
+
+- пользовательского файла нет — он копируется из системного шаблона;
+- версия пользовательского файла меньше системной (маркера нет — считается 0) —
+  старый файл сохраняется в `wayfire.ini.bak-<старая версия>`, из шаблона
+  собирается новый, а значения пользовательских ключей (`[input]`,
+  `[decoration] ignore_views`, `[animate]`, `[command] layout-next`) переносятся
+  из старого файла;
+- версии равны — файл не трогается; нерабочий файл сохраняется в `.broken`.
+
+Поэтому **при любом изменении `data/session/wayfire/wayfire.ini` увеличивайте
+`tessera-config-version` на 1**: иначе существующие пользователи не получат
+новые плагины, секции и биндинги. Ручная проверка на временных файлах:
+
+```bash
+tessera-shell --migrate-wayfire-config /tmp/wayfire.ini /tmp/system-wayfire.ini
+```
 
 ### Полезное
 

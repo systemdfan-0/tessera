@@ -41,7 +41,9 @@ signals:
     void glanceRequested();
     void switcherRequested();
     void searchRequested();
+    void clipboardRequested();
     void wallpaperRequested(const QString &path);
+    void layoutNextRequested();
 
 private:
     QLocalServer m_server;

@@ -1,5 +1,6 @@
 // Tessera — начальный экран с плитками для Linux.
 #include <QCommandLineParser>
+#include <QCoreApplication>
 #include <QDir>
 #include <QTemporaryFile>
 #include <QFontDatabase>
@@ -25,6 +26,9 @@
 #include "bluetoothcontrol.h"
 #include "statusnotifier.h"
 #include "themesync.h"
+#include "autostart.h"
+#include "drives.h"
+#include "clipboard.h"
 #include <QFileInfo>
 #include "media.h"
 #include "sysinfo.h"
@@ -34,8 +38,49 @@
 #include "store.h"
 #include "defaultapps.h"
 
+// Служебный режим для tessera-session: обновляет пользовательский wayfire.ini
+// до версии системного шаблона, перенося только пользовательские ключи.
+// Работает без графической платформы и не требует запущенного композитора.
+static int runWayfireConfigMigration(int argc, char *argv[])
+{
+    for (int i = 1; i < argc; ++i) {
+        if (qstrcmp(argv[i], "--migrate-wayfire-config") != 0) continue;
+        if (i + 2 >= argc) {
+            fprintf(stderr, "tessera-shell --migrate-wayfire-config: нужно указать <user-ini> <system-ini>\n");
+            return 2;
+        }
+        const QString userIni = QString::fromLocal8Bit(argv[i + 1]);
+        const QString systemIni = QString::fromLocal8Bit(argv[i + 2]);
+
+        QCoreApplication app(argc, argv);
+        const InputSettings::WayfireMigrationResult result =
+            InputSettings::migrateUserWayfireIni(userIni, systemIni);
+        if (!result.ok()) {
+            fprintf(stderr, "tessera-shell: миграция wayfire.ini не удалась: %s\n",
+                    qPrintable(result.error));
+            return 1;
+        }
+
+        const char *action = result.action == InputSettings::WayfireMigrationAction::Seeded ? "seeded"
+            : result.action == InputSettings::WayfireMigrationAction::Migrated ? "migrated"
+            : result.action == InputSettings::WayfireMigrationAction::Repaired ? "repaired"
+            : "unchanged";
+        // Диагностика в stderr: tessera-session подставляет stdout функции
+        // resolve_wayfire_config в путь к конфигу и не должен его засорять.
+        fprintf(stderr, "tessera-shell: wayfire.ini %s (%d -> %d)%s%s\n",
+                action, result.oldVersion, result.newVersion,
+                result.backupPath.isEmpty() ? "" : ", backup: ",
+                result.backupPath.isEmpty() ? "" : qPrintable(result.backupPath));
+        return 0;
+    }
+    return -1;
+}
+
 int main(int argc, char *argv[])
 {
+    if (const int migrationResult = runWayfireConfigMigration(argc, argv); migrationResult >= 0)
+        return migrationResult;
+
     // Режим скриншота работает без экрана (для проверок и CI)
     bool shot = false;
     QByteArray shotSize = "1920x1080";
@@ -67,13 +112,13 @@ int main(int argc, char *argv[])
                                   "Повторный запуск показывает или прячет Пуск: привяжите `tessera-shell` к клавише Super.");
     cli.addHelpOption();
     cli.addVersionOption();
-    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, pcsettings[:категория], charms, glance, switcher, search или wallpaper <картинка>", "[command] [file]");
+    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, pcsettings[:категория], charms, glance, switcher, search, layout-next, clipboard или wallpaper <картинка>", "[command] [file]");
     QCommandLineOption windowed("windowed", "Открыть в окне, а не на весь экран");
     QCommandLineOption taskbarOpt("taskbar", "Включить панель задач даже вне сеанса Tessera");
     QCommandLineOption screenshot("screenshot", "Сохранить снимок интерфейса в файл и выйти", "file");
     QCommandLineOption size("size", "Размер окна для --screenshot, например 1920x1080", "WxH", "1920x1080");
     QCommandLineOption delay("delay", "Пауза перед снимком, мс", "ms", "1800");
-    QCommandLineOption view("view", "Экран при запуске: start, apps, settings, edit, glance, switcher", "name", "start");
+    QCommandLineOption view("view", "Экран при запуске: start, apps, settings, edit, glance, switcher, clipboard", "name", "start");
     QCommandLineOption dry("dry-run", "Не запускать приложения, только писать в журнал");
     QCommandLineOption actions("actions", "Для --screenshot: действия до снимка, например \"click:300,400;wait:400;rclick:300,400;drag:300,400,900,400;type:fir;key:esc\"", "list");
     cli.addOptions({ windowed, taskbarOpt, screenshot, size, delay, view, dry, actions });
@@ -101,6 +146,7 @@ int main(int argc, char *argv[])
         if (cmd == "glance") QTimer::singleShot(0, shell, [shell] { emit shell->glanceRequested(); });
         if (cmd == "switcher") QTimer::singleShot(0, shell, [shell] { emit shell->switcherRequested(); });
         if (cmd == "search") QTimer::singleShot(0, shell, [shell] { emit shell->searchRequested(); });
+        if (cmd == "clipboard") QTimer::singleShot(0, shell, [shell] { emit shell->clipboardRequested(); });
     }
 
     for (const char *f : { ":/qt/qml/Tessera/fonts/OpenSans-300.ttf", ":/qt/qml/Tessera/fonts/OpenSans-400.ttf", ":/qt/qml/Tessera/fonts/OpenSans-600.ttf" })
@@ -124,10 +170,16 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "BluetoothControl", BluetoothControl::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Tray", StatusNotifier::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "ThemeSync", ThemeSync::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Clipboard", Clipboard::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Media", Media::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Autostart", Autostart::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Drives", Drives::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Shell", shell);
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Live", LiveData::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "DefaultApps", DefaultApps::instance());
+
+    QObject::connect(shell, &Shell::layoutNextRequested,
+                     InputSettings::instance(), &InputSettings::nextLayout);
 
     if (!shot || qEnvironmentVariableIsSet("TESSERA_NOTIFICATIONS_ENABLE"))
         Notifications::instance()->startService();
@@ -138,10 +190,20 @@ int main(int argc, char *argv[])
     engine.addImageProvider("icon", new IconProvider);
     engine.addImageProvider("pixelart", new PixelArtProvider);
     engine.addImageProvider("sni", new StatusNotifierImageProvider(StatusNotifier::instance()));
+    engine.addImageProvider("clipboard", Clipboard::instance()->createImageProvider());
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("Tessera", "Main");
     if (engine.rootObjects().isEmpty()) return 1;
     if (!wallpaperPath.isEmpty()) QTimer::singleShot(0, shell, [shell, wallpaperPath] { emit shell->wallpaperRequested(wallpaperPath); });
+
+    // Сеансовые службы: XDG autostart и съёмные диски. В режиме скриншота и в
+    // чужих DE ничего не запускаем и не читаем пользовательские приложения.
+    if (!shot && Notifications::isTesseraSession(qEnvironmentVariable("XDG_CURRENT_DESKTOP"))) {
+        if (!qEnvironmentVariableIsSet("TESSERA_DISABLE_AUTOSTART"))
+            Autostart::instance()->runOnce();
+        if (!qEnvironmentVariableIsSet("TESSERA_DISABLE_DRIVES"))
+            Drives::instance()->start();
+    }
 
     if (shot) {
         auto *win = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
