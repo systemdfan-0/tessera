@@ -87,11 +87,29 @@ Window {
         color: startMouse.containsMouse ? Theme.accent : "transparent"
         Behavior on color { ColorAnimation { duration: 120 } }
 
+        Rectangle {
+            id: startPulse
+            anchors.fill: parent
+            color: Theme.fg
+            opacity: 0
+            NumberAnimation {
+                id: startPulseAnim
+                target: startPulse
+                property: "opacity"
+                from: 0.35
+                to: 0
+                duration: 220
+                easing.type: Theme.easeOut
+            }
+        }
+
         Grid {
             anchors.centerIn: parent
             columns: 2
             spacing: Math.max(2, Math.round(2 * bar.uiScale))
             readonly property real tileSz: Math.round(8 * bar.uiScale)
+            scale: startMouse.pressed ? 0.86 : 1.0
+            Behavior on scale { NumberAnimation { duration: 120; easing.type: Theme.easeOut } }
 
             Rectangle { width: parent.tileSz; height: width; color: Theme.fg }
             Rectangle { width: parent.tileSz; height: width; color: Theme.fg }
@@ -104,7 +122,10 @@ Window {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: Shell.toggle()
+            onClicked: {
+                startPulseAnim.restart()
+                Shell.toggle()
+            }
         }
         Accessible.role: Accessible.Button
         Accessible.name: "Пуск"

@@ -113,6 +113,21 @@ int main(int argc, char **argv)
     while (!xrMig.atEnd()) xrMig.readNext();
     CHECK(!xrMig.hasError());
 
+    // Неразрушающая миграция <snapping> и <regions>
+    const QString sysWithSnap = QStringLiteral(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        "<labwc_config>\n"
+        "  <snapping><cornerRange>64</cornerRange></snapping>\n"
+        "  <regions><region name=\"left-half\" x=\"0%\" y=\"0%\" width=\"50%\" height=\"100%\"/></regions>\n"
+        "</labwc_config>\n");
+    const QString secMig = InputSettings::migrateMissingSections(migratedRc, sysWithSnap);
+    CHECK(secMig.contains(QStringLiteral("<snapping><cornerRange>64</cornerRange></snapping>")));
+    CHECK(secMig.contains(QStringLiteral("<regions><region name=\"left-half\"")));
+    CHECK(InputSettings::migrateMissingSections(secMig, sysWithSnap) == secMig);
+    QXmlStreamReader xrSec(secMig);
+    while (!xrSec.atEnd()) xrSec.readNext();
+    CHECK(!xrSec.hasError());
+
     // Инициализация пользовательского каталога без перезаписи существующего environment
     QTemporaryDir sysDir;
     CHECK(sysDir.isValid());

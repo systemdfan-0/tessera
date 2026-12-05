@@ -194,4 +194,30 @@
   <windowRules>
     <windowRule identifier="io.github.systemdfan.Tessera" serverDecoration="no" skipTaskbar="yes" skipWindowSwitcher="yes" />
   </windowRules>
+
+  <snapping>
+    <range>
+      <inner>12</inner>
+      <outer>12</outer>
+    </range>
+    <cornerRange>64</cornerRange>
+    <overlay>
+      <enabled>yes</enabled>
+      <delay>
+        <inner>80</inner>
+        <outer>80</outer>
+      </delay>
+    </overlay>
+    <topMaximize>yes</topMaximize>
+  </snapping>
+
+  <regions>
+    <region name="left-half" x="0%" y="0%" width="50%" height="100%" />
+    <region name="right-half" x="50%" y="0%" width="50%" height="100%" />
+    <region name="center" x="15%" y="8%" width="70%" height="84%" />
+    <region name="top-left" x="0%" y="0%" width="50%" height="50%" />
+    <region name="top-right" x="50%" y="0%" width="50%" height="50%" />
+    <region name="bottom-left" x="0%" y="50%" width="50%" height="50%" />
+    <region name="bottom-right" x="50%" y="50%" width="50%" height="50%" />
+  </regions>
 </labwc_config>

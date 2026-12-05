@@ -232,24 +232,71 @@ Window {
 
     // ---------- показать / спрятать ----------
     property bool launching: false
+    property bool hiding: false
+    ParallelAnimation {
+        id: openAnim
+        NumberAnimation { target: rootFocus; property: "scale"; to: 1.0; duration: 280; easing.type: Theme.easeOut }
+        NumberAnimation { target: rootFocus; property: "opacity"; to: 1.0; duration: 220; easing.type: Theme.easeOut }
+        NumberAnimation { target: wallpaperLayer; property: "opacity"; to: 1.0; duration: 220; easing.type: Theme.easeOut }
+    }
+    ParallelAnimation {
+        id: closeAnim
+        NumberAnimation { target: rootFocus; property: "scale"; to: 0.96; duration: 180; easing.type: Theme.easeIn }
+        NumberAnimation { target: rootFocus; property: "opacity"; to: 0.0; duration: 180; easing.type: Theme.easeIn }
+        NumberAnimation { target: wallpaperLayer; property: "opacity"; to: 0.0; duration: 180; easing.type: Theme.easeIn }
+        onFinished: {
+            win.hiding = false
+            win.visible = false
+            rootFocus.scale = 1.0
+            rootFocus.opacity = 1.0
+            wallpaperLayer.opacity = 1.0
+            win.view = "start"
+            appsView.clear()
+        }
+    }
     function showShell() {
+        closeAnim.stop()
+        hiding = false
         splash.reset(); launching = false
         if (!win.visible) {
             sounds.play("start-open")
+            rootFocus.scale = 0.94
+            rootFocus.opacity = 0.0
+            wallpaperLayer.opacity = 0.0
             win.visible = true
             view = "start"
             startView.enter()
+            openAnim.restart()
+        } else if (rootFocus.opacity < 1.0) {
+            openAnim.restart()
         }
         win.raise()
         win.requestActivate()
         rootFocus.forceActiveFocus()
     }
-    function hideShell() {
+    function resetTransientPopups() {
         editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; stackPanel.stack = null; bgMenu.close(); charms.close(); switcher.close()
+    }
+    function hideShellImmediate() {
+        closeAnim.stop()
+        hiding = false
+        resetTransientPopups()
         if (Shell.windowed) { view = "start"; startView.enter(); return }
         win.visible = false
+        rootFocus.scale = 1.0
+        rootFocus.opacity = 1.0
+        wallpaperLayer.opacity = 1.0
         view = "start"
         appsView.clear()
+    }
+    function hideShell() {
+        resetTransientPopups()
+        if (Shell.windowed) { view = "start"; startView.enter(); return }
+        if (win.visible && !win.hiding) {
+            win.hiding = true
+            openAnim.stop()
+            closeAnim.restart()
+        }
     }
     Connections {
         target: Shell
@@ -633,7 +680,7 @@ Window {
             ScriptAction { script: win.finishLaunch() }
         }
         NumberAnimation { id: out; target: splash; property: "opacity"; to: 0; duration: 300; onFinished: splash.visible = false }
-        NumberAnimation { id: outHide; target: splash; property: "opacity"; to: 0; duration: 220; onFinished: { splash.visible = false; win.hideShell() } }
+        NumberAnimation { id: outHide; target: splash; property: "opacity"; to: 0; duration: 220; onFinished: { splash.visible = false; win.hideShellImmediate() } }
     }
 
     PopupMenu {

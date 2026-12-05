@@ -513,6 +513,29 @@ QString InputSettings::migrateMissingKeybinds(const QString &userXml, const QStr
     return userXml + QStringLiteral("\n  <keyboard>\n") + insertion + QStringLiteral("  </keyboard>\n");
 }
 
+QString InputSettings::migrateMissingSections(const QString &userXml, const QString &systemXml)
+{
+    if (userXml.trimmed().isEmpty() || systemXml.trimmed().isEmpty())
+        return userXml;
+
+    QString out = userXml;
+    for (const QLatin1String tag : { QLatin1String("snapping"), QLatin1String("regions") }) {
+        const QRegularExpression re(QStringLiteral("<%1\\b[^>]*>[\\s\\S]*?</%1>").arg(tag));
+        if (re.match(out).hasMatch())
+            continue;
+        const auto sysMatch = re.match(systemXml);
+        if (!sysMatch.hasMatch())
+            continue;
+        const QString block = QStringLiteral("  ") + sysMatch.captured(0).trimmed() + QLatin1Char('\n');
+        const int closeRootIdx = out.indexOf(QStringLiteral("</labwc_config>"));
+        if (closeRootIdx >= 0)
+            out.insert(closeRootIdx, block);
+        else
+            out.append(QLatin1Char('\n') + block);
+    }
+    return out;
+}
+
 bool InputSettings::migrateUserRcXml(const QString &userDir, const QString &systemDir)
 {
     const QString userRc = userDir + QStringLiteral("/rc.xml");
@@ -522,7 +545,8 @@ bool InputSettings::migrateUserRcXml(const QString &userDir, const QString &syst
 
     const QString existing = readTextFile(userRc);
     const QString sysText = readTextFile(sysRc);
-    const QString migrated = migrateMissingKeybinds(existing, sysText);
+    QString migrated = migrateMissingKeybinds(existing, sysText);
+    migrated = migrateMissingSections(migrated, sysText);
     if (migrated == existing)
         return true;
     return writeTextFile(userRc, migrated);
@@ -736,6 +760,7 @@ void InputSettings::applyAndSave()
                                         m_pointerSpeed, m_naturalScroll, m_tapToClick,
                                         m_windowDecorations);
     updatedRc = migrateMissingKeybinds(updatedRc, sysRcText);
+    updatedRc = migrateMissingSections(updatedRc, sysRcText);
     writeTextFile(rcPath, updatedRc);
 
     if (m_reconfigureEnabled && Toplevels::isTesseraSession(qEnvironmentVariable("XDG_CURRENT_DESKTOP"))) {

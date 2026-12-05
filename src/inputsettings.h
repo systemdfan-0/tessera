@@ -86,6 +86,7 @@ public:
                                    bool tapToClick,
                                    bool windowDecorations = true);
     static QString migrateMissingKeybinds(const QString &userXml, const QString &systemXml);
+    static QString migrateMissingSections(const QString &userXml, const QString &systemXml);
     static bool migrateUserRcXml(const QString &userDir, const QString &systemDir);
     static bool ensureUserConfigDir(const QString &userDir, const QString &systemDir);
 
