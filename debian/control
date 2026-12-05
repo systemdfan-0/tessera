@@ -30,7 +30,13 @@ Depends: ${shlibs:Depends}, ${misc:Depends},
          hicolor-icon-theme
 Recommends: xdg-utils,
             layer-shell-qt,
-            wayfire | labwc
+            wayfire | labwc,
+            xdg-desktop-portal-gtk,
+            xdg-desktop-portal-wlr,
+            lxqt-policykit,
+            swayidle,
+            swaylock,
+            udisks2
 Suggests: swaybg,
           plymouth
 Description: tile-based start screen with live tiles

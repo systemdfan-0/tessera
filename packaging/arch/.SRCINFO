@@ -19,6 +19,12 @@ pkgbase = tessera-shell
 	optdepends = xdg-utils: open folders from folder tiles
 	optdepends = systemd: start apps in their own scope
 	optdepends = labwc: fallback Wayland compositor for Tessera session
+	optdepends = xdg-desktop-portal-gtk: file chooser and settings portal
+	optdepends = xdg-desktop-portal-wlr: screen capture and screenshots in portals
+	optdepends = lxqt-policykit: polkit authentication agent
+	optdepends = swayidle: idle lock and lock before sleep
+	optdepends = swaylock: screen lock
+	optdepends = udisks2: removable drive notifications
 	source = tessera-shell-0.1.1.tar.gz::https://github.com/systemdfan-0/tessera/archive/refs/tags/v0.1.1.tar.gz
 	sha256sums = c2b3b82c2b5964d2de8ca66be81d3447b0001c2e2c107b5f2fff426b6da3e6f8
 

@@ -17,6 +17,16 @@ if [ -z "${QT_QPA_PLATFORMTHEME:-}" ]; then
     fi
 fi
 
+# Имя рабочего стола должно быть в окружении D-Bus и systemd --user до
+# активации порталов и первых приложений (полный набор с WAYLAND_DISPLAY
+# импортирует tessera-session-services уже внутри композитора).
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --systemd XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE >/dev/null 2>&1 || true
+fi
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user import-environment XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE >/dev/null 2>&1 || true
+fi
+
 resolve_script_dir() {
     SELF="$0"
     case "$SELF" in
