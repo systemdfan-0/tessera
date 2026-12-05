@@ -1,11 +1,6 @@
 #!/bin/sh
-# Запуск Wayland-сеанса Tessera на базе композитора labwc.
+# Запуск Wayland-сеанса Tessera (основной композитор Wayfire с анимациями, запасной — labwc).
 set -eu
-
-if ! command -v labwc >/dev/null 2>&1; then
-    printf '%s\n' "tessera-session: labwc not found in PATH" >&2
-    exit 127
-fi
 
 export XDG_CURRENT_DESKTOP="Tessera"
 export XDG_SESSION_DESKTOP="Tessera"
@@ -23,36 +18,137 @@ if [ -z "${QT_QPA_PLATFORMTHEME:-}" ]; then
 fi
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-USER_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/tessera/labwc"
+CFG_ROOT="${XDG_CONFIG_HOME:-$HOME/.config}/tessera"
+USER_LABWC_DIR="$CFG_ROOT/labwc"
 SYS_SHARE_DIR="/usr/share/tessera-shell"
 REL_SHARE_DIR="$SCRIPT_DIR/../share/tessera-shell"
 
-if [ -n "${TESSERA_LABWC_CONFIG:-}" ] && [ -d "$TESSERA_LABWC_CONFIG" ]; then
-    LABWC_CONFIG_DIR="$TESSERA_LABWC_CONFIG"
-elif [ -f "$USER_CONFIG_DIR/rc.xml" ]; then
-    LABWC_CONFIG_DIR="$USER_CONFIG_DIR"
-elif [ -d "$SYS_SHARE_DIR/labwc" ]; then
-    LABWC_CONFIG_DIR="$SYS_SHARE_DIR/labwc"
-elif [ -d "$REL_SHARE_DIR/labwc" ]; then
-    LABWC_CONFIG_DIR="$REL_SHARE_DIR/labwc"
-else
-    printf '%s\n' "tessera-session: labwc config directory not found" >&2
-    exit 1
-fi
+has_gpu_render() {
+    for dev in "${TESSERA_DRI_DIR:-/dev/dri}"/renderD*; do
+        if [ -e "$dev" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
 
-# Чтобы labwc находил тему Tessera в $XDG_DATA_DIRS/themes/
-DATA_BASE=""
-if [ -d "$SYS_SHARE_DIR/themes" ]; then
-    DATA_BASE="$SYS_SHARE_DIR"
-elif [ -d "$REL_SHARE_DIR/themes" ]; then
-    DATA_BASE="$REL_SHARE_DIR"
-fi
+read_compositor_pref() {
+    PREF_FILE="$CFG_ROOT/compositor"
+    if [ -r "$PREF_FILE" ]; then
+        awk 'NF { print tolower($1); exit }' "$PREF_FILE"
+    fi
+}
 
-if [ -n "$DATA_BASE" ]; then
-    case ":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:" in
-        *":$DATA_BASE:"*) ;;
-        *) export XDG_DATA_DIRS="$DATA_BASE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
+choose_compositor() {
+    REQ="${TESSERA_COMPOSITOR:-}"
+    if [ -z "$REQ" ]; then
+        REQ=$(read_compositor_pref || true)
+    fi
+    case "$REQ" in
+        wayfire|labwc)
+            ;;
+        *)
+            if command -v wayfire >/dev/null 2>&1 && has_gpu_render; then
+                REQ="wayfire"
+            else
+                REQ="labwc"
+            fi
+            ;;
     esac
+
+    if [ "$REQ" = "wayfire" ] && ! command -v wayfire >/dev/null 2>&1; then
+        REQ="labwc"
+    elif [ "$REQ" = "labwc" ] && ! command -v labwc >/dev/null 2>&1; then
+        REQ="wayfire"
+    fi
+
+    if ! command -v "$REQ" >/dev/null 2>&1; then
+        printf '%s\n' "tessera-session: neither wayfire nor labwc found in PATH" >&2
+        exit 127
+    fi
+    printf '%s\n' "$REQ"
+}
+
+resolve_wayfire_config() {
+    if [ -n "${TESSERA_WAYFIRE_CONFIG:-}" ] && [ -f "$TESSERA_WAYFIRE_CONFIG" ]; then
+        printf '%s\n' "$TESSERA_WAYFIRE_CONFIG"
+    elif [ -f "$CFG_ROOT/wayfire.ini" ]; then
+        printf '%s\n' "$CFG_ROOT/wayfire.ini"
+    elif [ -f "$SYS_SHARE_DIR/wayfire/wayfire.ini" ]; then
+        printf '%s\n' "$SYS_SHARE_DIR/wayfire/wayfire.ini"
+    elif [ -f "$REL_SHARE_DIR/wayfire/wayfire.ini" ]; then
+        printf '%s\n' "$REL_SHARE_DIR/wayfire/wayfire.ini"
+    elif [ -f "$SCRIPT_DIR/wayfire/wayfire.ini" ]; then
+        printf '%s\n' "$SCRIPT_DIR/wayfire/wayfire.ini"
+    else
+        return 1
+    fi
+}
+
+launch_labwc() {
+    if ! command -v labwc >/dev/null 2>&1; then
+        printf '%s\n' "tessera-session: labwc not found in PATH" >&2
+        exit 127
+    fi
+
+    export TESSERA_COMPOSITOR="labwc"
+    if [ -n "${TESSERA_LABWC_CONFIG:-}" ] && [ -d "$TESSERA_LABWC_CONFIG" ]; then
+        LABWC_CONFIG_DIR="$TESSERA_LABWC_CONFIG"
+    elif [ -f "$USER_LABWC_DIR/rc.xml" ]; then
+        LABWC_CONFIG_DIR="$USER_LABWC_DIR"
+    elif [ -d "$SYS_SHARE_DIR/labwc" ]; then
+        LABWC_CONFIG_DIR="$SYS_SHARE_DIR/labwc"
+    elif [ -d "$REL_SHARE_DIR/labwc" ]; then
+        LABWC_CONFIG_DIR="$REL_SHARE_DIR/labwc"
+    elif [ -d "$SCRIPT_DIR/labwc" ]; then
+        LABWC_CONFIG_DIR="$SCRIPT_DIR/labwc"
+    else
+        printf '%s\n' "tessera-session: labwc config directory not found" >&2
+        exit 1
+    fi
+
+    # Чтобы labwc находил тему Tessera в $XDG_DATA_DIRS/themes/
+    DATA_BASE=""
+    if [ -d "$SYS_SHARE_DIR/themes" ]; then
+        DATA_BASE="$SYS_SHARE_DIR"
+    elif [ -d "$REL_SHARE_DIR/themes" ]; then
+        DATA_BASE="$REL_SHARE_DIR"
+    elif [ -d "$SCRIPT_DIR/themes" ]; then
+        DATA_BASE="$SCRIPT_DIR"
+    fi
+
+    if [ -n "$DATA_BASE" ]; then
+        case ":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:" in
+            *":$DATA_BASE:"*) ;;
+            *) export XDG_DATA_DIRS="$DATA_BASE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
+        esac
+    fi
+
+    exec labwc -C "$LABWC_CONFIG_DIR" "$@"
+}
+
+CHOSEN=$(choose_compositor)
+
+if [ "$CHOSEN" = "wayfire" ]; then
+    WF_CFG=$(resolve_wayfire_config || true)
+    if [ -z "$WF_CFG" ]; then
+        printf '%s\n' "tessera-session: wayfire.ini not found, falling back to labwc" >&2
+        launch_labwc "$@"
+    fi
+
+    export TESSERA_COMPOSITOR="wayfire"
+    START_TS=$(date +%s)
+    set +e
+    wayfire -c "$WF_CFG" "$@"
+    RC=$?
+    set -e
+    ELAPSED=$(( $(date +%s) - START_TS ))
+
+    if [ "$RC" -ne 0 ] && [ "$RC" -ne 143 ] && [ "$ELAPSED" -lt 5 ] && command -v labwc >/dev/null 2>&1; then
+        printf '%s\n' "tessera-session: wayfire exited with code $RC after ${ELAPSED}s, falling back to labwc" >&2
+        launch_labwc "$@"
+    fi
+    exit "$RC"
 fi
 
-exec labwc -C "$LABWC_CONFIG_DIR" "$@"
+launch_labwc "$@"
