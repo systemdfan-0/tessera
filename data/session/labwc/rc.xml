@@ -36,7 +36,8 @@
     </font>
   </theme>
 
-  <windowSwitcher show="yes" preview="yes" outlines="yes">
+  <windowSwitcher preview="yes" outlines="yes">
+    <osd show="yes" />
     <fields>
       <field content="type" width="15%" />
       <field content="identifier" width="25%" />
@@ -60,7 +61,7 @@
       <action name="Execute" command="tessera-shell glance" />
     </keybind>
     <keybind key="W-Return">
-      <action name="Execute" command="sh -c 'for t in kgx gnome-terminal konsole kitty alacritty foot xfce4-terminal xterm; do if command -v &quot;$t&quot; &gt;/dev/null 2&gt;&amp;1; then exec &quot;$t&quot;; fi; done'" />
+      <action name="Execute" command="sh -c 'for t in kgx gnome-terminal konsole kitty alacritty foot xfce4-terminal xterm; do if command -v $t; then exec $t; fi; done'" />
     </keybind>
 
     <!-- Переключение окон -->

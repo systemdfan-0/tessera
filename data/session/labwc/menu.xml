@@ -12,7 +12,7 @@
     </item>
     <separator />
     <item label="Терминал">
-      <action name="Execute" command="sh -c 'for t in kgx gnome-terminal konsole kitty alacritty foot xfce4-terminal xterm; do if command -v &quot;$t&quot; &gt;/dev/null 2&gt;&amp;1; then exec &quot;$t&quot;; fi; done'" />
+      <action name="Execute" command="sh -c 'for t in kgx gnome-terminal konsole kitty alacritty foot xfce4-terminal xterm; do if command -v $t; then exec $t; fi; done'" />
     </item>
     <separator />
     <item label="Перечитать конфиг labwc">
