@@ -45,6 +45,10 @@ bool Shell::listenOrForward(const QString &command)
                 const QString cmd = QString::fromUtf8(s->readAll()).trimmed();
                 if (cmd.startsWith(QLatin1String("wallpaper "))) emit wallpaperRequested(cmd.mid(10));
                 else if (cmd == "settings") emit settingsRequested();
+                else if (cmd.startsWith(QLatin1String("pcsettings"))) {
+                    const QString category = cmd.startsWith(QLatin1String("pcsettings:")) ? cmd.mid(11) : QString();
+                    emit pcSettingsRequested(category);
+                }
                 else if (cmd == "charms") emit charmsRequested();
                 else if (cmd == "glance") emit glanceRequested();
                 else if (cmd == "switcher") emit switcherRequested();

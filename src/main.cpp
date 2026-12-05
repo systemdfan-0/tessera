@@ -32,6 +32,7 @@
 #include "livedata.h"
 #include "shell.h"
 #include "store.h"
+#include "defaultapps.h"
 
 int main(int argc, char *argv[])
 {
@@ -66,7 +67,7 @@ int main(int argc, char *argv[])
                                   "Повторный запуск показывает или прячет Пуск: привяжите `tessera-shell` к клавише Super.");
     cli.addHelpOption();
     cli.addVersionOption();
-    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, charms, glance, switcher, search или wallpaper <картинка>", "[command] [file]");
+    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, pcsettings[:категория], charms, glance, switcher, search или wallpaper <картинка>", "[command] [file]");
     QCommandLineOption windowed("windowed", "Открыть в окне, а не на весь экран");
     QCommandLineOption taskbarOpt("taskbar", "Включить панель задач даже вне сеанса Tessera");
     QCommandLineOption screenshot("screenshot", "Сохранить снимок интерфейса в файл и выйти", "file");
@@ -96,6 +97,7 @@ int main(int argc, char *argv[])
         if (!shell->listenOrForward(cmd)) return 0; // оболочка уже запущена — команда передана ей
         if (cmd == "quit" || cmd == "hide") return 0;
         if (cmd == "settings") shell->setStartView("settings");
+        if (cmd.startsWith("pcsettings")) shell->setStartView(cmd);
         if (cmd == "glance") QTimer::singleShot(0, shell, [shell] { emit shell->glanceRequested(); });
         if (cmd == "switcher") QTimer::singleShot(0, shell, [shell] { emit shell->switcherRequested(); });
         if (cmd == "search") QTimer::singleShot(0, shell, [shell] { emit shell->searchRequested(); });
@@ -125,6 +127,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Media", Media::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Shell", shell);
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Live", LiveData::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "DefaultApps", DefaultApps::instance());
 
     if (!shot || qEnvironmentVariableIsSet("TESSERA_NOTIFICATIONS_ENABLE"))
         Notifications::instance()->startService();

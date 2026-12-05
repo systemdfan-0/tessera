@@ -32,6 +32,7 @@ qt_add_executable(tessera
     src/bluetoothcontrol.cpp src/bluetoothcontrol.h
     src/statusnotifier.cpp src/statusnotifier.h
     src/themesync.cpp src/themesync.h
+    src/defaultapps.cpp src/defaultapps.h
 )
 
 set_source_files_properties(qml/Theme.qml qml/Weather.qml qml/Pomodoro.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -80,6 +81,22 @@ qt_add_qml_module(tessera
         qml/tiles/WeatherTile.qml
         qml/tiles/WeatherIcon.qml
         qml/tiles/PomodoroTile.qml
+        qml/PcSettings.qml
+        qml/pcsettings/PersonalizationPage.qml
+        qml/pcsettings/InputPage.qml
+        qml/pcsettings/WindowsPage.qml
+        qml/pcsettings/SoundPage.qml
+        qml/pcsettings/NetworkPage.qml
+        qml/pcsettings/BluetoothPage.qml
+        qml/pcsettings/DisplayPage.qml
+        qml/pcsettings/PowerPage.qml
+        qml/pcsettings/DefaultAppsPage.qml
+        qml/pcsettings/AboutPage.qml
+        qml/controls/Toggle.qml
+        qml/controls/Choice.qml
+        qml/controls/Slider.qml
+        qml/controls/MetroButton.qml
+        qml/controls/Heading.qml
     RESOURCES
         fonts/OpenSans-300.ttf
         fonts/OpenSans-400.ttf
@@ -202,5 +219,9 @@ if(BUILD_TESTING)
         target_link_libraries(themesync-test PRIVATE LayerShellQt::Interface)
     endif()
     add_test(NAME themesync COMMAND themesync-test)
+    add_executable(defaultapps-test tests/defaultapps_test.cpp src/defaultapps.cpp src/defaultapps.h src/appmodel.cpp src/appmodel.h)
+    target_include_directories(defaultapps-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(defaultapps-test PRIVATE Qt6::Core Qt6::Gui Qt6::Quick)
+    add_test(NAME defaultapps COMMAND defaultapps-test)
     set_tests_properties(tessera-version tessera-screenshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;TESSERA_CONFIG=${CMAKE_CURRENT_BINARY_DIR}/smoke-layout.json")
 endif()

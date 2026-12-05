@@ -27,6 +27,7 @@ public:
     Q_INVOKABLE void toggle() { emit toggleRequested(); }
     Q_INVOKABLE void show() { emit showRequested(); }
     Q_INVOKABLE void openSettings() { emit settingsRequested(); }
+    Q_INVOKABLE void openPcSettings() { emit pcSettingsRequested(QString()); }
     Q_INVOKABLE void openCharms() { emit charmsRequested(); }
     Q_INVOKABLE void quit();
 
@@ -35,6 +36,7 @@ signals:
     void showRequested();
     void hideRequested();
     void settingsRequested();
+    void pcSettingsRequested(const QString &category);
     void charmsRequested();
     void glanceRequested();
     void switcherRequested();

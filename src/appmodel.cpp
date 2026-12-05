@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
+#include <QFileInfo>
 #include <QLocale>
 #include <QSet>
 #include <QStandardPaths>
@@ -100,6 +101,7 @@ bool AppModel::parse(const QString &file, const QString &id, AppEntry &out) cons
     out.path = kv.value("Path");
     out.keywords = listValue(loc("Keywords"));
     out.categories = listValue(kv.value("Categories"));
+    out.mimeTypes = listValue(kv.value("MimeType"));
     out.terminal = truthy(kv.value("Terminal"));
     return !out.name.isEmpty();
 }
@@ -238,4 +240,23 @@ QVariantList AppModel::all() const
     for (const AppEntry &a : m_apps)
         out << QVariantMap { { "appId", a.id }, { "name", a.name }, { "iconName", a.icon }, { "letter", letterOf(a.name) } };
     return out;
+}
+
+QVariantList AppModel::appsByMimeType(const QString &mime) const
+{
+    QVariantList out;
+    if (mime.isEmpty()) return out;
+    for (const AppEntry &a : m_apps) {
+        if (!a.mimeTypes.contains(mime)) continue;
+        out << QVariantMap { { "appId", a.id }, { "name", a.name }, { "iconName", a.icon }, { "letter", letterOf(a.name) } };
+    }
+    return out;
+}
+
+QString AppModel::idForDesktopFile(const QString &basename) const
+{
+    if (basename.isEmpty()) return {};
+    for (const AppEntry &a : m_apps)
+        if (QFileInfo(a.file).fileName() == basename) return a.id;
+    return {};
 }
