@@ -66,7 +66,7 @@ int main(int argc, char *argv[])
                                   "Повторный запуск показывает или прячет Пуск: привяжите `tessera-shell` к клавише Super.");
     cli.addHelpOption();
     cli.addVersionOption();
-    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, charms, glance, switcher, search или wallpaper <картинка>", "[command] [file]");
+    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, charms, glance, switcher, search, layout-next или wallpaper <картинка>", "[command] [file]");
     QCommandLineOption windowed("windowed", "Открыть в окне, а не на весь экран");
     QCommandLineOption taskbarOpt("taskbar", "Включить панель задач даже вне сеанса Tessera");
     QCommandLineOption screenshot("screenshot", "Сохранить снимок интерфейса в файл и выйти", "file");
@@ -125,6 +125,9 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Media", Media::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Shell", shell);
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Live", LiveData::instance());
+
+    QObject::connect(shell, &Shell::layoutNextRequested,
+                     InputSettings::instance(), &InputSettings::nextLayout);
 
     if (!shot || qEnvironmentVariableIsSet("TESSERA_NOTIFICATIONS_ENABLE"))
         Notifications::instance()->startService();

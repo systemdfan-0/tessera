@@ -23,6 +23,15 @@ int main(int argc, char **argv)
     CHECK(InputSettings::layoutShortLabel(QStringLiteral("ru")) == QStringLiteral("RU"));
     CHECK(InputSettings::layoutShortLabel(QStringLiteral("ua")) == QStringLiteral("UK"));
     CHECK(InputSettings::layoutShortLabel(QStringLiteral("de")) == QStringLiteral("DE"));
+    CHECK(InputSettings::layoutShortLabel(QStringLiteral("Russian")) == QStringLiteral("RU"));
+    CHECK(InputSettings::layoutShortLabel(QStringLiteral("English (US)")) == QStringLiteral("EN"));
+    CHECK(InputSettings::wayfireXkbGrpOptions(QStringLiteral("alt_shift+win_space"))
+          == QStringLiteral("grp:alt_shift_toggle"));
+    CHECK(InputSettings::wayfireXkbGrpOptions(QStringLiteral("win_space")).isEmpty());
+    CHECK(InputSettings::wayfireXkbGrpOptions(QStringLiteral("ctrl_shift"))
+          == QStringLiteral("grp:ctrl_shift_toggle"));
+    CHECK(InputSettings::shortcutUsesWinSpace(QStringLiteral("alt_shift+win_space")));
+    CHECK(!InputSettings::shortcutUsesWinSpace(QStringLiteral("alt_shift")));
 
     // Разбор и обновление environment с сохранением комментариев и чужих переменных
     const QString userEnvSample = QStringLiteral(
@@ -204,7 +213,10 @@ int main(int argc, char **argv)
     CHECK(updatedWfIni.contains(QStringLiteral("plugins = animate command decoration")));
     CHECK(updatedWfIni.contains(QStringLiteral("custom_option = keep_me")));
     CHECK(updatedWfIni.contains(QStringLiteral("xkb_layout = us,de")));
-    CHECK(updatedWfIni.contains(QStringLiteral("xkb_options = caps:ctrl_modifier,grp:win_space_toggle")));
+    CHECK(updatedWfIni.contains(QStringLiteral("xkb_options = caps:ctrl_modifier")));
+    CHECK(!updatedWfIni.contains(QStringLiteral("grp:win_space_toggle")));
+    CHECK(updatedWfIni.contains(QStringLiteral("binding_layout_next = <super> KEY_SPACE")));
+    CHECK(updatedWfIni.contains(QStringLiteral("command_layout_next = tessera-shell layout-next")));
     CHECK(updatedWfIni.contains(QStringLiteral("cursor_theme = breeze")));
     CHECK(updatedWfIni.contains(QStringLiteral("cursor_size = 32")));
     CHECK(updatedWfIni.contains(QStringLiteral("ignore_views = all")));
@@ -224,6 +236,17 @@ int main(int argc, char **argv)
     CHECK(parsedWf.rc.tapToClick == false);
     CHECK(parsedWf.rc.windowDecorations == false);
     CHECK(parsedWf.windowAnimations == QStringLiteral("simple"));
+
+    // Комбинация «Alt+Shift + Win+Space» восстанавливается из xkb_options и [command]
+    const QString comboWfIni = QStringLiteral(
+        "[input]\n"
+        "xkb_layout = us,ru\n"
+        "xkb_options = grp:alt_shift_toggle\n\n"
+        "[command]\n"
+        "binding_layout_next = <super> KEY_SPACE\n"
+        "command_layout_next = tessera-shell layout-next\n");
+    CHECK(InputSettings::parseWayfireIniText(comboWfIni).env.toggleShortcut
+          == QStringLiteral("alt_shift+win_space"));
 
     const QString offWfIni = InputSettings::updateWayfireIniText(
         updatedWfIni, { QStringLiteral("us") }, QStringLiteral("alt_shift"),

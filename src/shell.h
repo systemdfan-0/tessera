@@ -40,6 +40,7 @@ signals:
     void switcherRequested();
     void searchRequested();
     void wallpaperRequested(const QString &path);
+    void layoutNextRequested();
 
 private:
     QLocalServer m_server;
