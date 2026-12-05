@@ -5,6 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick DBus Network Svg ShaderTools)
+find_package(LayerShellQt QUIET)
 qt_standard_project_setup(REQUIRES 6.5)
 
 include(GNUInstallDirs)
@@ -23,6 +24,7 @@ qt_add_executable(tessera
     src/updates.cpp src/updates.h
     src/quicksettings.cpp src/quicksettings.h
     src/audiolevel.cpp src/audiolevel.h
+    src/notifications.cpp src/notifications.h
 )
 
 set_source_files_properties(qml/Theme.qml qml/Weather.qml qml/Pomodoro.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -53,6 +55,7 @@ qt_add_qml_module(tessera
         qml/Charms.qml
         qml/QuickPanel.qml
         qml/GlanceScreen.qml
+        qml/NotificationToast.qml
         qml/effects/GlassTile.qml
         qml/tiles/AppTile.qml
         qml/tiles/ClockTile.qml
@@ -62,6 +65,7 @@ qt_add_qml_module(tessera
         qml/tiles/FolderTile.qml
         qml/tiles/StackTile.qml
         qml/tiles/UpdatesTile.qml
+        qml/tiles/NotificationsTile.qml
         qml/tiles/WeatherTile.qml
         qml/tiles/WeatherIcon.qml
         qml/tiles/PomodoroTile.qml
@@ -86,6 +90,10 @@ set_target_properties(tessera PROPERTIES OUTPUT_NAME tessera-shell)
 target_include_directories(tessera PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_definitions(tessera PRIVATE TESSERA_VERSION="${PROJECT_VERSION}")
 target_link_libraries(tessera PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Network Qt6::Svg)
+if(LayerShellQt_FOUND)
+    target_compile_definitions(tessera PRIVATE TESSERA_HAS_LAYER_SHELL=1)
+    target_link_libraries(tessera PRIVATE LayerShellQt::Interface)
+endif()
 
 install(TARGETS tessera RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES data/io.github.systemdfan.Tessera.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
@@ -124,5 +132,10 @@ if(BUILD_TESTING)
     target_include_directories(audiolevel-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(audiolevel-test PRIVATE Qt6::Core Qt6::Qml)
     add_test(NAME audiolevel COMMAND audiolevel-test)
+    add_executable(notifications-test tests/notifications_test.cpp src/notifications.cpp src/notifications.h)
+    target_include_directories(notifications-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_definitions(notifications-test PRIVATE TESSERA_VERSION="${PROJECT_VERSION}")
+    target_link_libraries(notifications-test PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Qml)
+    add_test(NAME notifications COMMAND notifications-test)
     set_tests_properties(tessera-version tessera-screenshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;TESSERA_CONFIG=${CMAKE_CURRENT_BINARY_DIR}/smoke-layout.json")
 endif()

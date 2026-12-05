@@ -1,0 +1,116 @@
+#include "notifications.h"
+
+#include <QCoreApplication>
+#include <cstdio>
+
+#define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); return 1; } } while (0)
+
+int main(int argc, char **argv)
+{
+    QCoreApplication app(argc, argv);
+
+    // Проверка определения сеанса Tessera
+    CHECK(Notifications::isTesseraSession(QStringLiteral("Tessera")));
+    CHECK(Notifications::isTesseraSession(QStringLiteral("tessera:wlroots")));
+    CHECK(!Notifications::isTesseraSession(QStringLiteral("GNOME")));
+    CHECK(!Notifications::isTesseraSession(QStringLiteral("KDE")));
+    CHECK(!Notifications::isTesseraSession(QString()));
+
+    // Нормализация desktop-entry и сопоставление с приложением
+    CHECK(Notifications::normalizeDesktopEntry(QStringLiteral("org.telegram.desktop.desktop")) == QStringLiteral("org.telegram.desktop"));
+    CHECK(Notifications::normalizeDesktopEntry(QStringLiteral("/usr/share/applications/Firefox.desktop")) == QStringLiteral("firefox"));
+    CHECK(Notifications::normalizeDesktopEntry(QStringLiteral("  ")) == QString());
+
+    QVariantMap hints;
+    hints.insert(QStringLiteral("desktop-entry"), QStringLiteral("org.telegram.desktop.desktop"));
+    CHECK(Notifications::resolveDesktopEntry(QStringLiteral("Telegram Desktop"), hints) == QStringLiteral("org.telegram.desktop"));
+    CHECK(Notifications::resolveDesktopEntry(QStringLiteral("Firefox"), {}) == QStringLiteral("firefox"));
+
+    // Разбор actions и очистка HTML/Pango-разметки
+    const QVariantList acts = Notifications::parseActions({
+        QStringLiteral("default"), QStringLiteral("Открыть"),
+        QStringLiteral("reply"), QStringLiteral("Ответить"),
+        QStringLiteral("dangling")
+    });
+    CHECK(acts.size() == 2);
+    CHECK(acts.at(0).toMap().value(QStringLiteral("key")) == QStringLiteral("default"));
+    CHECK(acts.at(1).toMap().value(QStringLiteral("label")) == QStringLiteral("Ответить"));
+
+    CHECK(Notifications::stripMarkup(QStringLiteral("<b>Привет</b> &amp; &lt;мир&gt;")) == QStringLiteral("Привет & <мир>"));
+    CHECK(Notifications::resolveTimeoutMs(-1) == 6000);
+    CHECK(Notifications::resolveTimeoutMs(0) == 0);
+    CHECK(Notifications::resolveTimeoutMs(250) == 1000);
+    CHECK(Notifications::resolveTimeoutMs(4500) == 4500);
+
+    // Хранилище (максимум 50), replaces_id, счётчики по appId/appName, закрытие и действия
+    Notifications *n = Notifications::instance();
+    n->clearAll();
+    CHECK(n->unreadCount() == 0);
+    CHECK(n->items().isEmpty());
+
+    QVariantMap tgHints;
+    tgHints.insert(QStringLiteral("desktop-entry"), QStringLiteral("org.telegram.desktop"));
+    const uint id1 = n->receiveNotification(
+        QStringLiteral("Telegram Desktop"), 0, QStringLiteral("telegram"),
+        QStringLiteral("<b>Алиса</b>"), QStringLiteral("Привет!"),
+        { QStringLiteral("default"), QStringLiteral("Открыть") }, tgHints, -1);
+    CHECK(id1 > 0);
+    CHECK(n->unreadCount() == 1);
+    CHECK(n->unreadForApp(QStringLiteral("org.telegram.desktop"), QStringLiteral("Telegram Desktop")) == 1);
+    CHECK(n->unreadForApp(QStringLiteral("firefox"), QStringLiteral("Firefox")) == 0);
+    CHECK(n->currentToast().value(QStringLiteral("id")).toUInt() == id1);
+    CHECK(n->currentToast().value(QStringLiteral("summary")) == QStringLiteral("Алиса"));
+
+    // Обновление существующего уведомления через replaces_id
+    const uint id1r = n->receiveNotification(
+        QStringLiteral("Telegram Desktop"), id1, QStringLiteral("telegram"),
+        QStringLiteral("Алиса"), QStringLiteral("Два новых сообщения"),
+        { QStringLiteral("default"), QStringLiteral("Открыть") }, tgHints, 5000);
+    CHECK(id1r == id1);
+    CHECK(n->unreadCount() == 1);
+    CHECK(n->items().size() == 1);
+    CHECK(n->items().first().toMap().value(QStringLiteral("body")) == QStringLiteral("Два новых сообщения"));
+
+    // Клик по тосту вызывает ActionInvoked и помечает прочитанным
+    uint invokedId = 0;
+    QString invokedKey;
+    QObject::connect(n, &Notifications::actionInvoked, &app, [&](uint id, const QString &key) {
+        invokedId = id;
+        invokedKey = key;
+    });
+    n->invokeAction(id1, QStringLiteral("default"));
+    CHECK(invokedId == id1);
+    CHECK(invokedKey == QStringLiteral("default"));
+    CHECK(n->unreadCount() == 0);
+    CHECK(n->currentToast().isEmpty());
+
+    // Проверка лимита в 50 уведомлений
+    for (int i = 0; i < 60; ++i) {
+        n->receiveNotification(QStringLiteral("Firefox"), 0, QStringLiteral("firefox"),
+                               QStringLiteral("Заголовок %1").arg(i), QStringLiteral("Текст"),
+                               {}, {}, -1);
+    }
+    CHECK(n->items().size() == Notifications::MaxHistory);
+    CHECK(n->unreadCount() == Notifications::MaxHistory);
+    CHECK(n->unreadForApp(QStringLiteral("firefox"), QStringLiteral("Firefox")) == Notifications::MaxHistory);
+
+    n->markAppRead(QStringLiteral("firefox"), QStringLiteral("Firefox"));
+    CHECK(n->unreadCount() == 0);
+    CHECK(n->items().size() == Notifications::MaxHistory);
+
+    // Истечение и удаление
+    const uint id2 = n->receiveNotification(QStringLiteral("System"), 0, QString(),
+                                            QStringLiteral("Диск"), QStringLiteral("Смонтирован"), {}, {}, -1);
+    CHECK(n->currentToast().value(QStringLiteral("id")).toUInt() == id2);
+    n->expireToast(id2);
+    CHECK(n->currentToast().isEmpty());
+    CHECK(n->unreadCount() == 1);
+
+    n->dismiss(id2);
+    CHECK(n->unreadCount() == 0);
+    CHECK(n->items().size() == Notifications::MaxHistory - 1);
+
+    n->clearAll();
+    CHECK(n->items().isEmpty());
+    return 0;
+}

@@ -18,6 +18,7 @@ Item {
     property var last: ({})
     property var recent: ({})
     readonly property bool hasPeek: live && !small && (isSteamClient ? !!last.gameId : !!recent.name)
+    readonly property int badgeCount: Notifications.unreadCount > 0 ? Notifications.unreadForApp(t.tile.appId, t.app.name || "") : 0
     property bool peek: false
     clip: true
 
@@ -129,5 +130,28 @@ Item {
         font.family: Theme.font
         font.pixelSize: 13 * t.uiScale
         elide: Text.ElideRight
+    }
+
+    // Бейдж-счётчик непрочитанных уведомлений для этого приложения
+    Rectangle {
+        visible: t.badgeCount > 0
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.margins: (t.small ? 4 : 7) * t.uiScale
+        height: (t.small ? 18 : 22) * t.uiScale
+        width: Math.max(height, badgeText.implicitWidth + 10 * t.uiScale)
+        color: Qt.rgba(0.10, 0.10, 0.12, 0.92)
+        border.width: Math.max(1, 1.5 * t.uiScale)
+        border.color: Theme.fg
+
+        Text {
+            id: badgeText
+            anchors.centerIn: parent
+            text: t.badgeCount > 99 ? "99+" : String(t.badgeCount)
+            color: Theme.fg
+            font.family: Theme.font
+            font.weight: Font.DemiBold
+            font.pixelSize: (t.small ? 11 : 12) * t.uiScale
+        }
     }
 }

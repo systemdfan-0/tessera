@@ -194,6 +194,7 @@ Window {
         { type: "system", name: "Система", size: "medium" },
         { type: "folder", folder: "downloads", name: "Загрузки", size: "medium" },
         { type: "updates", name: "Обновления системы", size: "medium" },
+        { type: "notifications", name: "Уведомления", size: "wide" },
         { type: "weather", name: "Погода", size: "wide" },
         { type: "pomodoro", name: "Помидор", size: "medium" }
     ]
@@ -264,6 +265,7 @@ Window {
         launching = true
         sounds.play("launch")
         const app = Apps.get(appId)
+        Notifications.markAppRead(appId, app.name || "")
         splash.appId = appId
         splash.color = Theme.tileColor({ type: "app", appId: appId })
         splash.icon = app.iconName || ""
@@ -424,6 +426,7 @@ Window {
                     const sw = Apps.firstOf(["org.kde.discover", "org.gnome.Software", "octopi", "pamac-manager", "org.manjaro.pamac.manager"])
                     if (sw) win.launchApp(sw, rect); else Updates.refresh()
                 }
+                else if (tile.type === "notifications") Notifications.markAllRead()
             }
             onContextRequested: (tile) => { win.editing = true; win.selectedKey = tile.key }
             onMoved: (key, g, i) => win.move(key, g, i)
@@ -660,6 +663,10 @@ Window {
         onClose: win.settingsOpen = false
         onReset: win.resetLayout()
         onPlaySound: (name) => sounds.preview(name)
+    }
+
+    NotificationToast {
+        uiScale: win.scale
     }
 
     onActiveChanged: {
