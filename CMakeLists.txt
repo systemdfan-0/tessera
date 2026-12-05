@@ -53,6 +53,7 @@ qt_add_qml_module(tessera
         qml/tiles/SystemTile.qml
         qml/tiles/FolderTile.qml
         qml/tiles/StackTile.qml
+        qml/tiles/UpdatesTile.qml
     RESOURCES
         fonts/OpenSans-300.ttf
         fonts/OpenSans-400.ttf

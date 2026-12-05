@@ -69,6 +69,7 @@ QtObject {
         }
         if (tile.type === "music") return musicColor
         if (tile.type === "system") return systemColor
+        if (tile.type === "updates") return "#2D6A8A"
         if (tile.type === "folder") return folderColor
         if (tile.type === "photos") return "#101010"
         if (tile.type === "stack") return Qt.darker(accent, 1.25)

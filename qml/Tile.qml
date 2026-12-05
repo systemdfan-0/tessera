@@ -119,6 +119,7 @@ Item {
                 case "system": return systemC
                 case "folder": return folderC
                 case "stack": return stackC
+                case "updates": return updatesC
                 default: return appC
                 }
             }
@@ -169,6 +170,7 @@ Item {
     Component { id: musicC; MusicTile { tile: root.tile; uiScale: root.uiScale; live: root.live } }
     Component { id: systemC; SystemTile { tile: root.tile; uiScale: root.uiScale; live: root.live } }
     Component { id: folderC; FolderTile { tile: root.tile; uiScale: root.uiScale } }
+    Component { id: updatesC; UpdatesTile { tile: root.tile; uiScale: root.uiScale; live: root.live } }
     Component { id: stackC; StackTile { tile: root.tile; uiScale: root.uiScale } }
 
     MouseArea {

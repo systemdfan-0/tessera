@@ -185,7 +185,8 @@ Window {
         { type: "photos", name: "Фотографии", size: "large" },
         { type: "music", name: "Музыка", size: "wide" },
         { type: "system", name: "Система", size: "medium" },
-        { type: "folder", folder: "downloads", name: "Загрузки", size: "medium" }
+        { type: "folder", folder: "downloads", name: "Загрузки", size: "medium" },
+        { type: "updates", name: "Обновления системы", size: "medium" }
     ]
     function hasBuiltin(b) {
         for (const grp of groups) for (const t of grp.tiles)
@@ -373,6 +374,10 @@ Window {
                 else if (tile.type === "stack") stackPanel.open(tile, rect)
                 else if (tile.type === "folder") win.openFolder(tile.folder)
                 else if (tile.type === "music") Media.playPause()
+                else if (tile.type === "updates") {
+                    const sw = Apps.firstOf(["org.kde.discover", "org.gnome.Software", "octopi", "pamac-manager", "org.manjaro.pamac.manager"])
+                    if (sw) win.launchApp(sw, rect); else Updates.refresh()
+                }
             }
             onContextRequested: (tile) => { win.editing = true; win.selectedKey = tile.key }
             onMoved: (key, g, i) => win.move(key, g, i)

@@ -58,6 +58,7 @@ function sizesFor(type) {
     case "photos": return ["medium", "wide", "large"]
     case "music": return ["medium", "wide"]
     case "system": return ["medium", "wide"]
+    case "updates": return ["medium", "wide"]
     case "folder": return ["small", "medium"]
     case "stack": return ["medium", "wide"]
     default: return ["small", "medium", "wide"]

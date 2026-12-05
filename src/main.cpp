@@ -14,6 +14,7 @@
 #include "appmodel.h"
 #include "iconprovider.h"
 #include "pixelart.h"
+#include "updates.h"
 #include <QFileInfo>
 #include "media.h"
 #include "sysinfo.h"
@@ -95,6 +96,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Launcher", Launcher::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Store", Store::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Sys", SysInfo::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Updates", Updates::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Media", Media::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Shell", shell);
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Live", LiveData::instance());
