@@ -24,6 +24,21 @@ sudo pacman -S --needed pacman-contrib brightnessctl playerctl swaybg
 - `playerctl` — клавиша «пауза»;
 - `swaybg` — запасные обои рабочего стола.
 
+Интеграция с сеансом (порталы, polkit, блокировка, съёмные диски) тоже
+необязательна, но без неё часть системных диалогов и горячих сценариев
+не работает:
+
+```bash
+sudo pacman -S --needed xdg-desktop-portal xdg-desktop-portal-gtk \
+  xdg-desktop-portal-wlr lxqt-policykit swayidle swaylock udisks2
+```
+
+- `xdg-desktop-portal`, `xdg-desktop-portal-gtk` — файловые диалоги, настройки и прочие порталы;
+- `xdg-desktop-portal-wlr` — захват экрана и снимки через порталы (Zoom, браузеры, OBS);
+- `lxqt-policykit` — запрос пароля для действий через polkit (первым запускается `tessera-session-services`, если агент ещё не работает);
+- `swayidle`, `swaylock` — блокировка экрана через 10 минут бездействия и перед сном; экран гаснет через 5 минут силами Wayfire;
+- `udisks2` — уведомление «Подключён диск …» с действиями «Открыть» и «Игнорировать».
+
 ## 2. Сборка и установка
 
 ```bash

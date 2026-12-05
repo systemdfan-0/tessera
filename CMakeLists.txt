@@ -33,6 +33,8 @@ qt_add_executable(tessera
     src/bluetoothcontrol.cpp src/bluetoothcontrol.h
     src/statusnotifier.cpp src/statusnotifier.h
     src/themesync.cpp src/themesync.h
+    src/autostart.cpp src/autostart.h
+    src/drives.cpp src/drives.h
 )
 
 set_source_files_properties(qml/Theme.qml qml/Weather.qml qml/Pomodoro.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -121,7 +123,11 @@ install(FILES data/io.github.systemdfan.Tessera.svg DESTINATION ${CMAKE_INSTALL_
 install(FILES data/io.github.systemdfan.Tessera.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
 # Сеанс Tessera на Wayland (Wayfire с анимациями и запасной labwc): пункт в экране входа, скрипт и конфиги композиторов
 install(PROGRAMS data/session/tessera-session data/session/tessera-screenshot DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(PROGRAMS data/session/tessera-session-services DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES data/session/wayland-sessions/tessera.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/wayland-sessions)
+# Порталы: gtk — файловые диалоги и настройки, wlr — ScreenCast/Screenshot в wlroots
+install(FILES data/session/portals/tessera-portals.conf
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/xdg-desktop-portal)
 install(FILES data/session/wayfire/wayfire.ini
         DESTINATION ${CMAKE_INSTALL_DATADIR}/tessera-shell/wayfire)
 install(FILES data/session/labwc/rc.xml data/session/labwc/menu.xml data/session/labwc/themerc-override
@@ -207,5 +213,18 @@ if(BUILD_TESTING)
         target_link_libraries(themesync-test PRIVATE LayerShellQt::Interface)
     endif()
     add_test(NAME themesync COMMAND themesync-test)
+    add_executable(autostart-test tests/autostart_test.cpp src/autostart.cpp src/autostart.h)
+    target_include_directories(autostart-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(autostart-test PRIVATE Qt6::Core Qt6::Qml)
+    add_test(NAME autostart COMMAND autostart-test)
+    add_executable(drives-test tests/drives_test.cpp
+        src/drives.cpp src/drives.h
+        src/notifications.cpp src/notifications.h
+        src/launcher.cpp src/launcher.h
+        src/appmodel.cpp src/appmodel.h)
+    target_include_directories(drives-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_definitions(drives-test PRIVATE TESSERA_VERSION="${PROJECT_VERSION}")
+    target_link_libraries(drives-test PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Qml)
+    add_test(NAME drives COMMAND drives-test)
     set_tests_properties(tessera-version tessera-screenshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;TESSERA_CONFIG=${CMAKE_CURRENT_BINARY_DIR}/smoke-layout.json")
 endif()

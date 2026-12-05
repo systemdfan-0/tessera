@@ -9,6 +9,12 @@ if command -v systemctl >/dev/null 2>&1; then
     systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE >/dev/null 2>&1 || true
 fi
 
+# Порталы, агент polkit, блокировка по бездействию и перед сном.
+# Скрипт сам импортирует окружение и перезапускает xdg-desktop-portal.
+if command -v tessera-session-services >/dev/null 2>&1; then
+    tessera-session-services >/dev/null 2>&1 &
+fi
+
 # Обои рабочего стола и уведомления рисует сама Tessera (layer-shell и org.freedesktop.Notifications)
 
 # Запуск оболочки Tessera с показом начального экрана

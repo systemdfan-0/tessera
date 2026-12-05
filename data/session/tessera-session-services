@@ -1,0 +1,128 @@
+#!/bin/sh
+# Вспомогательные службы сеанса Tessera.
+# Запускается из [autostart] Wayfire и из labwc/autostart после появления
+# WAYLAND_DISPLAY. Все утилиты необязательны: отсутствие любой не мешает сеансу.
+
+set -u
+
+export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Tessera}"
+export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-$XDG_CURRENT_DESKTOP}"
+
+ENV_VARS="WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE XDG_RUNTIME_DIR XDG_SESSION_ID TESSERA_COMPOSITOR XCURSOR_THEME XCURSOR_SIZE QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME"
+
+# 1. Окружение должно попасть в D-Bus и systemd --user до активации порталов
+#    и прочих служб, иначе xdg-desktop-portal не увидит Wayland и Tessera.
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --systemd $ENV_VARS >/dev/null 2>&1 ||
+        dbus-update-activation-environment $ENV_VARS >/dev/null 2>&1 || true
+fi
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user import-environment $ENV_VARS >/dev/null 2>&1 || true
+fi
+
+# 2. Порталы читают XDG_CURRENT_DESKTOP только при запуске. Перезапускаем
+#    бэкенды и сам портал, чтобы они подхватили окружение нового сеанса.
+#    try-restart не трогает выключенные/неустановленные службы.
+if command -v systemctl >/dev/null 2>&1; then
+    for service in xdg-desktop-portal-gtk xdg-desktop-portal-wlr xdg-desktop-portal; do
+        systemctl --user try-restart "$service.service" >/dev/null 2>&1 || true
+    done
+fi
+
+# 3. Агент polkit: только один, и только если ни один уже не работает.
+process_running() {
+    if command -v pgrep >/dev/null 2>&1; then
+        pgrep -f -- "$1" >/dev/null 2>&1
+    else
+        ps -e -o args= 2>/dev/null | grep -F -- "$1" | grep -v grep >/dev/null 2>&1
+    fi
+}
+
+POLKIT_RUNNING=0
+for agent in lxqt-policykit-agent polkit-kde-authentication-agent-1 polkit-gnome-authentication-agent-1 mate-polkit; do
+    if process_running "$agent"; then
+        POLKIT_RUNNING=1
+        break
+    fi
+done
+
+if [ "$POLKIT_RUNNING" -eq 0 ]; then
+    AGENT=""
+    for candidate in \
+        lxqt-policykit-agent \
+        /usr/lib/polkit-kde-authentication-agent-1 \
+        /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 \
+        mate-polkit
+    do
+        case "$candidate" in
+            /*)
+                if [ -x "$candidate" ]; then
+                    AGENT="$candidate"
+                    break
+                fi
+                ;;
+            *)
+                resolved=$(command -v "$candidate" 2>/dev/null || true)
+                if [ -n "$resolved" ]; then
+                    AGENT="$resolved"
+                    break
+                fi
+                ;;
+        esac
+    done
+
+    if [ -n "$AGENT" ]; then
+        if command -v setsid >/dev/null 2>&1; then
+            setsid "$AGENT" >/dev/null 2>&1 &
+        else
+            "$AGENT" >/dev/null 2>&1 &
+        fi
+    fi
+fi
+
+# 4. Блокировка по бездействию. Гашение экрана через 5 минут делает плагин
+#    idle самого Wayfire ([idle] dpms_timeout в wayfire.ini). swayidle держит
+#    блокировку через 10 минут и перед засыпанием. Для labwc, если есть wlopm,
+#    дополнительно гасим экран через 5 минут.
+IDLE_ENABLED="${TESSERA_IDLE_ENABLED:-1}"
+case "$IDLE_ENABLED" in
+    0|false|no|off) IDLE_ENABLED=0 ;;
+    *) IDLE_ENABLED=1 ;;
+esac
+
+if [ "$IDLE_ENABLED" -eq 1 ] && command -v swayidle >/dev/null 2>&1 &&
+   command -v swaylock >/dev/null 2>&1; then
+    LOCK_MINUTES="${TESSERA_LOCK_MINUTES:-10}"
+    case "$LOCK_MINUTES" in
+        ''|*[!0-9]*) LOCK_MINUTES=10 ;;
+    esac
+    [ "$LOCK_MINUTES" -lt 1 ] && LOCK_MINUTES=10
+
+    # Metro-палитра: тёмный фон и акцент Tessera (#1BA1E2).
+    # -f: swaylock уходит в фон после блокировки (нужно для before-sleep с -w);
+    # pidof: не запускать второй экземпляр поверх уже открытого.
+    LOCK_CMD="pidof swaylock >/dev/null || swaylock -f -c 1d1d1d --ring-color 1ba1e2 --key-hl-color 1ba1e2 --bs-hl-color 1ba1e2 --line-color 1ba1e2 --text-color ffffff --inside-color 1d1d1dcc --separator-color 00000000"
+
+    if ! process_running "swayidle"; then
+        if [ "${TESSERA_COMPOSITOR:-}" = "labwc" ] && command -v wlopm >/dev/null 2>&1; then
+            DPMS_MINUTES="${TESSERA_DPMS_MINUTES:-5}"
+            case "$DPMS_MINUTES" in
+                ''|*[!0-9]*) DPMS_MINUTES=5 ;;
+            esac
+            [ "$DPMS_MINUTES" -lt 1 ] && DPMS_MINUTES=5
+            swayidle -w \
+                timeout "$((DPMS_MINUTES * 60))" "wlopm --off '*'" \
+                resume "wlopm --on '*'" \
+                timeout "$((LOCK_MINUTES * 60))" "$LOCK_CMD" \
+                lock "$LOCK_CMD" \
+                before-sleep "$LOCK_CMD" >/dev/null 2>&1 &
+        else
+            swayidle -w \
+                timeout "$((LOCK_MINUTES * 60))" "$LOCK_CMD" \
+                lock "$LOCK_CMD" \
+                before-sleep "$LOCK_CMD" >/dev/null 2>&1 &
+        fi
+    fi
+fi
+
+exit 0

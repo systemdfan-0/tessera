@@ -18,6 +18,12 @@ optdepends=('xdg-utils: open folders from folder tiles'
             'grim: screenshots in Tessera session'
             'slurp: region screenshots in Tessera session'
             'wl-clipboard: copy screenshots to clipboard'
+            'xdg-desktop-portal-gtk: file chooser and settings portal'
+            'xdg-desktop-portal-wlr: screen capture and screenshots in portals'
+            'lxqt-policykit: polkit authentication agent'
+            'swayidle: idle lock and lock before sleep'
+            'swaylock: screen lock'
+            'udisks2: removable drive notifications'
             'plymouth: Tessera boot splash')
 provides=('tessera-shell')
 conflicts=('tessera-shell')

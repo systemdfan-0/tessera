@@ -25,6 +25,8 @@
 #include "bluetoothcontrol.h"
 #include "statusnotifier.h"
 #include "themesync.h"
+#include "autostart.h"
+#include "drives.h"
 #include <QFileInfo>
 #include "media.h"
 #include "sysinfo.h"
@@ -123,6 +125,8 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Tray", StatusNotifier::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "ThemeSync", ThemeSync::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Media", Media::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Autostart", Autostart::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Drives", Drives::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Shell", shell);
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Live", LiveData::instance());
 
@@ -142,6 +146,15 @@ int main(int argc, char *argv[])
     engine.loadFromModule("Tessera", "Main");
     if (engine.rootObjects().isEmpty()) return 1;
     if (!wallpaperPath.isEmpty()) QTimer::singleShot(0, shell, [shell, wallpaperPath] { emit shell->wallpaperRequested(wallpaperPath); });
+
+    // Сеансовые службы: XDG autostart и съёмные диски. В режиме скриншота и в
+    // чужих DE ничего не запускаем и не читаем пользовательские приложения.
+    if (!shot && Notifications::isTesseraSession(qEnvironmentVariable("XDG_CURRENT_DESKTOP"))) {
+        if (!qEnvironmentVariableIsSet("TESSERA_DISABLE_AUTOSTART"))
+            Autostart::instance()->runOnce();
+        if (!qEnvironmentVariableIsSet("TESSERA_DISABLE_DRIVES"))
+            Drives::instance()->start();
+    }
 
     if (shot) {
         auto *win = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
