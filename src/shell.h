@@ -39,6 +39,7 @@ signals:
     void glanceRequested();
     void switcherRequested();
     void searchRequested();
+    void clipboardRequested();
     void wallpaperRequested(const QString &path);
 
 private:

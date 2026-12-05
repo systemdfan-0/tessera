@@ -225,6 +225,7 @@ Window {
         if (Toplevels.inTesseraSession) themeSyncTimer.restart()
         if (Shell.startView === "glance") glance.open()
         else if (Shell.startView === "switcher") switcher.open()
+        else if (Shell.startView === "clipboard") clipboardPanel.open()
     }
     Timer {
         id: themeSyncTimer
@@ -292,7 +293,7 @@ Window {
         rootFocus.forceActiveFocus()
     }
     function resetTransientPopups() {
-        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; stackPanel.stack = null; bgMenu.close(); charms.close(); switcher.close()
+        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; stackPanel.stack = null; bgMenu.close(); charms.close(); switcher.close(); clipboardPanel.close()
     }
     function hideShellImmediate() {
         closeAnim.stop()
@@ -325,6 +326,7 @@ Window {
         function onSwitcherRequested() { win.showShell(); switcher.open() }
         function onSearchRequested() { win.showShell(); win.view = "apps"; appsView.startSearch("") }
         function onCharmsRequested() { win.showShell(); charms.open() }
+        function onClipboardRequested() { clipboardPanel.toggle() }
         function onWallpaperRequested(path) { Theme.useImage(path); win.showShell() }
     }
     // Запуск: плитка разворачивается на весь экран цветом приложения, как заставка в Windows 8
@@ -772,6 +774,11 @@ Window {
     }
 
     NotificationToast {
+        uiScale: win.scale
+    }
+
+    ClipboardPanel {
+        id: clipboardPanel
         uiScale: win.scale
     }
 

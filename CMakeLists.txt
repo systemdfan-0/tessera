@@ -32,6 +32,7 @@ qt_add_executable(tessera
     src/bluetoothcontrol.cpp src/bluetoothcontrol.h
     src/statusnotifier.cpp src/statusnotifier.h
     src/themesync.cpp src/themesync.h
+    src/clipboard.cpp src/clipboard.h
 )
 
 set_source_files_properties(qml/Theme.qml qml/Weather.qml qml/Pomodoro.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -63,6 +64,7 @@ qt_add_qml_module(tessera
         qml/QuickPanel.qml
         qml/GlanceScreen.qml
         qml/NotificationToast.qml
+        qml/ClipboardPanel.qml
         qml/Taskbar.qml
         qml/TaskbarPopover.qml
         qml/DesktopWallpaper.qml
@@ -103,6 +105,8 @@ target_link_libraries(tessera-wlr-toplevel PRIVATE Qt6::Core Qt6::WaylandClient)
 qt6_generate_wayland_protocol_client_sources(tessera-wlr-toplevel PRIVATE_CODE FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/virtual-keyboard-unstable-v1.xml
+    ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-data-control-v1.xml
+    ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-data-control-unstable-v1.xml
 )
 
 set_target_properties(tessera PROPERTIES OUTPUT_NAME tessera-shell)
@@ -202,5 +206,14 @@ if(BUILD_TESTING)
         target_link_libraries(themesync-test PRIVATE LayerShellQt::Interface)
     endif()
     add_test(NAME themesync COMMAND themesync-test)
+    add_executable(clipboard-test tests/clipboard_test.cpp src/clipboard.cpp src/clipboard.h src/store.cpp src/store.h)
+    target_include_directories(clipboard-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(clipboard-test PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml Qt6::WaylandClient tessera-wlr-toplevel)
+    if(LayerShellQt_FOUND)
+        target_compile_definitions(clipboard-test PRIVATE TESSERA_HAS_LAYER_SHELL=1)
+        target_link_libraries(clipboard-test PRIVATE LayerShellQt::Interface)
+    endif()
+    add_test(NAME clipboard COMMAND clipboard-test)
+    set_tests_properties(clipboard PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     set_tests_properties(tessera-version tessera-screenshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;TESSERA_CONFIG=${CMAKE_CURRENT_BINARY_DIR}/smoke-layout.json")
 endif()

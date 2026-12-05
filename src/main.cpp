@@ -25,6 +25,7 @@
 #include "bluetoothcontrol.h"
 #include "statusnotifier.h"
 #include "themesync.h"
+#include "clipboard.h"
 #include <QFileInfo>
 #include "media.h"
 #include "sysinfo.h"
@@ -66,13 +67,13 @@ int main(int argc, char *argv[])
                                   "Повторный запуск показывает или прячет Пуск: привяжите `tessera-shell` к клавише Super.");
     cli.addHelpOption();
     cli.addVersionOption();
-    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, charms, glance, switcher, search или wallpaper <картинка>", "[command] [file]");
+    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, charms, glance, switcher, search, clipboard или wallpaper <картинка>", "[command] [file]");
     QCommandLineOption windowed("windowed", "Открыть в окне, а не на весь экран");
     QCommandLineOption taskbarOpt("taskbar", "Включить панель задач даже вне сеанса Tessera");
     QCommandLineOption screenshot("screenshot", "Сохранить снимок интерфейса в файл и выйти", "file");
     QCommandLineOption size("size", "Размер окна для --screenshot, например 1920x1080", "WxH", "1920x1080");
     QCommandLineOption delay("delay", "Пауза перед снимком, мс", "ms", "1800");
-    QCommandLineOption view("view", "Экран при запуске: start, apps, settings, edit, glance, switcher", "name", "start");
+    QCommandLineOption view("view", "Экран при запуске: start, apps, settings, edit, glance, switcher, clipboard", "name", "start");
     QCommandLineOption dry("dry-run", "Не запускать приложения, только писать в журнал");
     QCommandLineOption actions("actions", "Для --screenshot: действия до снимка, например \"click:300,400;wait:400;rclick:300,400;drag:300,400,900,400;type:fir;key:esc\"", "list");
     cli.addOptions({ windowed, taskbarOpt, screenshot, size, delay, view, dry, actions });
@@ -99,6 +100,7 @@ int main(int argc, char *argv[])
         if (cmd == "glance") QTimer::singleShot(0, shell, [shell] { emit shell->glanceRequested(); });
         if (cmd == "switcher") QTimer::singleShot(0, shell, [shell] { emit shell->switcherRequested(); });
         if (cmd == "search") QTimer::singleShot(0, shell, [shell] { emit shell->searchRequested(); });
+        if (cmd == "clipboard") QTimer::singleShot(0, shell, [shell] { emit shell->clipboardRequested(); });
     }
 
     for (const char *f : { ":/qt/qml/Tessera/fonts/OpenSans-300.ttf", ":/qt/qml/Tessera/fonts/OpenSans-400.ttf", ":/qt/qml/Tessera/fonts/OpenSans-600.ttf" })
@@ -122,6 +124,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "BluetoothControl", BluetoothControl::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Tray", StatusNotifier::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "ThemeSync", ThemeSync::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Clipboard", Clipboard::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Media", Media::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Shell", shell);
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Live", LiveData::instance());
@@ -135,6 +138,7 @@ int main(int argc, char *argv[])
     engine.addImageProvider("icon", new IconProvider);
     engine.addImageProvider("pixelart", new PixelArtProvider);
     engine.addImageProvider("sni", new StatusNotifierImageProvider(StatusNotifier::instance()));
+    engine.addImageProvider("clipboard", Clipboard::instance()->createImageProvider());
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("Tessera", "Main");
     if (engine.rootObjects().isEmpty()) return 1;
