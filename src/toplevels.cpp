@@ -338,6 +338,30 @@ void Toplevels::configureWallpaperWindow(QObject *window, QObject *screen)
 #endif
 }
 
+void Toplevels::configurePopoverWindow(QObject *window, int rightMargin, int bottomMargin)
+{
+    auto *w = qobject_cast<QWindow *>(window);
+    if (!w) return;
+
+#ifdef TESSERA_HAS_LAYER_SHELL
+    if (QGuiApplication::platformName().contains(QLatin1String("wayland"), Qt::CaseInsensitive)) {
+        if (auto *ls = LayerShellQt::Window::get(w)) {
+            ls->setLayer(LayerShellQt::Window::LayerOverlay);
+            ls->setAnchors(LayerShellQt::Window::Anchors(
+                LayerShellQt::Window::AnchorBottom | LayerShellQt::Window::AnchorRight));
+            ls->setExclusiveZone(0);
+            ls->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+            ls->setMargins(QMargins(0, 0, rightMargin, bottomMargin));
+            ls->setScope(QStringLiteral("tessera-popover"));
+        }
+    }
+#else
+    Q_UNUSED(w);
+    Q_UNUSED(rightMargin);
+    Q_UNUSED(bottomMargin);
+#endif
+}
+
 int Toplevels::indexOfId(quint64 id) const
 {
     for (int i = 0; i < m_entries.size(); ++i) {

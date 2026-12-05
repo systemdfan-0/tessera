@@ -110,6 +110,21 @@ int main(int argc, char **argv)
     CHECK(n->unreadCount() == 0);
     CHECK(n->items().size() == Notifications::MaxHistory - 1);
 
+    // Режим «Не беспокоить»: уведомления попадают в историю, но тосты не всплывают
+    n->setDnd(true);
+    CHECK(n->dnd() == true);
+    const uint dndId = n->receiveNotification(QStringLiteral("Mail"), 0, QString(),
+                                              QStringLiteral("Письмо"), QStringLiteral("Скрытый тост"), {}, {}, -1);
+    CHECK(dndId > 0);
+    CHECK(n->unreadCount() == 1);
+    CHECK(n->currentToast().isEmpty());
+
+    n->setDnd(false);
+    CHECK(n->dnd() == false);
+    const uint afterDndId = n->receiveNotification(QStringLiteral("Mail"), 0, QString(),
+                                                   QStringLiteral("Письмо 2"), QStringLiteral("Показан тост"), {}, {}, -1);
+    CHECK(n->currentToast().value(QStringLiteral("id")).toUInt() == afterDndId);
+
     n->clearAll();
     CHECK(n->items().isEmpty());
     return 0;

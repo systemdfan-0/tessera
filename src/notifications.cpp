@@ -204,10 +204,23 @@ uint Notifications::receiveNotification(const QString &appName,
     while (m_entries.size() > MaxHistory)
         m_entries.removeLast();
 
-    m_currentToastId = entry.id;
+    if (!m_dnd)
+        m_currentToastId = entry.id;
     emit changed();
-    emit toastChanged();
+    if (!m_dnd)
+        emit toastChanged();
     return entry.id;
+}
+
+void Notifications::setDnd(bool on)
+{
+    if (m_dnd == on) return;
+    m_dnd = on;
+    if (m_dnd && m_currentToastId != 0) {
+        m_currentToastId = 0;
+        emit toastChanged();
+    }
+    emit dndChanged();
 }
 
 void Notifications::closeNotificationById(uint id, uint reason)
@@ -403,6 +416,11 @@ int Notifications::indexOfId(uint id) const
 
 void Notifications::showNextToast()
 {
+    if (m_dnd) {
+        m_currentToastId = 0;
+        emit toastChanged();
+        return;
+    }
     for (const Entry &e : m_entries) {
         if (!e.read) {
             m_currentToastId = e.id;
