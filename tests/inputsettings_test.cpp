@@ -438,6 +438,23 @@ int main(int argc, char **argv)
         "open_animation = fade\n"
         "close_animation = fade\n");
 
+    {
+        // До v3 Super+Space жил в XKB; после миграции он только в [command], без двойного переключения.
+        const QString oldWinSpace = QStringLiteral(
+            "[core]\nplugins = autostart command\n[autostart]\nx = y\n"
+            "[input]\nxkb_layout = us,ru\nxkb_options = grp:win_space_toggle,caps:escape\n");
+        const QString rebased = InputSettings::rebaseWayfireIni(oldWinSpace, sysV3Ini);
+        CHECK(!rebased.contains(QStringLiteral("grp:win_space_toggle")));
+        CHECK(rebased.contains(QStringLiteral("caps:escape")));
+        CHECK(rebased.contains(QStringLiteral("binding_layout_next = <super> KEY_SPACE")));
+        const QString oldAltShift = QStringLiteral(
+            "[core]\nplugins = autostart command\n[autostart]\nx = y\n"
+            "[input]\nxkb_options = grp:alt_shift_toggle\n");
+        const QString rebased2 = InputSettings::rebaseWayfireIni(oldAltShift, sysV3Ini);
+        CHECK(rebased2.contains(QStringLiteral("xkb_options = grp:alt_shift_toggle")));
+        CHECK(rebased2.contains(QStringLiteral("binding_layout_next = none")));
+    }
+
     QTemporaryDir migDir;
     CHECK(migDir.isValid());
     const QString migUser = migDir.filePath(QStringLiteral("wayfire.ini"));

@@ -1319,6 +1319,27 @@ QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &s
         userValues.insert(section + QLatin1Char('\x1f') + key, value);
     }
 
+    // Раскладка: файлы до версии 3 могли держать grp:win_space_toggle в xkb_options.
+    // Теперь Super+Space — это биндинг [command] (IPC), и вместе с XKB-опцией
+    // раскладка переключалась бы дважды. Пересобираем пару ключей из выбранного
+    // пользователем сочетания так же, как это делает InputSettings при записи.
+    const QString xkbKey = QStringLiteral("input") + QLatin1Char('\x1f') + QStringLiteral("xkb_options");
+    if (userValues.contains(xkbKey)) {
+        const QString oldOptions = userValues.value(xkbKey);
+        const QString shortcutId = shortcutFromGrpOptions(oldOptions);
+        QStringList kept;
+        for (const QString &part : oldOptions.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+            const QString p = part.trimmed();
+            if (!p.isEmpty() && !p.startsWith(QLatin1String("grp:"))) kept.append(p);
+        }
+        const QString grp = wayfireXkbGrpOptions(shortcutId);
+        if (!grp.isEmpty()) kept.append(grp);
+        userValues.insert(xkbKey, kept.join(QLatin1Char(',')));
+        userValues.insert(QStringLiteral("command") + QLatin1Char('\x1f') + QStringLiteral("binding_layout_next"),
+                          shortcutUsesWinSpace(shortcutId) ? QStringLiteral("<super> KEY_SPACE")
+                                                           : QStringLiteral("none"));
+    }
+
     // Переносим только управляемые ключи, сохраняя новый системный шаблон.
     const auto managed = managedWayfireKeys();
     QHash<QString, QList<QPair<QString, QString>>> updatesBySection;
