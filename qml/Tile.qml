@@ -16,6 +16,11 @@ Item {
     property bool capSnow: true
     // «Пуск под музыку»: лёгкое дыхание по басу и вспышка на долю
     property real pulse: 0
+    // стиль «Стекло»
+    property var glassBackdrop: null
+    property point pointer
+    property real scrollX: 0
+    readonly property bool glass: Theme.tileStyle === "glass" && glassBackdrop !== null
     readonly property real pulseWeight: 0.5 + ((packX * 7 + packY * 3) % 5) / 8
     function flash() { flashAnim.restart() }
     readonly property bool live: !tile.still && Window.window && Window.window.visible
@@ -93,7 +98,7 @@ Item {
         id: face
         width: root.width
         height: root.height
-        color: Theme.tileColor(root.tile)
+        color: root.glass ? "transparent" : Theme.tileColor(root.tile)
         opacity: root.fade
         antialiasing: true
         Behavior on color { ColorAnimation { duration: 300 } }
@@ -111,6 +116,22 @@ Item {
             }
         ]
 
+        Loader {
+            anchors.fill: parent
+            active: root.glass
+            sourceComponent: GlassTile {
+                source: root.glassBackdrop
+                tint: Theme.tileColor(root.tile)
+                tintAlpha: 0.35
+                pointer: root.pointer
+                uiScale: root.uiScale
+                tileRect: {
+                    void root.x; void root.y; void root.scrollX; void root.shift; void root.width; void root.height
+                    const p = root.mapToItem(null, 0, 0)
+                    return Qt.rect(p.x, p.y, root.width, root.height)
+                }
+            }
+        }
         Loader {
             id: content
             anchors.fill: parent

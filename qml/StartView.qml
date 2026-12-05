@@ -31,6 +31,8 @@ Item {
     readonly property real gridTop: Math.max(titleH, (height - gridH) / 2 + titleH / 2)
     property bool dragging: false
     property real pulse: 0
+    property var glassBackdrop: null
+    property point pointer
     // на сильную долю вспыхивают одна-две случайные плитки
     function beat() {
         const ts = allTiles()
@@ -219,6 +221,9 @@ Item {
                             height: view.unit(groupItem.packed.pos[index].h)
                             uiScale: view.uiScale
                             pulse: view.pulse
+                            glassBackdrop: view.glassBackdrop
+                            pointer: view.pointer
+                            scrollX: flick.contentX
                             editing: view.editing
                             selected: view.selectedKey === modelData.key
                             onActivated: { const p = mapToItem(null, 0, 0); view.activated(modelData, Qt.rect(p.x, p.y, width, height)) }

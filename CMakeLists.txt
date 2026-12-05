@@ -52,6 +52,7 @@ qt_add_qml_module(tessera
         qml/PopupMenu.qml
         qml/Charms.qml
         qml/QuickPanel.qml
+        qml/effects/GlassTile.qml
         qml/tiles/AppTile.qml
         qml/tiles/ClockTile.qml
         qml/tiles/PhotosTile.qml
@@ -76,7 +77,7 @@ qt_add_qml_module(tessera
 
 qt_add_shaders(tessera "tessera_shaders"
     PREFIX "/qt/qml/Tessera"
-    FILES shaders/ascii.frag shaders/retro.frag
+    FILES shaders/ascii.frag shaders/retro.frag shaders/glass.frag
 )
 
 

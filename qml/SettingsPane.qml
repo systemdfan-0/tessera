@@ -506,6 +506,18 @@ Rectangle {
             }
 
             Heading { text: "Плитки" }
+            Text { text: "Стиль плиток"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale; bottomPadding: 4 * pane.uiScale }
+            Choice {
+                options: [{ id: "flat", name: "Обычный" }, { id: "glass", name: "Стекло" }]
+                value: Theme.tileStyle
+                onPicked: (id) => Store.set("tileStyle", id)
+            }
+            Text {
+                visible: Theme.tileStyle === "glass" && Theme.wallpaper === "none"
+                width: body.width; wrapMode: Text.WordWrap; topPadding: 4 * pane.uiScale
+                text: "Стекло лучше всего смотрится на обоях — выберите картинку или пиксель-арт."
+                color: Theme.dim; font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
+            }
             Toggle { text: "Цвет плитки по иконке приложения"; checked: Theme.iconColors; onToggled: (v) => Store.set("iconColors", v) }
             Toggle { text: "Больше плиток на экране"; checked: Theme.moreTiles; onToggled: (v) => Store.set("moreTiles", v) }
             Toggle {

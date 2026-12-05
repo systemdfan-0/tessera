@@ -22,6 +22,7 @@ QtObject {
     readonly property bool iconColors: Store.settings.iconColors !== false
     readonly property bool moreTiles: Store.settings.moreTiles === true
     readonly property bool musicPulse: Store.settings.musicPulse === true
+    readonly property string tileStyle: Store.settings.tileStyle === "glass" ? "glass" : "flat"
 
     // Обои: none | image | pixel | ascii
     readonly property string wallpaper: Store.settings.wallpaper ? Store.settings.wallpaper : "none"

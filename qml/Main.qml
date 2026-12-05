@@ -313,12 +313,25 @@ Window {
         return false
     }
     function wake() { idle = false; idleTimer.restart() }
-    Loader {
+    // Слой обоев: из него же стеклянные плитки берут размытую подложку
+    Item {
+        id: wallpaperLayer
         anchors.fill: parent
-        active: Theme.wallpaper !== "none"
-        sourceComponent: Wallpaper { offset: startView.scrollX; uiScale: win.scale; pointer: hoverPt.point.position; glowOn: hoverPt.hovered; running: win.visible }
+        Rectangle { anchors.fill: parent; color: Theme.bg; visible: Theme.tileStyle === "glass" }
+        Loader {
+            anchors.fill: parent
+            active: Theme.wallpaper !== "none"
+            sourceComponent: Wallpaper { offset: startView.scrollX; uiScale: win.scale; pointer: hoverPt.point.position; glowOn: hoverPt.hovered; running: win.visible }
+        }
+        Backdrop { anchors.fill: parent; offset: startView.scrollX; visible: Theme.pattern && Theme.wallpaper === "none" }
     }
-    Backdrop { anchors.fill: parent; offset: startView.scrollX; visible: Theme.pattern && Theme.wallpaper === "none" }
+    // Один размытый источник на весь экран для всех стеклянных плиток
+    GlassTile.Backdrop {
+        id: glassBackdrop
+        anchors.fill: wallpaperLayer
+        source: wallpaperLayer
+        active: Theme.tileStyle === "glass" && win.visible && wallpaperLayer.GraphicsInfo.api !== GraphicsInfo.Software
+    }
     Loader {
         anchors.fill: parent
         active: Theme.snow
@@ -386,6 +399,8 @@ Window {
             anchors.bottomMargin: 96 * win.scale
             uiScale: win.scale
             pulse: AudioLevel.running ? AudioLevel.bass : 0
+            glassBackdrop: Theme.tileStyle === "glass" ? glassBackdrop : null
+            pointer: hoverPt.point.position
             groups: win.groups
             editing: win.editing
             selectedKey: win.selectedKey
