@@ -61,7 +61,7 @@ int main(int argc, char *argv[])
                                   "Повторный запуск показывает или прячет Пуск: привяжите `tessera-shell` к клавише Super.");
     cli.addHelpOption();
     cli.addVersionOption();
-    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, charms, glance, switcher или wallpaper <картинка>", "[command] [file]");
+    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, charms, glance, switcher, search или wallpaper <картинка>", "[command] [file]");
     QCommandLineOption windowed("windowed", "Открыть в окне, а не на весь экран");
     QCommandLineOption taskbarOpt("taskbar", "Включить панель задач даже вне сеанса Tessera");
     QCommandLineOption screenshot("screenshot", "Сохранить снимок интерфейса в файл и выйти", "file");
@@ -93,6 +93,7 @@ int main(int argc, char *argv[])
         if (cmd == "settings") shell->setStartView("settings");
         if (cmd == "glance") QTimer::singleShot(0, shell, [shell] { emit shell->glanceRequested(); });
         if (cmd == "switcher") QTimer::singleShot(0, shell, [shell] { emit shell->switcherRequested(); });
+        if (cmd == "search") QTimer::singleShot(0, shell, [shell] { emit shell->searchRequested(); });
     }
 
     for (const char *f : { ":/qt/qml/Tessera/fonts/OpenSans-300.ttf", ":/qt/qml/Tessera/fonts/OpenSans-400.ttf", ":/qt/qml/Tessera/fonts/OpenSans-600.ttf" })

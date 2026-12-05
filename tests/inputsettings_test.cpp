@@ -64,6 +64,54 @@ int main(int argc, char **argv)
     CHECK(qAbs(parsedRc.pointerSpeed - 0.35) < 0.01);
     CHECK(parsedRc.naturalScroll == true);
     CHECK(parsedRc.tapToClick == false);
+    CHECK(parsedRc.windowDecorations == true);
+
+    // Переключатель «Заголовки окон»: добавление и удаление правила без потери других windowRule
+    const QString rcWithTesseraRule = QStringLiteral(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        "<labwc_config>\n"
+        "  <keyboard>\n"
+        "    <keybind key=\"W-Return\"><action name=\"Execute\" command=\"my-custom-term\"/></keybind>\n"
+        "  </keyboard>\n"
+        "  <windowRules>\n"
+        "    <windowRule identifier=\"io.github.systemdfan.Tessera\" serverDecoration=\"no\" skipTaskbar=\"yes\" />\n"
+        "  </windowRules>\n"
+        "</labwc_config>\n");
+    const QString noDecorRc = InputSettings::updateRcXmlText(rcWithTesseraRule, 400, 25, 0.0, false, true, false);
+    CHECK(noDecorRc.contains(QStringLiteral("io.github.systemdfan.Tessera")));
+    CHECK(noDecorRc.contains(QStringLiteral("identifier=\"*\" serverDecoration=\"no\"")));
+    CHECK(!InputSettings::parseRcXmlText(noDecorRc).windowDecorations);
+    QXmlStreamReader xrNoDec(noDecorRc);
+    while (!xrNoDec.atEnd()) xrNoDec.readNext();
+    CHECK(!xrNoDec.hasError());
+
+    const QString restoredDecorRc = InputSettings::updateRcXmlText(noDecorRc, 400, 25, 0.0, false, true, true);
+    CHECK(restoredDecorRc.contains(QStringLiteral("io.github.systemdfan.Tessera")));
+    CHECK(!restoredDecorRc.contains(QStringLiteral("identifier=\"*\"")));
+    CHECK(InputSettings::parseRcXmlText(restoredDecorRc).windowDecorations);
+    QXmlStreamReader xrRestored(restoredDecorRc);
+    while (!xrRestored.atEnd()) xrRestored.readNext();
+    CHECK(!xrRestored.hasError());
+
+    // Неразрушающая миграция новых keybind из системного rc.xml
+    const QString sysRcSample = QStringLiteral(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        "<labwc_config>\n"
+        "  <keyboard>\n"
+        "    <keybind key=\"W-Return\"><action name=\"Execute\" command=\"default-term\"/></keybind>\n"
+        "    <keybind key=\"Print\"><action name=\"Execute\" command=\"tessera-screenshot full\"/></keybind>\n"
+        "    <keybind key=\"XF86Search\"><action name=\"Execute\" command=\"tessera-shell search\"/></keybind>\n"
+        "  </keyboard>\n"
+        "</labwc_config>\n");
+    const QString migratedRc = InputSettings::migrateMissingKeybinds(rcWithTesseraRule, sysRcSample);
+    CHECK(migratedRc.contains(QStringLiteral("my-custom-term")));
+    CHECK(!migratedRc.contains(QStringLiteral("default-term")));
+    CHECK(migratedRc.contains(QStringLiteral("tessera-screenshot full")));
+    CHECK(migratedRc.contains(QStringLiteral("tessera-shell search")));
+    CHECK(InputSettings::migrateMissingKeybinds(migratedRc, sysRcSample) == migratedRc);
+    QXmlStreamReader xrMig(migratedRc);
+    while (!xrMig.atEnd()) xrMig.readNext();
+    CHECK(!xrMig.hasError());
 
     // Инициализация пользовательского каталога без перезаписи существующего environment
     QTemporaryDir sysDir;

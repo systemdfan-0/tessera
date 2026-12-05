@@ -8,6 +8,7 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
 #include <QTemporaryFile>
 #include <QtWaylandClient/QWaylandClientExtensionTemplate>
@@ -311,6 +312,23 @@ InputSettings::RcConfig InputSettings::parseRcXmlText(const QString &xml)
                 cfg.tapToClick = false;
         }
     }
+
+    const QRegularExpression wrRe(QStringLiteral("<windowRule\\b([^>]*)/\\s*>"));
+    const QRegularExpression idAttrRe(QStringLiteral("\\bidentifier\\s*=\\s*[\"']([^\"']*)[\"']"));
+    const QRegularExpression decAttrRe(QStringLiteral("\\bserverDecoration\\s*=\\s*[\"']([^\"']*)[\"']"));
+    auto it = wrRe.globalMatch(xml);
+    while (it.hasNext()) {
+        const QString attrs = it.next().captured(1);
+        const auto idMatch = idAttrRe.match(attrs);
+        const auto decMatch = decAttrRe.match(attrs);
+        if (idMatch.hasMatch() && decMatch.hasMatch() && idMatch.captured(1) == QLatin1String("*")) {
+            const QString val = decMatch.captured(1).trimmed().toLower();
+            if (val == QLatin1String("no") || val == QLatin1String("false") || val == QLatin1String("0"))
+                cfg.windowDecorations = false;
+            else if (val == QLatin1String("yes") || val == QLatin1String("true") || val == QLatin1String("1") || val == QLatin1String("default"))
+                cfg.windowDecorations = true;
+        }
+    }
     return cfg;
 }
 
@@ -325,12 +343,54 @@ static QString upsertXmlTag(QString block, const QString &tag, const QString &va
     return QStringLiteral("\n") + indent + replacement + block;
 }
 
+static QString updateWindowDecorationsRule(QString xml, bool windowDecorations)
+{
+    const QRegularExpression ruleLineRe(QStringLiteral("[ \\t]*<windowRule\\b([^>]*)/\\s*>[ \\t]*\\r?\\n?"));
+    const QRegularExpression idAttrRe(QStringLiteral("\\bidentifier\\s*=\\s*[\"']\\*[\"']"));
+    const QRegularExpression decAttrRe(QStringLiteral("\\bserverDecoration\\s*=\\s*[\"'][^\"']*[\"']"));
+
+    // Убираем прежнее правило identifier="*" serverDecoration="..." (не трогая прочие правила)
+    QString cleaned;
+    qsizetype lastPos = 0;
+    auto it = ruleLineRe.globalMatch(xml);
+    while (it.hasNext()) {
+        const auto m = it.next();
+        const QString attrs = m.captured(1);
+        if (idAttrRe.match(attrs).hasMatch() && decAttrRe.match(attrs).hasMatch()) {
+            cleaned.append(QStringView(xml).mid(lastPos, m.capturedStart() - lastPos));
+            lastPos = m.capturedEnd();
+        }
+    }
+    cleaned.append(QStringView(xml).mid(lastPos));
+    xml = cleaned;
+
+    if (!windowDecorations) {
+        const QString ruleLine = QStringLiteral("    <windowRule identifier=\"*\" serverDecoration=\"no\" />\n");
+        const QRegularExpression wrsRe(QStringLiteral("(<windowRules\\b[^>]*>)([\\s\\S]*?)(</windowRules>)"));
+        if (const auto wm = wrsRe.match(xml); wm.hasMatch()) {
+            QString inner = wm.captured(2);
+            if (!inner.isEmpty() && !inner.endsWith('\n'))
+                inner.append('\n');
+            inner.append(QStringLiteral("    <windowRule identifier=\"*\" serverDecoration=\"no\" />\n  "));
+            xml.replace(wm.capturedStart(), wm.capturedLength(), wm.captured(1) + inner + wm.captured(3));
+        } else {
+            const QString block = QStringLiteral("  <windowRules>\n") + ruleLine + QStringLiteral("  </windowRules>\n</labwc_config>");
+            if (xml.contains(QLatin1String("</labwc_config>")))
+                xml.replace(QStringLiteral("</labwc_config>"), block);
+            else
+                xml.append(QStringLiteral("\n  <windowRules>\n") + ruleLine + QStringLiteral("  </windowRules>\n"));
+        }
+    }
+    return xml;
+}
+
 QString InputSettings::updateRcXmlText(const QString &existingXml,
                                        int repeatDelay,
                                        int repeatRate,
                                        double pointerSpeed,
                                        bool naturalScroll,
-                                       bool tapToClick)
+                                       bool tapToClick,
+                                       bool windowDecorations)
 {
     QString xml = existingXml.trimmed().isEmpty() ? kMinimalRcXml : existingXml;
 
@@ -387,7 +447,85 @@ QString InputSettings::updateRcXmlText(const QString &existingXml,
         xml.replace(QStringLiteral("</labwc_config>"), liBlock);
     }
 
+    // 3. <windowRules>: серверные заголовки окон
+    xml = updateWindowDecorationsRule(xml, windowDecorations);
+
     return xml;
+}
+
+QString InputSettings::migrateMissingKeybinds(const QString &userXml, const QString &systemXml)
+{
+    if (userXml.trimmed().isEmpty() || systemXml.trimmed().isEmpty())
+        return userXml;
+
+    const QRegularExpression kbBlockRe(QStringLiteral("<keybind\\b([^>]*)>[\\s\\S]*?</keybind>"));
+    const QRegularExpression keyAttrRe(QStringLiteral("\\bkey\\s*=\\s*[\"']([^\"']+)[\"']"));
+
+    QSet<QString> existingKeys;
+    auto userIt = kbBlockRe.globalMatch(userXml);
+    while (userIt.hasNext()) {
+        const auto m = userIt.next();
+        if (const auto km = keyAttrRe.match(m.captured(1)); km.hasMatch())
+            existingKeys.insert(km.captured(1).trimmed().toLower());
+    }
+
+    QStringList missingBlocks;
+    auto sysIt = kbBlockRe.globalMatch(systemXml);
+    while (sysIt.hasNext()) {
+        const auto m = sysIt.next();
+        if (const auto km = keyAttrRe.match(m.captured(1)); km.hasMatch()) {
+            const QString normKey = km.captured(1).trimmed().toLower();
+            if (!existingKeys.contains(normKey)) {
+                existingKeys.insert(normKey);
+                missingBlocks.append(QStringLiteral("    ") + m.captured(0).trimmed());
+            }
+        }
+    }
+
+    if (missingBlocks.isEmpty())
+        return userXml;
+
+    const QString insertion = missingBlocks.join(QLatin1Char('\n')) + QLatin1Char('\n');
+    const int closeKbIdx = userXml.indexOf(QStringLiteral("</keyboard>"));
+    if (closeKbIdx >= 0) {
+        QString out = userXml;
+        QString prefix = QStringLiteral("\n");
+        if (closeKbIdx > 0 && out.at(closeKbIdx - 1) == QLatin1Char('\n'))
+            prefix.clear();
+        const int lineStart = out.lastIndexOf(QLatin1Char('\n'), closeKbIdx) + 1;
+        const bool indentOnlyBeforeClose = out.mid(lineStart, closeKbIdx - lineStart).trimmed().isEmpty();
+        const int insertPos = indentOnlyBeforeClose ? lineStart : closeKbIdx;
+        if (insertPos > 0 && out.at(insertPos - 1) != QLatin1Char('\n'))
+            prefix = QStringLiteral("\n");
+        else
+            prefix.clear();
+        out.insert(insertPos, prefix + insertion);
+        return out;
+    }
+
+    const int closeRootIdx = userXml.indexOf(QStringLiteral("</labwc_config>"));
+    if (closeRootIdx >= 0) {
+        QString out = userXml;
+        out.insert(closeRootIdx, QStringLiteral("  <keyboard>\n") + insertion + QStringLiteral("  </keyboard>\n"));
+        return out;
+    }
+
+    return userXml + QStringLiteral("\n  <keyboard>\n") + insertion + QStringLiteral("  </keyboard>\n");
+}
+
+bool InputSettings::migrateUserRcXml(const QString &userDir, const QString &systemDir)
+{
+    const QString userRc = userDir + QStringLiteral("/rc.xml");
+    const QString sysRc = systemDir + QStringLiteral("/rc.xml");
+    if (!QFileInfo::exists(userRc) || !QFileInfo::exists(sysRc))
+        return false;
+
+    const QString existing = readTextFile(userRc);
+    const QString sysText = readTextFile(sysRc);
+    const QString migrated = migrateMissingKeybinds(existing, sysText);
+    if (migrated == existing)
+        return true;
+    return writeTextFile(userRc, migrated);
 }
 
 bool InputSettings::ensureUserConfigDir(const QString &userDir, const QString &systemDir)
@@ -422,6 +560,11 @@ void InputSettings::reload()
     const QString ud = userConfigDir();
     const QString sd = systemConfigDir();
 
+    if (Toplevels::isTesseraSession(qEnvironmentVariable("XDG_CURRENT_DESKTOP"))
+        || qEnvironmentVariableIsSet("TESSERA_MIGRATE_LABWC")) {
+        migrateUserRcXml(ud, sd);
+    }
+
     const QString userEnv = ud + QStringLiteral("/environment");
     const QString sysEnv = sd + QStringLiteral("/environment");
     const QString envText = QFileInfo::exists(userEnv) ? readTextFile(userEnv) : readTextFile(sysEnv);
@@ -439,6 +582,7 @@ void InputSettings::reload()
     m_pointerSpeed = rc.pointerSpeed;
     m_naturalScroll = rc.naturalScroll;
     m_tapToClick = rc.tapToClick;
+    m_windowDecorations = rc.windowDecorations;
     if (m_currentLayoutIndex >= m_layouts.size()) m_currentLayoutIndex = 0;
 
     emit changed();
@@ -528,6 +672,14 @@ void InputSettings::setTapToClick(bool on)
     scheduleSave();
 }
 
+void InputSettings::setWindowDecorations(bool on)
+{
+    if (on == m_windowDecorations) return;
+    m_windowDecorations = on;
+    emit changed();
+    scheduleSave();
+}
+
 void InputSettings::nextLayout()
 {
     ensureWaylandKeyboard();
@@ -578,9 +730,12 @@ void InputSettings::applyAndSave()
     writeTextFile(envPath, updatedEnv);
 
     const QString rcPath = ud + QStringLiteral("/rc.xml");
-    const QString updatedRc = updateRcXmlText(readTextFile(rcPath),
-                                              m_repeatDelay, m_repeatRate,
-                                              m_pointerSpeed, m_naturalScroll, m_tapToClick);
+    const QString sysRcText = readTextFile(systemConfigDir() + QStringLiteral("/rc.xml"));
+    QString updatedRc = updateRcXmlText(readTextFile(rcPath),
+                                        m_repeatDelay, m_repeatRate,
+                                        m_pointerSpeed, m_naturalScroll, m_tapToClick,
+                                        m_windowDecorations);
+    updatedRc = migrateMissingKeybinds(updatedRc, sysRcText);
     writeTextFile(rcPath, updatedRc);
 
     if (m_reconfigureEnabled && Toplevels::isTesseraSession(qEnvironmentVariable("XDG_CURRENT_DESKTOP"))) {

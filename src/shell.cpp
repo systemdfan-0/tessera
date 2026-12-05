@@ -29,6 +29,7 @@ bool Shell::listenOrForward(const QString &command)
                 else if (cmd == "charms") emit charmsRequested();
                 else if (cmd == "glance") emit glanceRequested();
                 else if (cmd == "switcher") emit switcherRequested();
+                else if (cmd == "search") emit searchRequested();
                 else if (cmd == "show") emit showRequested();
                 else if (cmd == "hide") emit hideRequested();
                 else if (cmd == "quit") quit();

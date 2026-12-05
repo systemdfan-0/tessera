@@ -56,12 +56,54 @@
     <keybind key="W-i">
       <action name="Execute" command="tessera-shell settings" />
     </keybind>
-    <!-- Super+G, а не Super+L: экран ожидания не блокирует сеанс -->
+    <!-- Super+G и Super+L: экран ожидания (не блокирует сеанс) -->
     <keybind key="W-g">
       <action name="Execute" command="tessera-shell glance" />
     </keybind>
+    <keybind key="W-l">
+      <action name="Execute" command="tessera-shell glance" />
+    </keybind>
+    <keybind key="C-A-Delete">
+      <action name="Execute" command="tessera-shell charms" />
+    </keybind>
     <keybind key="W-Return">
-      <action name="Execute" command="sh -c 'for t in kgx gnome-terminal konsole kitty alacritty foot xfce4-terminal xterm; do if command -v $t; then exec $t; fi; done'" />
+      <action name="Execute">
+        <command>sh -c 'for t in kgx gnome-terminal konsole kitty alacritty foot xfce4-terminal xterm; do command -v "$t" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$t"; done'</command>
+      </action>
+    </keybind>
+    <keybind key="C-A-t">
+      <action name="Execute">
+        <command>sh -c 'for t in kgx gnome-terminal konsole kitty alacritty foot xfce4-terminal xterm; do command -v "$t" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$t"; done'</command>
+      </action>
+    </keybind>
+    <keybind key="W-e">
+      <action name="Execute">
+        <command>sh -c 'for f in nautilus dolphin nemo thunar pcmanfm pcmanfm-qt; do command -v "$f" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$f"; done; command -v xdg-open &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec xdg-open "$HOME"'</command>
+      </action>
+    </keybind>
+    <keybind key="XF86Explorer">
+      <action name="Execute">
+        <command>sh -c 'for f in nautilus dolphin nemo thunar pcmanfm pcmanfm-qt; do command -v "$f" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$f"; done; command -v xdg-open &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec xdg-open "$HOME"'</command>
+      </action>
+    </keybind>
+    <keybind key="XF86Search">
+      <action name="Execute" command="tessera-shell search" />
+    </keybind>
+    <keybind key="XF86Calculator">
+      <action name="Execute">
+        <command>sh -c 'for c in gnome-calculator kcalc qalculate-gtk galculator mate-calc xcalc; do command -v "$c" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$c"; done'</command>
+      </action>
+    </keybind>
+
+    <!-- Снимки экрана -->
+    <keybind key="Print">
+      <action name="Execute" command="tessera-screenshot full" />
+    </keybind>
+    <keybind key="S-Print">
+      <action name="Execute" command="tessera-screenshot region" />
+    </keybind>
+    <keybind key="A-Print">
+      <action name="Execute" command="tessera-screenshot window" />
     </keybind>
 
     <!-- Переключение окон -->
@@ -119,6 +161,15 @@
     </keybind>
     <keybind key="XF86AudioPlay">
       <action name="Execute" command="sh -c 'command -v playerctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; playerctl play-pause'" />
+    </keybind>
+    <keybind key="XF86AudioNext">
+      <action name="Execute" command="sh -c 'command -v playerctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; playerctl next'" />
+    </keybind>
+    <keybind key="XF86AudioPrev">
+      <action name="Execute" command="sh -c 'command -v playerctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; playerctl previous'" />
+    </keybind>
+    <keybind key="XF86AudioMicMute">
+      <action name="Execute" command="sh -c 'command -v wpctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle'" />
     </keybind>
     <keybind key="XF86MonBrightnessUp">
       <action name="Execute" command="sh -c 'command -v brightnessctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; brightnessctl set 5%+'" />

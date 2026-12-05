@@ -24,6 +24,9 @@ Recommends:     xdg-utils
 Recommends:     layer-shell-qt
 Suggests:       labwc
 Suggests:       swaybg
+Suggests:       grim
+Suggests:       slurp
+Suggests:       wl-clipboard
 Suggests:       plymouth
 
 %description
@@ -53,6 +56,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.systemdfan.
 %{_datadir}/icons/hicolor/scalable/apps/io.github.systemdfan.Tessera.svg
 %{_metainfodir}/io.github.systemdfan.Tessera.metainfo.xml
 %{_bindir}/tessera-session
+%{_bindir}/tessera-screenshot
 %{_datadir}/wayland-sessions/tessera.desktop
 %{_datadir}/tessera-shell/
 %{_datadir}/plymouth/themes/tessera/

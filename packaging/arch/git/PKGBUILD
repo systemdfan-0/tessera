@@ -15,6 +15,9 @@ optdepends=('xdg-utils: open folders from folder tiles'
             'labwc: standalone Tessera Wayland session'
             'layer-shell-qt: Metro taskbar in Tessera Wayland session'
             'swaybg: fallback wallpaper in Tessera session'
+            'grim: screenshots in Tessera session'
+            'slurp: region screenshots in Tessera session'
+            'wl-clipboard: copy screenshots to clipboard'
             'plymouth: Tessera boot splash')
 provides=('tessera-shell')
 conflicts=('tessera-shell')

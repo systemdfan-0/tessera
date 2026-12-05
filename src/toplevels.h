@@ -70,6 +70,7 @@ public:
 signals:
     void countChanged();
     void availableChanged();
+    void toplevelAdded(const QString &appId, const QString &title);
 
 private:
     friend class ToplevelManager;

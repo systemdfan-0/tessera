@@ -116,6 +116,13 @@ Window {
             required property bool active
             required property bool minimized
             required property bool maximized
+            property bool wasMinimized: false
+
+            Component.onCompleted: wasMinimized = minimized
+            onMinimizedChanged: {
+                if (!wasMinimized && minimized) minPulseAnim.restart()
+                wasMinimized = minimized
+            }
 
             height: taskList.height
             width: Math.min(Math.round(210 * bar.uiScale),
@@ -128,6 +135,18 @@ Window {
                      : taskMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08)
                      : "transparent"
                 Behavior on color { ColorAnimation { duration: 120 } }
+            }
+
+            // Импульс при сворачивании окна на панель задач
+            Rectangle {
+                id: minPulse
+                anchors.fill: parent
+                color: Theme.accent
+                opacity: 0
+                SequentialAnimation {
+                    id: minPulseAnim
+                    NumberAnimation { target: minPulse; property: "opacity"; from: 0.35; to: 0; duration: 260; easing.type: Easing.OutQuad }
+                }
             }
 
             // Полоса активного окна снизу в цвете акцента Metro

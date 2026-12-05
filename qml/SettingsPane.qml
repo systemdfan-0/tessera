@@ -540,6 +540,20 @@ Rectangle {
             Toggle { text: "Прятать Пуск после запуска приложения"; checked: Store.settings.hideAfterLaunch !== false; onToggled: (v) => Store.set("hideAfterLaunch", v) }
 
             readonly property bool showInputSettings: Toplevels.inTesseraSession || Shell.taskbarFlag
+            Toggle {
+                visible: parent.showInputSettings
+                text: "Заголовки окон"
+                checked: InputSettings.windowDecorations
+                onToggled: (v) => InputSettings.setWindowDecorations(v)
+            }
+            Text {
+                visible: parent.showInputSettings && !InputSettings.windowDecorations
+                width: body.width
+                wrapMode: Text.WordWrap
+                text: "Окна без серверных заголовков (Metro) · Super+↑ развернуть, Alt+F4 закрыть"
+                color: Theme.dim
+                font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
+            }
             Heading { visible: parent.showInputSettings; text: "Клавиатура и мышь" }
             Text {
                 visible: parent.showInputSettings

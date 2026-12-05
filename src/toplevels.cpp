@@ -368,6 +368,7 @@ void Toplevels::commitHandle(ToplevelHandle *handle)
         m_entries.append(e);
         endInsertRows();
         emit countChanged();
+        emit toplevelAdded(e.appId, e.title);
     } else {
         Entry &e = m_entries[idx];
         e.title = handle->pendingTitle;
@@ -418,6 +419,7 @@ void Toplevels::upsertSyntheticForTest(quint64 windowId, const QString &title, c
         m_entries.append(e);
         endInsertRows();
         emit countChanged();
+        emit toplevelAdded(e.appId, e.title);
     } else {
         Entry &e = m_entries[idx];
         e.title = title;

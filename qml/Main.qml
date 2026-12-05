@@ -259,6 +259,7 @@ Window {
         function onSettingsRequested() { win.showShell(); win.settingsOpen = true }
         function onGlanceRequested() { win.showShell(); glance.open() }
         function onSwitcherRequested() { win.showShell(); switcher.open() }
+        function onSearchRequested() { win.showShell(); win.view = "apps"; appsView.startSearch("") }
         function onCharmsRequested() { win.showShell(); charms.open() }
         function onWallpaperRequested(path) { Theme.useImage(path); win.showShell() }
     }
@@ -279,9 +280,22 @@ Window {
     }
     function finishLaunch() {
         Launcher.launch(splash.appId)
+        splash.waitingForWindow = true
+        splashFallback.interval = (Toplevels.available && !Shell.windowed) ? 1500 : 260
+        splashFallback.restart()
+    }
+    function completeLaunch() {
+        splashFallback.stop()
+        splash.waitingForWindow = false
         launching = false
-        if (Store.settings.hideAfterLaunch !== false && !Shell.windowed) { hideShell(); splash.reset() }
+        if (Store.settings.hideAfterLaunch !== false && !Shell.windowed) splash.fadeOutAndHide()
         else { splash.fadeOut(); startView.enter() }
+    }
+    Connections {
+        target: Toplevels
+        function onToplevelAdded() {
+            if (splash.waitingForWindow) win.completeLaunch()
+        }
     }
     function openFolder(kind) { Launcher.openPath(Launcher.folder(kind)); if (Store.settings.hideAfterLaunch !== false) hideShell() }
     property alias startView: startView
@@ -571,16 +585,27 @@ Window {
         property string appId
         property string icon
         property rect from: Qt.rect(0, 0, 0, 0)
+        property bool waitingForWindow: false
         z: 950
         visible: false
         function play() {
+            waitingForWindow = false
+            splashFallback.stop()
+            out.stop()
+            outHide.stop()
             x = from.x; y = from.y; width = from.width; height = from.height
             opacity = 1; ico.scale = 0.6; ico.opacity = 0
             visible = true
             grow.restart()
         }
-        function reset() { grow.stop(); out.stop(); visible = false }
+        function reset() { waitingForWindow = false; splashFallback.stop(); grow.stop(); out.stop(); outHide.stop(); visible = false }
         function fadeOut() { out.restart() }
+        function fadeOutAndHide() { outHide.restart() }
+        Timer {
+            id: splashFallback
+            repeat: false
+            onTriggered: if (splash.waitingForWindow) win.completeLaunch()
+        }
         Image {
             id: ico
             anchors.centerIn: parent
@@ -608,6 +633,7 @@ Window {
             ScriptAction { script: win.finishLaunch() }
         }
         NumberAnimation { id: out; target: splash; property: "opacity"; to: 0; duration: 300; onFinished: splash.visible = false }
+        NumberAnimation { id: outHide; target: splash; property: "opacity"; to: 0; duration: 220; onFinished: { splash.visible = false; win.hideShell() } }
     }
 
     PopupMenu {

@@ -23,6 +23,7 @@ class InputSettings : public QObject
     Q_PROPERTY(double pointerSpeed READ pointerSpeed NOTIFY changed)
     Q_PROPERTY(bool naturalScroll READ naturalScroll NOTIFY changed)
     Q_PROPERTY(bool tapToClick READ tapToClick NOTIFY changed)
+    Q_PROPERTY(bool windowDecorations READ windowDecorations NOTIFY changed)
     Q_PROPERTY(int currentLayoutIndex READ currentLayoutIndex NOTIFY layoutChanged)
     Q_PROPERTY(QString currentLayoutCode READ currentLayoutCode NOTIFY layoutChanged)
 
@@ -38,6 +39,7 @@ public:
         double pointerSpeed = 0.0;
         bool naturalScroll = false;
         bool tapToClick = true;
+        bool windowDecorations = true;
     };
 
     TESSERA_SINGLETON(InputSettings)
@@ -51,6 +53,7 @@ public:
     double pointerSpeed() const { return m_pointerSpeed; }
     bool naturalScroll() const { return m_naturalScroll; }
     bool tapToClick() const { return m_tapToClick; }
+    bool windowDecorations() const { return m_windowDecorations; }
     int currentLayoutIndex() const { return m_currentLayoutIndex; }
     QString currentLayoutCode() const;
 
@@ -63,6 +66,7 @@ public:
     Q_INVOKABLE void setPointerSpeed(double speed);
     Q_INVOKABLE void setNaturalScroll(bool on);
     Q_INVOKABLE void setTapToClick(bool on);
+    Q_INVOKABLE void setWindowDecorations(bool on);
     Q_INVOKABLE void nextLayout();
 
     // Чистые функции для модульных тестов
@@ -79,7 +83,10 @@ public:
                                    int repeatRate,
                                    double pointerSpeed,
                                    bool naturalScroll,
-                                   bool tapToClick);
+                                   bool tapToClick,
+                                   bool windowDecorations = true);
+    static QString migrateMissingKeybinds(const QString &userXml, const QString &systemXml);
+    static bool migrateUserRcXml(const QString &userDir, const QString &systemDir);
     static bool ensureUserConfigDir(const QString &userDir, const QString &systemDir);
 
     static QString userConfigDir();
@@ -106,6 +113,7 @@ private:
     double m_pointerSpeed = 0.0;
     bool m_naturalScroll = false;
     bool m_tapToClick = true;
+    bool m_windowDecorations = true;
     int m_currentLayoutIndex = 0;
 
     QTimer m_saveTimer;
