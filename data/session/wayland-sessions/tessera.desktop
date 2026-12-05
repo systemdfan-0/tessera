@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=Tessera
-Comment=Tessera Wayland session (labwc)
-Comment[ru]=Сеанс Tessera на Wayland (labwc)
+Comment=Tessera Wayland session (Wayfire / labwc)
+Comment[ru]=Сеанс Tessera на Wayland (Wayfire / labwc)
 Exec=tessera-session
 Type=Application
 DesktopNames=Tessera;wlroots

@@ -554,6 +554,64 @@ Rectangle {
                 color: Theme.dim
                 font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
             }
+            Text {
+                visible: parent.showInputSettings
+                text: "Анимации окон"
+                color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale
+                topPadding: 8 * pane.uiScale; bottomPadding: 4 * pane.uiScale
+            }
+            Item {
+                visible: parent.showInputSettings
+                width: body.width
+                height: animChoice.implicitHeight
+                enabled: InputSettings.activeCompositor === "wayfire"
+                opacity: enabled ? 1.0 : 0.45
+                Choice {
+                    id: animChoice
+                    options: [
+                        { id: "normal", name: "Обычные" },
+                        { id: "simple", name: "Упрощённые" },
+                        { id: "off", name: "Выкл." }
+                    ]
+                    value: InputSettings.windowAnimations
+                    onPicked: (id) => InputSettings.setWindowAnimations(id)
+                }
+            }
+            Text {
+                visible: parent.showInputSettings && (InputSettings.activeCompositor !== "wayfire" || InputSettings.windowAnimations === "simple")
+                width: body.width
+                wrapMode: Text.WordWrap
+                text: InputSettings.activeCompositor !== "wayfire"
+                    ? "В сеансе labwc анимации окон не поддерживаются — переключите композитор на Wayfire"
+                    : "Только плавное проявление и затухание (fade, 120 мс)"
+                color: Theme.dim
+                font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
+                topPadding: 4 * pane.uiScale
+            }
+            Text {
+                visible: parent.showInputSettings
+                text: "Композитор сеанса"
+                color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale
+                topPadding: 10 * pane.uiScale; bottomPadding: 4 * pane.uiScale
+            }
+            Choice {
+                visible: parent.showInputSettings
+                options: [
+                    { id: "wayfire", name: "Wayfire" },
+                    { id: "labwc", name: "labwc (слабые ПК)" }
+                ]
+                value: InputSettings.preferredCompositor
+                onPicked: (id) => InputSettings.setPreferredCompositor(id)
+            }
+            Text {
+                visible: parent.showInputSettings
+                width: body.width
+                wrapMode: Text.WordWrap
+                text: "Применится после повторного входа в сеанс (сейчас: " + InputSettings.activeCompositor + ")"
+                color: Theme.dim
+                font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
+                topPadding: 4 * pane.uiScale
+            }
             Toggle {
                 visible: parent.showInputSettings
                 text: "Применять цвета к приложениям"
@@ -647,8 +705,26 @@ Rectangle {
                 Accessible.name: "Скорость повтора клавиш"
             }
             Text {
+                visible: parent.showInputSettings && InputSettings.activeCompositor === "wayfire"
+                text: "Устройство указателя"
+                color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale
+                topPadding: 8 * pane.uiScale; bottomPadding: 4 * pane.uiScale
+            }
+            Choice {
+                visible: parent.showInputSettings && InputSettings.activeCompositor === "wayfire"
+                options: [
+                    { id: "touchpad", name: "Тачпад" },
+                    { id: "mouse", name: "Мышь" }
+                ]
+                value: InputSettings.pointerDevice
+                onPicked: (id) => InputSettings.setPointerDevice(id)
+            }
+            Text {
                 visible: parent.showInputSettings
-                text: "Скорость мыши и тачпада · " + (InputSettings.pointerSpeed >= 0 ? "+" : "") + InputSettings.pointerSpeed.toFixed(2)
+                text: (InputSettings.activeCompositor === "wayfire"
+                       ? "Скорость " + (InputSettings.pointerDevice === "mouse" ? "мыши" : "тачпада")
+                       : "Скорость мыши и тачпада")
+                      + " · " + (InputSettings.pointerSpeed >= 0 ? "+" : "") + InputSettings.pointerSpeed.toFixed(2)
                 color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale; topPadding: 6 * pane.uiScale
             }
             Slider {
@@ -659,7 +735,9 @@ Rectangle {
             }
             Toggle {
                 visible: parent.showInputSettings
-                text: "Естественная прокрутка"
+                text: InputSettings.activeCompositor === "wayfire"
+                      ? "Естественная прокрутка (" + (InputSettings.pointerDevice === "mouse" ? "мышь" : "тачпад") + ")"
+                      : "Естественная прокрутка"
                 checked: InputSettings.naturalScroll
                 onToggled: (v) => InputSettings.setNaturalScroll(v)
             }

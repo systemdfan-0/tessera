@@ -2,6 +2,7 @@
 #include "store.h"
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QLocalSocket>
 #include <unistd.h>
 
@@ -11,15 +12,33 @@ bool Shell::listenOrForward(const QString &command)
 {
     QLocalSocket probe;
     probe.connectToServer(socketName());
-    if (probe.waitForConnected(300)) {
-        probe.write(command.toUtf8() + '\n');
-        probe.waitForBytesWritten(300);
-        probe.disconnectFromServer();
-        return false;
+    bool connected = probe.waitForConnected(300);
+    if (!connected) {
+        // Один повторный попытки достаточно, чтобы не отобрать сокет у живого,
+        // но занятого экземпляра. Если и она не удалась — владелец мёртв.
+        probe.abort();
+        probe.connectToServer(socketName());
+        connected = probe.waitForConnected(300);
     }
-    QLocalServer::removeServer(socketName()); // хвост от упавшего процесса
+    if (connected) {
+        const QByteArray payload = command.toUtf8() + '\n';
+        if (probe.write(payload) == payload.size() && probe.waitForBytesWritten(300)) {
+            probe.disconnectFromServer();
+            return false;
+        }
+        qWarning() << "tessera-shell: stale instance did not accept" << command;
+    }
+
+    // Удаляем хвост от упавшего процесса: иначе новый экземпляр не сможет
+    // занять имя и сеанс останется без оболочки после падения композитора.
+    if (QLocalServer::removeServer(socketName()))
+        qWarning() << "tessera-shell: removed stale socket" << socketName();
     m_server.setSocketOptions(QLocalServer::UserAccessOption);
-    if (!m_server.listen(socketName())) return true;
+    if (!m_server.listen(socketName())) {
+        qWarning() << "tessera-shell: cannot listen on" << socketName()
+                   << m_server.errorString();
+        return true;
+    }
     connect(&m_server, &QLocalServer::newConnection, this, [this] {
         while (QLocalSocket *s = m_server.nextPendingConnection()) {
             connect(s, &QLocalSocket::readyRead, s, [this, s] {

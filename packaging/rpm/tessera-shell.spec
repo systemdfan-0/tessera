@@ -22,6 +22,7 @@ Requires:       qt6-qtwayland
 Requires:       hicolor-icon-theme
 Recommends:     xdg-utils
 Recommends:     layer-shell-qt
+Recommends:     wayfire
 Suggests:       labwc
 Suggests:       swaybg
 Suggests:       grim

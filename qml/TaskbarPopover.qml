@@ -8,7 +8,7 @@ import Tessera.Core
 Window {
     id: popover
     property real uiScale: 1
-    property int barHeight: 44
+    property int barHeight: Math.round(Theme.taskbarBaseHeight * uiScale)
     property string mode: "" // "" | "audio" | "wifi" | "bluetooth" | "calendar"
     property string expandedSsid: ""
     property date now: new Date()

@@ -1,11 +1,6 @@
 #!/bin/sh
-# Запуск Wayland-сеанса Tessera на базе композитора labwc.
+# Запуск Wayland-сеанса Tessera (основной композитор Wayfire с анимациями, запасной — labwc).
 set -eu
-
-if ! command -v labwc >/dev/null 2>&1; then
-    printf '%s\n' "tessera-session: labwc not found in PATH" >&2
-    exit 127
-fi
 
 export XDG_CURRENT_DESKTOP="Tessera"
 export XDG_SESSION_DESKTOP="Tessera"
@@ -22,37 +17,258 @@ if [ -z "${QT_QPA_PLATFORMTHEME:-}" ]; then
     fi
 fi
 
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-USER_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/tessera/labwc"
+resolve_script_dir() {
+    SELF="$0"
+    case "$SELF" in
+        */*) ;;
+        *)
+            # Гритер может запустить просто "tessera-session" через PATH:
+            # dirname от argv[0] тогда равен "." и относительные пути ломаются.
+            RESOLVED=$(command -v -- "$SELF" 2>/dev/null || true)
+            if [ -n "$RESOLVED" ]; then
+                SELF="$RESOLVED"
+            fi
+            ;;
+    esac
+    CDPATH= cd -- "$(dirname -- "$SELF")" && pwd
+}
+
+SCRIPT_DIR=$(resolve_script_dir)
+CFG_ROOT="${XDG_CONFIG_HOME:-$HOME/.config}/tessera"
+USER_LABWC_DIR="$CFG_ROOT/labwc"
+USER_WAYFIRE_INI="$CFG_ROOT/wayfire.ini"
 SYS_SHARE_DIR="/usr/share/tessera-shell"
 REL_SHARE_DIR="$SCRIPT_DIR/../share/tessera-shell"
 
-if [ -n "${TESSERA_LABWC_CONFIG:-}" ] && [ -d "$TESSERA_LABWC_CONFIG" ]; then
-    LABWC_CONFIG_DIR="$TESSERA_LABWC_CONFIG"
-elif [ -f "$USER_CONFIG_DIR/rc.xml" ]; then
-    LABWC_CONFIG_DIR="$USER_CONFIG_DIR"
-elif [ -d "$SYS_SHARE_DIR/labwc" ]; then
-    LABWC_CONFIG_DIR="$SYS_SHARE_DIR/labwc"
-elif [ -d "$REL_SHARE_DIR/labwc" ]; then
-    LABWC_CONFIG_DIR="$REL_SHARE_DIR/labwc"
-else
-    printf '%s\n' "tessera-session: labwc config directory not found" >&2
-    exit 1
-fi
+has_gpu_render() {
+    for dev in "${TESSERA_DRI_DIR:-/dev/dri}"/renderD*; do
+        if [ -e "$dev" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
 
-# Чтобы labwc находил тему Tessera в $XDG_DATA_DIRS/themes/
-DATA_BASE=""
-if [ -d "$SYS_SHARE_DIR/themes" ]; then
-    DATA_BASE="$SYS_SHARE_DIR"
-elif [ -d "$REL_SHARE_DIR/themes" ]; then
-    DATA_BASE="$REL_SHARE_DIR"
-fi
+read_compositor_pref() {
+    PREF_FILE="$CFG_ROOT/compositor"
+    if [ -r "$PREF_FILE" ]; then
+        awk 'NF { print tolower($1); exit }' "$PREF_FILE"
+    fi
+}
 
-if [ -n "$DATA_BASE" ]; then
-    case ":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:" in
-        *":$DATA_BASE:"*) ;;
-        *) export XDG_DATA_DIRS="$DATA_BASE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
+choose_compositor() {
+    REQ="${TESSERA_COMPOSITOR:-}"
+    if [ -z "$REQ" ]; then
+        REQ=$(read_compositor_pref || true)
+    fi
+    case "$REQ" in
+        wayfire|labwc)
+            ;;
+        *)
+            if command -v wayfire >/dev/null 2>&1 && has_gpu_render; then
+                REQ="wayfire"
+            else
+                REQ="labwc"
+            fi
+            ;;
     esac
+
+    if [ "$REQ" = "wayfire" ] && ! command -v wayfire >/dev/null 2>&1; then
+        REQ="labwc"
+    elif [ "$REQ" = "labwc" ] && ! command -v labwc >/dev/null 2>&1; then
+        REQ="wayfire"
+    fi
+
+    if ! command -v "$REQ" >/dev/null 2>&1; then
+        printf '%s\n' "tessera-session: neither wayfire nor labwc found in PATH" >&2
+        exit 127
+    fi
+    printf '%s\n' "$REQ"
+}
+
+system_wayfire_config() {
+    if [ -n "${TESSERA_SYSTEM_WAYFIRE_INI:-}" ] && [ -f "$TESSERA_SYSTEM_WAYFIRE_INI" ]; then
+        printf '%s\n' "$TESSERA_SYSTEM_WAYFIRE_INI"
+    elif [ -f "$SYS_SHARE_DIR/wayfire/wayfire.ini" ]; then
+        printf '%s\n' "$SYS_SHARE_DIR/wayfire/wayfire.ini"
+    elif [ -f "$REL_SHARE_DIR/wayfire/wayfire.ini" ]; then
+        printf '%s\n' "$REL_SHARE_DIR/wayfire/wayfire.ini"
+    elif [ -f "$SCRIPT_DIR/wayfire/wayfire.ini" ]; then
+        printf '%s\n' "$SCRIPT_DIR/wayfire/wayfire.ini"
+    else
+        return 1
+    fi
+}
+
+# Конфиг без [core]/plugins и [autostart] не запустит tessera-shell —
+# считаем его пустым/обрезанным и восстанавливаем из системного шаблона.
+wayfire_ini_usable() {
+    [ -f "$1" ] && [ -s "$1" ] &&
+        grep -Eq '^[[:space:]]*\[[[:space:]]*core[[:space:]]*\]' "$1" 2>/dev/null &&
+        grep -Eq '^[[:space:]]*plugins[[:space:]]*=' "$1" 2>/dev/null &&
+        grep -Eq '^[[:space:]]*\[[[:space:]]*autostart[[:space:]]*\]' "$1" 2>/dev/null
+}
+
+# Пользовательский ini должен существовать до запуска Wayfire: иначе inotify
+# композитора следит за системным файлом, а настройки пишут в пользовательский.
+seed_user_wayfire_config() {
+    USER_INI="$1"
+    if wayfire_ini_usable "$USER_INI"; then
+        return 0
+    fi
+
+    SYS_INI=$(system_wayfire_config || true)
+    if [ -z "$SYS_INI" ] || ! wayfire_ini_usable "$SYS_INI"; then
+        return 1
+    fi
+
+    mkdir -p "$(dirname -- "$USER_INI")" || return 1
+
+    # Не теряем повреждённый файл: отодвигаем его в сторону перед восстановлением.
+    if [ -f "$USER_INI" ]; then
+        mv -f "$USER_INI" "$USER_INI.broken" 2>/dev/null || true
+    fi
+
+    TMP_INI="$USER_INI.tmp.$$"
+    if cp -- "$SYS_INI" "$TMP_INI" 2>/dev/null && mv -f -- "$TMP_INI" "$USER_INI" 2>/dev/null; then
+        return 0
+    fi
+    rm -f -- "$TMP_INI"
+    return 1
+}
+
+resolve_wayfire_config() {
+    if [ -n "${TESSERA_WAYFIRE_CONFIG:-}" ]; then
+        if wayfire_ini_usable "$TESSERA_WAYFIRE_CONFIG"; then
+            printf '%s\n' "$TESSERA_WAYFIRE_CONFIG"
+            return 0
+        fi
+        printf '%s\n' "tessera-session: TESSERA_WAYFIRE_CONFIG is missing [core]/plugins or [autostart]: $TESSERA_WAYFIRE_CONFIG" >&2
+    fi
+
+    if seed_user_wayfire_config "$USER_WAYFIRE_INI"; then
+        printf '%s\n' "$USER_WAYFIRE_INI"
+        return 0
+    fi
+
+    # Не удалось восстановить пользовательский файл: работаем с системным,
+    # если он хотя бы пригоден для запуска.
+    SYS_INI=$(system_wayfire_config || true)
+    if [ -n "$SYS_INI" ] && wayfire_ini_usable "$SYS_INI"; then
+        printf '%s\n' "$SYS_INI"
+        return 0
+    fi
+    return 1
+}
+
+# Best effort: после падения Wayfire его Xwayland/оболочка могут ещё держать
+# X-лок и сокет single-instance. Даём им до ~2 секунд, чтобы labwc стартовал чисто.
+wait_for_wayfire_cleanup() {
+    i=0
+    while [ "$i" -lt 20 ]; do
+        busy=0
+        if command -v pgrep >/dev/null 2>&1; then
+            pgrep -x Xwayland >/dev/null 2>&1 && busy=1
+            pgrep -x wayfire >/dev/null 2>&1 && busy=1
+            pgrep -x tessera-shell >/dev/null 2>&1 && busy=1
+        fi
+        if [ -n "${DISPLAY:-}" ]; then
+            DNUM=${DISPLAY#:}
+            DNUM=${DNUM%%.*}
+            case "$DNUM" in
+                ''|*[!0-9]*) ;;
+                *) [ -e "/tmp/.X${DNUM}-lock" ] && busy=1 ;;
+            esac
+        fi
+        [ "$busy" -eq 0 ] && return 0
+        sleep 0.1
+        i=$((i + 1))
+    done
+    return 0
+}
+
+launch_labwc() {
+    if ! command -v labwc >/dev/null 2>&1; then
+        printf '%s\n' "tessera-session: labwc not found in PATH" >&2
+        exit 127
+    fi
+
+    export TESSERA_COMPOSITOR="labwc"
+    if [ -n "${TESSERA_LABWC_CONFIG:-}" ] && [ -d "$TESSERA_LABWC_CONFIG" ]; then
+        LABWC_CONFIG_DIR="$TESSERA_LABWC_CONFIG"
+    elif [ -f "$USER_LABWC_DIR/rc.xml" ]; then
+        LABWC_CONFIG_DIR="$USER_LABWC_DIR"
+    elif [ -d "$SYS_SHARE_DIR/labwc" ]; then
+        LABWC_CONFIG_DIR="$SYS_SHARE_DIR/labwc"
+    elif [ -d "$REL_SHARE_DIR/labwc" ]; then
+        LABWC_CONFIG_DIR="$REL_SHARE_DIR/labwc"
+    elif [ -d "$SCRIPT_DIR/labwc" ]; then
+        LABWC_CONFIG_DIR="$SCRIPT_DIR/labwc"
+    else
+        printf '%s\n' "tessera-session: labwc config directory not found" >&2
+        exit 1
+    fi
+
+    # Чтобы labwc находил тему Tessera в $XDG_DATA_DIRS/themes/
+    DATA_BASE=""
+    if [ -d "$SYS_SHARE_DIR/themes" ]; then
+        DATA_BASE="$SYS_SHARE_DIR"
+    elif [ -d "$REL_SHARE_DIR/themes" ]; then
+        DATA_BASE="$REL_SHARE_DIR"
+    elif [ -d "$SCRIPT_DIR/themes" ]; then
+        DATA_BASE="$SCRIPT_DIR"
+    fi
+
+    if [ -n "$DATA_BASE" ]; then
+        case ":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:" in
+            *":$DATA_BASE:"*) ;;
+            *) export XDG_DATA_DIRS="$DATA_BASE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
+        esac
+    fi
+
+    exec labwc -C "$LABWC_CONFIG_DIR" "$@"
+}
+
+CHOSEN=$(choose_compositor)
+
+if [ "$CHOSEN" = "wayfire" ]; then
+    WF_CFG=$(resolve_wayfire_config || true)
+    if [ -z "$WF_CFG" ]; then
+        printf '%s\n' "tessera-session: wayfire.ini not found, falling back to labwc" >&2
+        launch_labwc "$@"
+    fi
+
+    export TESSERA_COMPOSITOR="wayfire"
+    # InputSettings пишет в WAYFIRE_CONFIG_FILE, а Wayfire следит за этим же файлом.
+    export WAYFIRE_CONFIG_FILE="$WF_CFG"
+
+    # Во время работы Wayfire сигнал выхода/завершения сеанса не должен
+    # приводить к запуску labwc. Запоминаем его и передаём композитору.
+    TERMINATING=0
+    WAYFIRE_PID=""
+    trap 'TERMINATING=1; if [ -n "$WAYFIRE_PID" ]; then kill -TERM "$WAYFIRE_PID" 2>/dev/null || true; fi' HUP TERM INT
+
+    START_TS=$(date +%s)
+    set +e
+    wayfire -c "$WF_CFG" "$@" &
+    WAYFIRE_PID=$!
+    wait "$WAYFIRE_PID"
+    RC=$?
+    set -e
+    WAYFIRE_PID=""
+    trap - HUP TERM INT
+    ELAPSED=$(( $(date +%s) - START_TS ))
+
+    if [ "$TERMINATING" -eq 1 ]; then
+        exit 0
+    fi
+
+    if [ "$RC" -ne 0 ] && [ "$RC" -ne 143 ] && [ "$ELAPSED" -lt 5 ] && command -v labwc >/dev/null 2>&1; then
+        printf '%s\n' "tessera-session: wayfire exited with code $RC after ${ELAPSED}s, falling back to labwc" >&2
+        wait_for_wayfire_cleanup
+        launch_labwc "$@"
+    fi
+    exit "$RC"
 fi
 
-exec labwc -C "$LABWC_CONFIG_DIR" "$@"
+launch_labwc "$@"

@@ -168,6 +168,214 @@ int main(int argc, char **argv)
         CHECK(QString::fromUtf8(envF.readAll()).contains(QStringLiteral("grp:win_space_toggle")));
     }
 
+    // Проверка Wayfire-бэкенда: определение композитора, INI-редактирование и копирование шаблона
+    CHECK(InputSettings::detectActiveCompositor(QStringLiteral("wayfire"), {}, {}, {}) == QStringLiteral("wayfire"));
+    CHECK(InputSettings::detectActiveCompositor(QStringLiteral("labwc"), QStringLiteral("/tmp/wf.ini"), {}, {}) == QStringLiteral("labwc"));
+    CHECK(InputSettings::detectActiveCompositor({}, QStringLiteral("/tmp/wf.ini"), {}, {}) == QStringLiteral("wayfire"));
+    CHECK(InputSettings::detectActiveCompositor({}, {}, QStringLiteral("wayfire-wayland-0"), {}) == QStringLiteral("wayfire"));
+    CHECK(InputSettings::detectActiveCompositor({}, {}, {}, QStringLiteral("1234")) == QStringLiteral("labwc"));
+
+    const QString sampleWfIni = QStringLiteral(
+        "# Пользовательский комментарий\n"
+        "[core]\n"
+        "plugins = animate command decoration\n\n"
+        "[autostart]\n"
+        "1_shell = sh -c 'exec tessera-shell show'\n\n"
+        "[input]\n"
+        "xkb_layout = us,ru\n"
+        "xkb_options = caps:ctrl_modifier,grp:alt_shift_toggle\n"
+        "kb_repeat_delay = 400\n"
+        "custom_option = keep_me\n\n"
+        "[decoration]\n"
+        "ignore_views = app_id equals \"io.github.systemdfan.Tessera\"\n\n"
+        "[animate]\n"
+        "open_animation = zoom\n"
+        "close_animation = zoom\n");
+
+    const QString updatedWfIni = InputSettings::updateWayfireIniText(
+        sampleWfIni,
+        { QStringLiteral("us"), QStringLiteral("de") },
+        QStringLiteral("win_space"),
+        250, 50, 0.40, true, false, false,
+        QStringLiteral("breeze"), 32,
+        QStringLiteral("simple"));
+
+    CHECK(updatedWfIni.contains(QStringLiteral("# Пользовательский комментарий")));
+    CHECK(updatedWfIni.contains(QStringLiteral("plugins = animate command decoration")));
+    CHECK(updatedWfIni.contains(QStringLiteral("custom_option = keep_me")));
+    CHECK(updatedWfIni.contains(QStringLiteral("xkb_layout = us,de")));
+    CHECK(updatedWfIni.contains(QStringLiteral("xkb_options = caps:ctrl_modifier,grp:win_space_toggle")));
+    CHECK(updatedWfIni.contains(QStringLiteral("cursor_theme = breeze")));
+    CHECK(updatedWfIni.contains(QStringLiteral("cursor_size = 32")));
+    CHECK(updatedWfIni.contains(QStringLiteral("ignore_views = all")));
+    CHECK(updatedWfIni.contains(QStringLiteral("open_animation = fade")));
+    CHECK(updatedWfIni.contains(QStringLiteral("zoom_enabled_for = !(")));
+    CHECK(updatedWfIni.contains(QStringLiteral("zoom_duration = 0ms")));
+
+    const auto parsedWf = InputSettings::parseWayfireIniText(updatedWfIni);
+    CHECK((parsedWf.env.layouts == QStringList{ QStringLiteral("us"), QStringLiteral("de") }));
+    CHECK(parsedWf.env.toggleShortcut == QStringLiteral("win_space"));
+    CHECK(parsedWf.env.cursorTheme == QStringLiteral("breeze"));
+    CHECK(parsedWf.env.cursorSize == 32);
+    CHECK(parsedWf.rc.repeatDelay == 250);
+    CHECK(parsedWf.rc.repeatRate == 50);
+    CHECK(qAbs(parsedWf.rc.pointerSpeed - 0.40) < 0.01);
+    CHECK(parsedWf.rc.naturalScroll == true);
+    CHECK(parsedWf.rc.tapToClick == false);
+    CHECK(parsedWf.rc.windowDecorations == false);
+    CHECK(parsedWf.windowAnimations == QStringLiteral("simple"));
+
+    const QString offWfIni = InputSettings::updateWayfireIniText(
+        updatedWfIni, { QStringLiteral("us") }, QStringLiteral("alt_shift"),
+        400, 25, 0.0, false, true, true, QStringLiteral("default"), 24, QStringLiteral("off"));
+    const auto parsedOff = InputSettings::parseWayfireIniText(offWfIni);
+    CHECK(parsedOff.windowAnimations == QStringLiteral("off"));
+    CHECK(parsedOff.rc.windowDecorations == true);
+
+    // ignore_views: Wayfire принимает all/none, а не "*"
+    const QString noDecorWf = InputSettings::updateWayfireIniText(
+        offWfIni, { QStringLiteral("us") }, QStringLiteral("alt_shift"),
+        400, 25, 0.0, false, true, false, QStringLiteral("default"), 24, QStringLiteral("normal"));
+    CHECK(noDecorWf.contains(QStringLiteral("ignore_views = all")));
+    CHECK(!InputSettings::parseWayfireIniText(noDecorWf).rc.windowDecorations);
+    const QString decorWf = InputSettings::updateWayfireIniText(
+        noDecorWf, { QStringLiteral("us") }, QStringLiteral("alt_shift"),
+        400, 25, 0.0, false, true, true, QStringLiteral("default"), 24, QStringLiteral("normal"));
+    CHECK(decorWf.contains(QStringLiteral("ignore_views = app_id equals")));
+    CHECK(InputSettings::parseWayfireIniText(decorWf).rc.windowDecorations);
+
+    // Мышь и тачпад независимы: сохранение тачпада не трогает мышь.
+    const QString devicesIni = QStringLiteral(
+        "[core]\n"
+        "plugins = animate command decoration\n\n"
+        "[autostart]\n"
+        "1_shell = sh -c 'exec tessera-shell show'\n\n"
+        "[input]\n"
+        "mouse_cursor_speed = 0.80\n"
+        "mouse_natural_scroll = true\n"
+        "touchpad_cursor_speed = -0.40\n"
+        "natural_scroll = false\n");
+    const auto parsedDevices = InputSettings::parseWayfireIniText(devicesIni);
+    CHECK(parsedDevices.hasMousePointerSpeed);
+    CHECK(qAbs(parsedDevices.mousePointerSpeed - 0.80) < 0.01);
+    CHECK(parsedDevices.hasTouchpadPointerSpeed);
+    CHECK(qAbs(parsedDevices.touchpadPointerSpeed + 0.40) < 0.01);
+    CHECK(parsedDevices.hasMouseNaturalScroll == true);
+    CHECK(parsedDevices.mouseNaturalScroll == true);
+    CHECK(parsedDevices.hasTouchpadNaturalScroll == true);
+    CHECK(parsedDevices.touchpadNaturalScroll == false);
+
+    const QString touchpadSaved = InputSettings::updateWayfireIniText(
+        devicesIni, { QStringLiteral("us") }, QStringLiteral("alt_shift"),
+        400, 25, 0.0, true, true, true, QStringLiteral("default"), 24,
+        QStringLiteral("normal"), QStringLiteral("touchpad"));
+    CHECK(touchpadSaved.contains(QStringLiteral("mouse_cursor_speed = 0.80")));
+    CHECK(touchpadSaved.contains(QStringLiteral("mouse_natural_scroll = true")));
+    CHECK(touchpadSaved.contains(QStringLiteral("touchpad_cursor_speed = 0.00")));
+    CHECK(touchpadSaved.contains(QStringLiteral("natural_scroll = true")));
+
+    const QString mouseSaved = InputSettings::updateWayfireIniText(
+        devicesIni, { QStringLiteral("us") }, QStringLiteral("alt_shift"),
+        400, 25, 0.0, false, true, true, QStringLiteral("default"), 24,
+        QStringLiteral("normal"), QStringLiteral("mouse"));
+    CHECK(mouseSaved.contains(QStringLiteral("mouse_cursor_speed = 0.00")));
+    CHECK(mouseSaved.contains(QStringLiteral("mouse_natural_scroll = false")));
+    CHECK(mouseSaved.contains(QStringLiteral("touchpad_cursor_speed = -0.40")));
+    CHECK(mouseSaved.contains(QStringLiteral("natural_scroll = false")));
+
+    // INI-редактор: хвостовой комментарий, заголовок с комментарием, последняя дублирующая секция
+    const QString commentIni = QStringLiteral(
+        "[input] # header comment\n"
+        "kb_repeat_delay = 400 # keep this comment\n");
+    const QString commentUpdated = InputSettings::updateWayfireIniSection(
+        commentIni, QStringLiteral("input"),
+        { { QStringLiteral("kb_repeat_delay"), QStringLiteral("250") } });
+    CHECK(commentUpdated.contains(QStringLiteral("[input] # header comment")));
+    CHECK(commentUpdated.contains(QStringLiteral("kb_repeat_delay = 250 # keep this comment")));
+    CHECK(commentUpdated.count(QStringLiteral("[input]")) == 1);
+
+    const QString duplicateIni = QStringLiteral(
+        "[input]\n"
+        "kb_repeat_delay = 400\n"
+        "[core]\n"
+        "plugins = animate\n"
+        "[input]\n"
+        "kb_repeat_delay = 500\n");
+    const QString duplicateUpdated = InputSettings::updateWayfireIniSection(
+        duplicateIni, QStringLiteral("input"),
+        { { QStringLiteral("kb_repeat_delay"), QStringLiteral("250") } });
+    CHECK(duplicateUpdated.contains(QStringLiteral("kb_repeat_delay = 400")));
+    CHECK(duplicateUpdated.contains(QStringLiteral("kb_repeat_delay = 250")));
+    CHECK(!duplicateUpdated.contains(QStringLiteral("kb_repeat_delay = 500")));
+
+    // CRLF и BOM сохраняются
+    const QString crlfIni = QStringLiteral("[input]\r\nkb_repeat_delay = 400\r\n");
+    const QString crlfUpdated = InputSettings::updateWayfireIniSection(
+        crlfIni, QStringLiteral("input"),
+        { { QStringLiteral("kb_repeat_delay"), QStringLiteral("250") } });
+    CHECK(crlfUpdated.contains(QStringLiteral("kb_repeat_delay = 250\r\n")));
+    const QString bomIni = QString(QChar(0xFEFF)) + QStringLiteral("[input]\nkb_repeat_delay = 400\n");
+    const QString bomUpdated = InputSettings::updateWayfireIniSection(
+        bomIni, QStringLiteral("input"),
+        { { QStringLiteral("kb_repeat_delay"), QStringLiteral("250") } });
+    CHECK(bomUpdated.startsWith(QChar(0xFEFF)));
+
+    // Восстановление пользовательского wayfire.ini только из системного шаблона
+    QTemporaryDir wfDir;
+    CHECK(wfDir.isValid());
+    const QString wfUser = wfDir.filePath(QStringLiteral("wayfire.ini"));
+    const QString wfSystem = wfDir.filePath(QStringLiteral("system.ini"));
+    CHECK(!InputSettings::ensureUserWayfireIni(wfUser, wfSystem));
+    CHECK(!QFileInfo::exists(wfUser));
+
+    {
+        QFile f(wfSystem);
+        CHECK(f.open(QIODevice::WriteOnly));
+        f.write(sampleWfIni.toUtf8());
+    }
+    CHECK(InputSettings::ensureUserWayfireIni(wfUser, wfSystem));
+    CHECK(QFileInfo::exists(wfUser));
+    CHECK(QFileInfo::exists(wfUser + QStringLiteral(".broken")) == false);
+
+    {
+        QFile f(wfUser);
+        CHECK(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        f.write("[core]\nplugins = animate\n");
+    }
+    CHECK(InputSettings::ensureUserWayfireIni(wfUser, wfSystem));
+    CHECK(QFileInfo::exists(wfUser + QStringLiteral(".broken")));
+    {
+        QFile f(wfUser);
+        CHECK(f.open(QIODevice::ReadOnly));
+        CHECK(QString::fromUtf8(f.readAll()).contains(QStringLiteral("[autostart]")));
+    }
+
+    // Повреждённый UTF-8 не переписываем
+    {
+        QFile f(wfUser);
+        CHECK(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        const QByteArray invalidUtf8 = QByteArray("[core]\n") + char(0xff) + "\n[autostart]\n";
+        f.write(invalidUtf8);
+    }
+    CHECK(!InputSettings::ensureUserWayfireIni(wfUser, wfSystem));
+    {
+        QFile f(wfUser);
+        CHECK(f.open(QIODevice::ReadOnly));
+        CHECK(f.readAll().contains(char(0xff)));
+    }
+    CHECK(InputSettings::wayfireIniUsable(sampleWfIni));
+    CHECK(!InputSettings::wayfireIniUsable(QStringLiteral("[core]\nplugins = animate\n")));
+
+    const QString userWfPath = cfgHome.filePath(QStringLiteral("tessera/wayfire.ini"));
+    const QString sysWfPath = sysDir.filePath(QStringLiteral("wayfire.ini"));
+    {
+        QFile f(sysWfPath);
+        CHECK(f.open(QIODevice::WriteOnly));
+        f.write(sampleWfIni.toUtf8());
+    }
+    CHECK(InputSettings::ensureUserWayfireIni(userWfPath, sysWfPath));
+    CHECK(QFileInfo::exists(userWfPath));
+
     // Проверка переключения раскладки и индикатора
     InputSettings *is = InputSettings::instance();
     is->reload();

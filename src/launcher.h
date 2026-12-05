@@ -11,6 +11,7 @@ public:
     TESSERA_SINGLETON(Launcher)
     Q_INVOKABLE bool launch(const QString &appId);
     Q_INVOKABLE bool openPath(const QString &path);
+    Q_INVOKABLE bool openTerminal();
     Q_INVOKABLE bool runCommand(const QString &command, bool inTerminal);
     Q_INVOKABLE QString folder(const QString &kind) const; // documents, downloads, pictures, music, videos, home
     Q_INVOKABLE bool power(const QString &action);         // suspend, reboot, poweroff, logout
