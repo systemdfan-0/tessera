@@ -26,6 +26,7 @@ bool Shell::listenOrForward(const QString &command)
                 const QString cmd = QString::fromUtf8(s->readAll()).trimmed();
                 if (cmd.startsWith(QLatin1String("wallpaper "))) emit wallpaperRequested(cmd.mid(10));
                 else if (cmd == "settings") emit settingsRequested();
+                else if (cmd == "charms") emit charmsRequested();
                 else if (cmd == "show") emit showRequested();
                 else if (cmd == "hide") emit hideRequested();
                 else if (cmd == "quit") quit();

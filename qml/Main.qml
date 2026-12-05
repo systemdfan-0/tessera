@@ -235,7 +235,7 @@ Window {
         rootFocus.forceActiveFocus()
     }
     function hideShell() {
-        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; stackPanel.stack = null; bgMenu.close()
+        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; stackPanel.stack = null; bgMenu.close(); charms.close()
         if (Shell.windowed) { view = "start"; startView.enter(); return }
         win.visible = false
         view = "start"
@@ -247,6 +247,7 @@ Window {
         function onShowRequested() { win.showShell() }
         function onHideRequested() { win.hideShell() }
         function onSettingsRequested() { win.showShell(); win.settingsOpen = true }
+        function onCharmsRequested() { win.showShell(); charms.open() }
         function onWallpaperRequested(path) { Theme.useImage(path); win.showShell() }
     }
     // Запуск: плитка разворачивается на весь экран цветом приложения, как заставка в Windows 8
@@ -327,7 +328,8 @@ Window {
             win.wake()
             if (win.konami(e)) { e.accepted = true; return }
             if (e.key === Qt.Key_Escape) {
-                if (bgMenu.shown) bgMenu.close()
+                if (charms.shown) charms.close()
+                else if (bgMenu.shown) bgMenu.close()
                 else if (stackPanel.shown) stackPanel.close()
                 else if (win.settingsOpen) win.settingsOpen = false
                 else if (win.selectedKey || win.selectedApp) { win.selectedKey = ""; win.selectedApp = "" }
@@ -597,6 +599,17 @@ Window {
             const u = d.urls.find(x => Theme.isImageUrl(x))
             if (u) { Theme.useImage(u.toString()); sounds.play("click"); d.acceptProposedAction() }
         }
+    }
+
+    Charms {
+        id: charms
+        anchors.fill: parent
+        z: 860
+        uiScale: win.scale
+        onSearch: { win.view = "apps"; appsView.startSearch("") }
+        onHome: { if (win.view !== "start") { win.view = "start"; appsView.clear() } else if (!Shell.windowed) win.hideShell() }
+        onPersonalize: win.settingsOpen = true
+        onWallpaper: { win.settingsOpen = true; settings.showWallpaper() }
     }
 
     SettingsPane {

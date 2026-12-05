@@ -15,6 +15,7 @@
 #include "iconprovider.h"
 #include "pixelart.h"
 #include "updates.h"
+#include "quicksettings.h"
 #include <QFileInfo>
 #include "media.h"
 #include "sysinfo.h"
@@ -56,7 +57,7 @@ int main(int argc, char *argv[])
                                   "Повторный запуск показывает или прячет Пуск: привяжите `tessera-shell` к клавише Super.");
     cli.addHelpOption();
     cli.addVersionOption();
-    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings или wallpaper <картинка>", "[command] [file]");
+    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, charms или wallpaper <картинка>", "[command] [file]");
     QCommandLineOption windowed("windowed", "Открыть в окне, а не на весь экран");
     QCommandLineOption screenshot("screenshot", "Сохранить снимок интерфейса в файл и выйти", "file");
     QCommandLineOption size("size", "Размер окна для --screenshot, например 1920x1080", "WxH", "1920x1080");
@@ -97,6 +98,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Store", Store::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Sys", SysInfo::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Updates", Updates::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "QuickSettings", QuickSettings::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Media", Media::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Shell", shell);
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Live", LiveData::instance());
