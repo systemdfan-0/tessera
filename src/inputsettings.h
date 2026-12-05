@@ -71,6 +71,24 @@ public:
         bool touchpadNaturalScroll = false;
     };
 
+    // Результат версионированной миграции пользовательского wayfire.ini.
+    enum class WayfireMigrationAction {
+        Unchanged, // версия пользовательского файла не меньше системной
+        Seeded,    // пользовательского файла не было — скопирован шаблон
+        Migrated,  // старый файл сохранён в .bak-<версия>, ключи перенесены
+        Repaired,  // файл был нерабочим — сохранён в .broken, взят шаблон
+        Failed     // миграция невозможна (системный шаблон/запись и т. п.)
+    };
+
+    struct WayfireMigrationResult {
+        WayfireMigrationAction action = WayfireMigrationAction::Failed;
+        int oldVersion = 0;
+        int newVersion = 0;
+        QString backupPath;
+        QString error;
+        bool ok() const { return action != WayfireMigrationAction::Failed; }
+    };
+
     TESSERA_SINGLETON(InputSettings)
     explicit InputSettings(QObject *parent = nullptr);
     ~InputSettings() override;
@@ -162,6 +180,16 @@ public:
                                         const QString &pointerDevice = QString());
     static bool ensureUserWayfireIni(const QString &userIniPath, const QString &systemIniPath);
     static bool wayfireIniUsable(const QString &ini);
+
+    // Версионированная миграция пользовательского wayfire.ini.
+    // Единственный список пользовательских ключей: ровно то, что пишет
+    // updateWayfireIniText (InputSettings). Системный шаблон обновляется,
+    // пользовательские значения этих ключей переносятся на новую версию.
+    static int wayfireConfigVersion(const QString &ini);
+    static QList<QPair<QString, QString>> managedWayfireKeys();
+    static QString rebaseWayfireIni(const QString &userIni, const QString &systemIni);
+    static WayfireMigrationResult migrateUserWayfireIni(const QString &userIniPath,
+                                                        const QString &systemIniPath);
 
     static QString userConfigDir();
     static QString systemConfigDir();

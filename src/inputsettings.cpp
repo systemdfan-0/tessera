@@ -9,6 +9,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QProcess>
+#include <QHash>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
@@ -1247,54 +1248,210 @@ bool InputSettings::wayfireIniUsable(const QString &ini)
     return hasCore && hasPlugins && hasAutostart;
 }
 
-bool InputSettings::ensureUserWayfireIni(const QString &userIniPath, const QString &systemIniPath)
+int InputSettings::wayfireConfigVersion(const QString &ini)
 {
-    if (QFileInfo::exists(userIniPath)) {
-        QString existing;
-        bool validUtf8 = true;
-        if (readTextFileChecked(userIniPath, &existing, &validUtf8)) {
-            if (!validUtf8) {
-                // Не переписываем файл, который не сможем прочитать без потерь.
-                qWarning() << "tessera: refusing to rewrite invalid UTF-8 Wayfire config" << userIniPath;
-                return false;
-            }
-            if (wayfireIniUsable(existing))
-                return true;
+    static const QRegularExpression re(
+        QStringLiteral("^\\s*#\\s*tessera-config-version\\s*=\\s*(\\d+)"));
+    for (const QString &raw : ini.split(QLatin1Char('\n'))) {
+        const auto m = re.match(stripIniLineEnding(raw));
+        if (!m.hasMatch()) continue;
+        bool ok = false;
+        const int version = m.captured(1).toInt(&ok);
+        return ok ? version : 0;
+    }
+    return 0; // файл без маркера — самая старая версия
+}
+
+// Единственный список ключей, которые принадлежат пользователю (их пишет
+// updateWayfireIniText). Всё остальное при миграции берётся из системного
+// шаблона: plugins, новые [command]-биндинги, [idle] и т. п.
+QList<QPair<QString, QString>> InputSettings::managedWayfireKeys()
+{
+    return {
+        { QStringLiteral("input"), QStringLiteral("xkb_layout") },
+        { QStringLiteral("input"), QStringLiteral("xkb_options") },
+        { QStringLiteral("input"), QStringLiteral("kb_repeat_delay") },
+        { QStringLiteral("input"), QStringLiteral("kb_repeat_rate") },
+        { QStringLiteral("input"), QStringLiteral("tap_to_click") },
+        { QStringLiteral("input"), QStringLiteral("mouse_cursor_speed") },
+        { QStringLiteral("input"), QStringLiteral("mouse_natural_scroll") },
+        { QStringLiteral("input"), QStringLiteral("touchpad_cursor_speed") },
+        { QStringLiteral("input"), QStringLiteral("natural_scroll") },
+        { QStringLiteral("input"), QStringLiteral("cursor_theme") },
+        { QStringLiteral("input"), QStringLiteral("cursor_size") },
+        { QStringLiteral("decoration"), QStringLiteral("ignore_views") },
+        { QStringLiteral("animate"), QStringLiteral("open_animation") },
+        { QStringLiteral("animate"), QStringLiteral("close_animation") },
+        { QStringLiteral("animate"), QStringLiteral("minimize_animation") },
+        { QStringLiteral("animate"), QStringLiteral("enabled_for") },
+        { QStringLiteral("animate"), QStringLiteral("duration") },
+        { QStringLiteral("animate"), QStringLiteral("fade_enabled_for") },
+        { QStringLiteral("animate"), QStringLiteral("fade_duration") },
+        { QStringLiteral("animate"), QStringLiteral("zoom_enabled_for") },
+        { QStringLiteral("animate"), QStringLiteral("zoom_duration") },
+        { QStringLiteral("animate"), QStringLiteral("fire_enabled_for") },
+        { QStringLiteral("command"), QStringLiteral("binding_layout_next") },
+        { QStringLiteral("command"), QStringLiteral("command_layout_next") },
+    };
+}
+
+QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &systemIni)
+{
+    // Собираем последние значения управляемых ключей из старого файла
+    // (Wayfire читает последнюю секцию/ключ, поэтому побеждает последнее значение).
+    QHash<QString, QString> userValues;
+    QString section;
+    for (const QString &raw : userIni.split(QLatin1Char('\n'))) {
+        const QString line = stripIniLineEnding(raw).trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#')) || line.startsWith(QLatin1Char(';')))
+            continue;
+        if (QString parsedSection; parseIniHeaderLine(line, &parsedSection)) {
+            section = parsedSection;
+            continue;
         }
+        const int eq = line.indexOf(QLatin1Char('='));
+        if (eq <= 0) continue;
+        const QString key = line.left(eq).trimmed().toLower();
+        QString value = line.mid(eq + 1);
+        const int comment = iniCommentStart(value);
+        if (comment >= 0) value = value.left(comment);
+        value = value.trimmed();
+        userValues.insert(section + QLatin1Char('\x1f') + key, value);
     }
 
-    // Никогда не создаём «минимальный» wayfire.ini без plugins/autostart:
-    // такой файл сломал бы следующий вход в сеанс. Берём только системный шаблон.
+    // Переносим только управляемые ключи, сохраняя новый системный шаблон.
+    const auto managed = managedWayfireKeys();
+    QHash<QString, QList<QPair<QString, QString>>> updatesBySection;
+    for (const auto &entry : managed) {
+        const QString sectionLower = entry.first.toLower();
+        const QString fullKey = sectionLower + QLatin1Char('\x1f') + entry.second.toLower();
+        if (userValues.contains(fullKey))
+            updatesBySection[sectionLower].append({ entry.second, userValues.value(fullKey) });
+    }
+
+    QString out = systemIni;
+    for (const auto &entry : managed) {
+        const QString sectionLower = entry.first.toLower();
+        if (!updatesBySection.contains(sectionLower)) continue;
+        out = updateWayfireIniSection(out, entry.first, updatesBySection.take(sectionLower));
+    }
+    return out;
+}
+
+InputSettings::WayfireMigrationResult InputSettings::migrateUserWayfireIni(
+    const QString &userIniPath, const QString &systemIniPath)
+{
+    WayfireMigrationResult result;
+
     QString systemText;
     bool systemUtf8 = true;
     if (!readTextFileChecked(systemIniPath, &systemText, &systemUtf8)) {
-        qWarning() << "tessera: system Wayfire config not found:" << systemIniPath;
-        return false;
+        result.error = QStringLiteral("system Wayfire config not found: %1").arg(systemIniPath);
+        qWarning() << "tessera:" << result.error;
+        return result;
     }
     if (!systemUtf8 || !wayfireIniUsable(systemText)) {
-        qWarning() << "tessera: system Wayfire config is unusable:" << systemIniPath;
-        return false;
+        result.error = QStringLiteral("system Wayfire config is unusable: %1").arg(systemIniPath);
+        qWarning() << "tessera:" << result.error;
+        return result;
     }
+    result.newVersion = wayfireConfigVersion(systemText);
 
     QFileInfo fi(userIniPath);
+    const bool userExists = QFileInfo::exists(userIniPath);
+    if (!userExists) {
+        if (!fi.dir().mkpath(QStringLiteral("."))) {
+            result.error = QStringLiteral("cannot create directory %1").arg(fi.dir().absolutePath());
+            qWarning() << "tessera:" << result.error;
+            return result;
+        }
+        QString error;
+        if (!writeTextFileAtomic(userIniPath, systemText, &error)) {
+            result.error = error;
+            qWarning() << "tessera: cannot seed Wayfire config:" << error;
+            return result;
+        }
+        result.action = WayfireMigrationAction::Seeded;
+        return result;
+    }
+
+    QString userText;
+    bool userUtf8 = true;
+    if (!readTextFileChecked(userIniPath, &userText, &userUtf8)) {
+        result.error = QStringLiteral("cannot read user Wayfire config: %1").arg(userIniPath);
+        qWarning() << "tessera:" << result.error;
+        return result;
+    }
+    if (!userUtf8) {
+        // Не переписываем файл, который не сможем прочитать без потерь.
+        result.error = QStringLiteral("user Wayfire config is not valid UTF-8: %1").arg(userIniPath);
+        qWarning() << "tessera: refusing to rewrite invalid UTF-8 Wayfire config" << userIniPath;
+        return result;
+    }
+    result.oldVersion = wayfireConfigVersion(userText);
+
     if (!fi.dir().mkpath(QStringLiteral("."))) {
-        qWarning() << "tessera: cannot create directory for" << userIniPath;
-        return false;
+        result.error = QStringLiteral("cannot create directory %1").arg(fi.dir().absolutePath());
+        qWarning() << "tessera:" << result.error;
+        return result;
     }
 
-    // Повреждённый/пустой пользовательский файл сохраняем рядом, чтобы не потерять данные.
-    if (QFileInfo::exists(userIniPath)) {
-        const QString backup = userIniPath + QStringLiteral(".broken");
-        QFile::remove(backup);
-        QFile::rename(userIniPath, backup);
+    // Нерабочий файл (нет [core]/plugins или [autostart]) не мигрируем:
+    // сохраняем как .broken и берём целый системный шаблон.
+    if (!wayfireIniUsable(userText)) {
+        const QString brokenBackup = userIniPath + QStringLiteral(".broken");
+        QString error;
+        if (!writeTextFileAtomic(brokenBackup, userText, &error)) {
+            result.error = error;
+            qWarning() << "tessera: cannot back up broken Wayfire config:" << error;
+            return result;
+        }
+        if (!writeTextFileAtomic(userIniPath, systemText, &error)) {
+            result.error = error;
+            qWarning() << "tessera: cannot repair Wayfire config:" << error;
+            return result;
+        }
+        result.action = WayfireMigrationAction::Repaired;
+        result.backupPath = brokenBackup;
+        return result;
     }
 
+    if (result.oldVersion >= result.newVersion) {
+        // Файл не старше шаблона (в том числе новее после отката пакета) — не трогаем.
+        result.action = WayfireMigrationAction::Unchanged;
+        return result;
+    }
+
+    const QString migrated = rebaseWayfireIni(userText, systemText);
+    if (!wayfireIniUsable(migrated)) {
+        result.error = QStringLiteral("migrated Wayfire config lost [core]/plugins or [autostart]");
+        qWarning() << "tessera:" << result.error;
+        return result;
+    }
+
+    // Сначала сохраняем старый файл, затем атомарно заменяем его новым.
+    const QString backup = userIniPath + QStringLiteral(".bak-")
+        + QString::number(result.oldVersion);
     QString error;
-    if (!writeTextFileAtomic(userIniPath, systemText, &error)) {
-        qWarning() << "tessera: cannot write Wayfire config:" << error;
-        return false;
+    if (!writeTextFileAtomic(backup, userText, &error)) {
+        result.error = error;
+        qWarning() << "tessera: cannot back up Wayfire config:" << error;
+        return result;
     }
-    return true;
+    if (!writeTextFileAtomic(userIniPath, migrated, &error)) {
+        result.error = error;
+        qWarning() << "tessera: cannot write migrated Wayfire config:" << error;
+        return result;
+    }
+
+    result.action = WayfireMigrationAction::Migrated;
+    result.backupPath = backup;
+    return result;
+}
+
+bool InputSettings::ensureUserWayfireIni(const QString &userIniPath, const QString &systemIniPath)
+{
+    return migrateUserWayfireIni(userIniPath, systemIniPath).ok();
 }
 
 void InputSettings::reload()

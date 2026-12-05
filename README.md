@@ -75,6 +75,8 @@ sudo cmake --install build
 
 Команды: `tessera-shell show`, `hide`, `toggle`, `quit`. Флаг `--windowed` открывает Пуск в окне.
 
+Обновление пользовательского конфига Wayfire до версии системного шаблона (обычно вызывается из `tessera-session`): `tessera-shell --migrate-wayfire-config <user-ini> <system-ini>`. Правило для разработчиков — при изменении `data/session/wayfire/wayfire.ini` увеличивать маркер `# tessera-config-version` — описано в [docs/INSTALL.md](docs/INSTALL.md).
+
 Раскладка и настройки хранятся в `~/.config/tessera-shell/layout.json`.
 
 ## Проверка без экрана
