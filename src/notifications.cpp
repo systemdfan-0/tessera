@@ -156,7 +156,11 @@ bool Notifications::startService()
             bus.unregisterObject(QLatin1String(kObjectPath));
             return false;
         }
-    } else if (!bus.registerService(QLatin1String(kServiceName))) {
+    } else if (!iface || iface->registerService(QLatin1String(kServiceName),
+                                                QDBusConnectionInterface::DontQueueService,
+                                                QDBusConnectionInterface::AllowReplacement)
+                             == QDBusConnectionInterface::ServiceNotRegistered) {
+        // Вне сеанса Tessera имя занимаем только пока оно свободно и отдаём настоящему демону
         bus.unregisterObject(QLatin1String(kObjectPath));
         return false;
     }

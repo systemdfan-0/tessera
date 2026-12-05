@@ -29,7 +29,6 @@ Depends: ${shlibs:Depends}, ${misc:Depends},
 Recommends: xdg-utils
 Suggests: labwc,
           swaybg,
-          mako-notifier,
           plymouth
 Description: tile-based start screen with live tiles
  Tessera is a full-screen start screen for Linux desktops inspired by the

@@ -14,10 +14,7 @@ if command -v swaybg >/dev/null 2>&1; then
     swaybg -c '#0B1E2D' >/dev/null 2>&1 &
 fi
 
-# Демон уведомлений (если mako установлен)
-if command -v mako >/dev/null 2>&1; then
-    mako >/dev/null 2>&1 &
-fi
+# Уведомления показывает сама Tessera (org.freedesktop.Notifications)
 
 # Запуск оболочки Tessera с показом начального экрана
 if command -v tessera-shell >/dev/null 2>&1; then

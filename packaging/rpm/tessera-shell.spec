@@ -21,7 +21,6 @@ Requires:       hicolor-icon-theme
 Recommends:     xdg-utils
 Suggests:       labwc
 Suggests:       swaybg
-Suggests:       mako
 Suggests:       plymouth
 
 %description
