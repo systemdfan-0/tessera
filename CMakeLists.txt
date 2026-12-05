@@ -23,7 +23,7 @@ qt_add_executable(tessera
     src/updates.cpp src/updates.h
 )
 
-set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Theme.qml qml/Weather.qml qml/Pomodoro.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_qml_module(tessera
     URI Tessera
@@ -31,6 +31,8 @@ qt_add_qml_module(tessera
     QML_FILES
         qml/Main.qml
         qml/Theme.qml
+        qml/Weather.qml
+        qml/Pomodoro.qml
         qml/Pack.js
         qml/StartView.qml
         qml/Tile.qml
@@ -54,6 +56,9 @@ qt_add_qml_module(tessera
         qml/tiles/FolderTile.qml
         qml/tiles/StackTile.qml
         qml/tiles/UpdatesTile.qml
+        qml/tiles/WeatherTile.qml
+        qml/tiles/WeatherIcon.qml
+        qml/tiles/PomodoroTile.qml
     RESOURCES
         fonts/OpenSans-300.ttf
         fonts/OpenSans-400.ttf

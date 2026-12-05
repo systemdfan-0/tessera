@@ -27,6 +27,7 @@ Window {
     onViewChanged: if (view === "apps") sounds.play("apps")
     onEditingChanged: if (editing) sounds.play("edit")
     Sounds { id: sounds }
+    Connections { target: Pomodoro; function onFinished(phase) { sounds.preview(phase === "work" ? "start-open" : "edit") } }
 
     // ---------- данные ----------
     function makeDefaultLayout() {
@@ -186,7 +187,9 @@ Window {
         { type: "music", name: "Музыка", size: "wide" },
         { type: "system", name: "Система", size: "medium" },
         { type: "folder", folder: "downloads", name: "Загрузки", size: "medium" },
-        { type: "updates", name: "Обновления системы", size: "medium" }
+        { type: "updates", name: "Обновления системы", size: "medium" },
+        { type: "weather", name: "Погода", size: "wide" },
+        { type: "pomodoro", name: "Помидор", size: "medium" }
     ]
     function hasBuiltin(b) {
         for (const grp of groups) for (const t of grp.tiles)
@@ -374,6 +377,8 @@ Window {
                 else if (tile.type === "stack") stackPanel.open(tile, rect)
                 else if (tile.type === "folder") win.openFolder(tile.folder)
                 else if (tile.type === "music") Media.playPause()
+                else if (tile.type === "pomodoro") Pomodoro.toggle()
+                else if (tile.type === "weather") { if (Weather.place) Weather.refresh(); else { win.settingsOpen = true; settings.showWeather() } }
                 else if (tile.type === "updates") {
                     const sw = Apps.firstOf(["org.kde.discover", "org.gnome.Software", "octopi", "pamac-manager", "org.manjaro.pamac.manager"])
                     if (sw) win.launchApp(sw, rect); else Updates.refresh()
@@ -457,7 +462,8 @@ Window {
             const sizes = Pack.sizesFor(f.tile.type)
             out.push({ id: "size", text: "Размер: " + Pack.sizeName(f.tile.size).toLowerCase(), glyph: "resize", menu: sizes.map(s => ({ id: "size:" + s, text: Pack.sizeName(s), checked: s === f.tile.size })) })
             if (f.tile.type === "stack") out.push({ id: "ungroup", text: "Разобрать папку", glyph: "open" })
-            if (f.tile.type !== "app" && f.tile.type !== "folder" && f.tile.type !== "stack")
+            if (f.tile.type === "pomodoro") out.push({ id: "pomoreset", text: "Сбросить таймер", glyph: "live" })
+            if (f.tile.type !== "app" && f.tile.type !== "folder" && f.tile.type !== "stack" && f.tile.type !== "pomodoro")
                 out.push({ id: "live", text: f.tile.still ? "Включить живую плитку" : "Выключить живую плитку", glyph: "live" })
             out.push({ id: "done", text: "Готово", glyph: "check", right: true })
             return out
@@ -467,6 +473,7 @@ Window {
             else if (id === "unpin") win.unpin(win.selectedKey)
             else if (id === "live") win.toggleLive(win.selectedKey)
             else if (id === "ungroup") win.ungroup(win.selectedKey)
+            else if (id === "pomoreset") Pomodoro.reset()
             else if (id.startsWith("add:")) { const p = id.split(":"); win.addBuiltin(p[1], p[2]) }
             else if (id.startsWith("size:")) win.resize(win.selectedKey, id.slice(5))
             else if (id === "pinapp") { if (win.isPinned(win.selectedApp)) win.unpinApp(win.selectedApp); else win.pin(win.selectedApp); win.selectedApp = "" }

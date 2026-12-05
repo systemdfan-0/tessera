@@ -13,6 +13,7 @@ Rectangle {
     signal reset()
     signal playSound(string name)
     // Прокрутить к разделу «Обои» (из меню фона Пуска)
+    function showWeather() { scroller.contentY = Math.min(weatherHeading.y, Math.max(0, scroller.contentHeight - scroller.height)); cityInput.forceActiveFocus() }
     function showWallpaper() { scroller.contentY = Math.min(wpHeading.y, Math.max(0, scroller.contentHeight - scroller.height)) }
 
     // Миниатюра обоев: 16:9, подпись снизу, выбранная — в рамке акцента
@@ -445,6 +446,63 @@ Rectangle {
                         onClicked: pane.playSound(modelData.id)
                     }
                 }
+            }
+
+            Heading { id: weatherHeading; text: "Погода" }
+            Row {
+                width: body.width
+                spacing: 8 * pane.uiScale
+                Rectangle {
+                    width: body.width - findBtn.width - 8 * pane.uiScale
+                    height: 38 * pane.uiScale
+                    color: "#FFFFFF"
+                    TextInput {
+                        id: cityInput
+                        anchors.fill: parent
+                        anchors.leftMargin: 10 * pane.uiScale; anchors.rightMargin: 10 * pane.uiScale
+                        verticalAlignment: TextInput.AlignVCenter
+                        text: Weather.place ? Weather.place.name : ""
+                        color: "#000000"
+                        clip: true
+                        font.family: Theme.font; font.pixelSize: 14 * pane.uiScale
+                        onAccepted: findBtn.clicked()
+                        Accessible.name: "Город для погоды"
+                        Text {
+                            visible: !parent.text && !parent.activeFocus
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Город, например Казань"
+                            color: "#888888"
+                            font: parent.font
+                        }
+                    }
+                }
+                Button {
+                    id: findBtn
+                    text: "Найти"
+                    onClicked: { weatherStatus.text = "Ищу…"; Weather.setCity(cityInput.text, (ok, msg) => weatherStatus.text = ok ? msg : msg) }
+                }
+            }
+            Text {
+                id: weatherStatus
+                topPadding: 6 * pane.uiScale
+                width: body.width
+                text: Weather.place ? Weather.place.name + (Weather.place.country ? ", " + Weather.place.country : "") : "Данные — Open-Meteo, без регистрации"
+                color: Theme.dim
+                font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
+            }
+
+            Heading { text: "Помидор" }
+            Text { text: "Работа, минут"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale; bottomPadding: 4 * pane.uiScale }
+            Choice {
+                options: [{ id: "15", name: "15" }, { id: "25", name: "25" }, { id: "45", name: "45" }, { id: "50", name: "50" }]
+                value: String(Pomodoro.workMin)
+                onPicked: (id) => Store.set("pomodoroWork", Number(id))
+            }
+            Text { text: "Перерыв, минут"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * pane.uiScale; topPadding: 8 * pane.uiScale; bottomPadding: 4 * pane.uiScale }
+            Choice {
+                options: [{ id: "5", name: "5" }, { id: "10", name: "10" }, { id: "15", name: "15" }]
+                value: String(Pomodoro.breakMin)
+                onPicked: (id) => Store.set("pomodoroBreak", Number(id))
             }
 
             Heading { text: "Плитки" }

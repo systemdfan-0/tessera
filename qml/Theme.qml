@@ -70,6 +70,8 @@ QtObject {
         if (tile.type === "music") return musicColor
         if (tile.type === "system") return systemColor
         if (tile.type === "updates") return "#2D6A8A"
+        if (tile.type === "weather") return "#1F78C8"
+        if (tile.type === "pomodoro") return Pomodoro.phase === "work" ? "#C8432B" : "#2E8B57"
         if (tile.type === "folder") return folderColor
         if (tile.type === "photos") return "#101010"
         if (tile.type === "stack") return Qt.darker(accent, 1.25)
