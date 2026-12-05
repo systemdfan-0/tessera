@@ -145,6 +145,7 @@ Item {
                 case "folder": return folderC
                 case "stack": return stackC
                 case "updates": return updatesC
+                case "notifications": return notificationsC
                 case "weather": return weatherC
                 case "pomodoro": return pomodoroC
                 default: return appC
@@ -206,6 +207,7 @@ Item {
     Component { id: systemC; SystemTile { tile: root.tile; uiScale: root.uiScale; live: root.live } }
     Component { id: folderC; FolderTile { tile: root.tile; uiScale: root.uiScale } }
     Component { id: updatesC; UpdatesTile { tile: root.tile; uiScale: root.uiScale; live: root.live } }
+    Component { id: notificationsC; NotificationsTile { tile: root.tile; uiScale: root.uiScale; live: root.live } }
     Component { id: weatherC; WeatherTile { tile: root.tile; uiScale: root.uiScale; live: root.live } }
     Component { id: pomodoroC; PomodoroTile { tile: root.tile; uiScale: root.uiScale } }
     Component { id: stackC; StackTile { tile: root.tile; uiScale: root.uiScale } }

@@ -59,6 +59,7 @@ function sizesFor(type) {
     case "music": return ["medium", "wide"]
     case "system": return ["medium", "wide"]
     case "updates": return ["medium", "wide"]
+    case "notifications": return ["medium", "wide"]
     case "weather": return ["medium", "wide"]
     case "pomodoro": return ["small", "medium"]
     case "folder": return ["small", "medium"]
