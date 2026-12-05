@@ -31,6 +31,7 @@ qt_add_executable(tessera
     src/networkcontrol.cpp src/networkcontrol.h
     src/bluetoothcontrol.cpp src/bluetoothcontrol.h
     src/statusnotifier.cpp src/statusnotifier.h
+    src/themesync.cpp src/themesync.h
 )
 
 set_source_files_properties(qml/Theme.qml qml/Weather.qml qml/Pomodoro.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -191,5 +192,13 @@ if(BUILD_TESTING)
         target_link_libraries(statusnotifier-test PRIVATE LayerShellQt::Interface)
     endif()
     add_test(NAME statusnotifier COMMAND statusnotifier-test)
+    add_executable(themesync-test tests/themesync_test.cpp src/themesync.cpp src/themesync.h src/toplevels.cpp src/toplevels.h src/appmodel.cpp src/appmodel.h)
+    target_include_directories(themesync-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(themesync-test PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::WaylandClient tessera-wlr-toplevel)
+    if(LayerShellQt_FOUND)
+        target_compile_definitions(themesync-test PRIVATE TESSERA_HAS_LAYER_SHELL=1)
+        target_link_libraries(themesync-test PRIVATE LayerShellQt::Interface)
+    endif()
+    add_test(NAME themesync COMMAND themesync-test)
     set_tests_properties(tessera-version tessera-screenshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;TESSERA_CONFIG=${CMAKE_CURRENT_BINARY_DIR}/smoke-layout.json")
 endif()

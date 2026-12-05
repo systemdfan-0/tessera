@@ -68,22 +68,22 @@
     </keybind>
     <keybind key="W-Return">
       <action name="Execute">
-        <command>sh -c 'for t in kgx gnome-terminal konsole kitty alacritty foot xfce4-terminal xterm; do command -v "$t" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$t"; done'</command>
+        <command>sh -c 'for t in kitty alacritty foot konsole xfce4-terminal xterm kgx gnome-terminal; do command -v "$t" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$t"; done'</command>
       </action>
     </keybind>
     <keybind key="C-A-t">
       <action name="Execute">
-        <command>sh -c 'for t in kgx gnome-terminal konsole kitty alacritty foot xfce4-terminal xterm; do command -v "$t" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$t"; done'</command>
+        <command>sh -c 'for t in kitty alacritty foot konsole xfce4-terminal xterm kgx gnome-terminal; do command -v "$t" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$t"; done'</command>
       </action>
     </keybind>
     <keybind key="W-e">
       <action name="Execute">
-        <command>sh -c 'for f in nautilus dolphin nemo thunar pcmanfm pcmanfm-qt; do command -v "$f" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$f"; done; command -v xdg-open &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec xdg-open "$HOME"'</command>
+        <command>sh -c 'for f in dolphin thunar pcmanfm pcmanfm-qt nemo nautilus; do command -v "$f" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$f"; done; command -v xdg-open &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec xdg-open "$HOME"'</command>
       </action>
     </keybind>
     <keybind key="XF86Explorer">
       <action name="Execute">
-        <command>sh -c 'for f in nautilus dolphin nemo thunar pcmanfm pcmanfm-qt; do command -v "$f" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$f"; done; command -v xdg-open &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec xdg-open "$HOME"'</command>
+        <command>sh -c 'for f in dolphin thunar pcmanfm pcmanfm-qt nemo nautilus; do command -v "$f" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$f"; done; command -v xdg-open &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec xdg-open "$HOME"'</command>
       </action>
     </keybind>
     <keybind key="XF86Search">
@@ -91,7 +91,7 @@
     </keybind>
     <keybind key="XF86Calculator">
       <action name="Execute">
-        <command>sh -c 'for c in gnome-calculator kcalc qalculate-gtk galculator mate-calc xcalc; do command -v "$c" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$c"; done'</command>
+        <command>sh -c 'for c in kcalc qalculate-gtk galculator mate-calc xcalc gnome-calculator; do command -v "$c" &gt;/dev/null 2&gt;&amp;1 &amp;&amp; exec "$c"; done'</command>
       </action>
     </keybind>
 

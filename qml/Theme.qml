@@ -26,6 +26,7 @@ QtObject {
     readonly property bool glanceEnabled: Store.settings.glanceEnabled === true
     readonly property int glanceMinutes: Store.settings.glanceMinutes !== undefined ? Store.settings.glanceMinutes : 5
     readonly property bool taskbar: Store.settings.taskbar !== false
+    readonly property bool appThemeSync: Store.settings.appThemeSync !== false
     readonly property string tileStyle: Store.settings.tileStyle === "glass" ? "glass" : "flat"
 
     // Обои: none | image | pixel | ascii

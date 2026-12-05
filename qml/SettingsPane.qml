@@ -554,6 +554,20 @@ Rectangle {
                 color: Theme.dim
                 font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
             }
+            Toggle {
+                visible: parent.showInputSettings
+                text: "Применять цвета к приложениям"
+                checked: Theme.appThemeSync
+                onToggled: (v) => Store.set("appThemeSync", v)
+            }
+            Text {
+                visible: parent.showInputSettings
+                width: body.width
+                wrapMode: Text.WordWrap
+                text: "Синхронизирует тёмную тему, акцент и плоские углы GTK в сеансе Tessera"
+                color: Theme.dim
+                font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
+            }
             Heading { visible: parent.showInputSettings; text: "Клавиатура и мышь" }
             Text {
                 visible: parent.showInputSettings

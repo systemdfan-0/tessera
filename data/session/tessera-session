@@ -14,6 +14,13 @@ export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
 export MOZ_ENABLE_WAYLAND="${MOZ_ENABLE_WAYLAND:-1}"
 export ELECTRON_OZONE_PLATFORM_HINT="${ELECTRON_OZONE_PLATFORM_HINT:-auto}"
 export XCURSOR_SIZE="${XCURSOR_SIZE:-24}"
+if [ -z "${QT_QPA_PLATFORMTHEME:-}" ]; then
+    if command -v qt6ct >/dev/null 2>&1; then
+        export QT_QPA_PLATFORMTHEME="qt6ct"
+    else
+        export QT_QPA_PLATFORMTHEME="gtk3"
+    fi
+fi
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 USER_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/tessera/labwc"

@@ -24,6 +24,7 @@
 #include "networkcontrol.h"
 #include "bluetoothcontrol.h"
 #include "statusnotifier.h"
+#include "themesync.h"
 #include <QFileInfo>
 #include "media.h"
 #include "sysinfo.h"
@@ -120,6 +121,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "NetworkControl", NetworkControl::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "BluetoothControl", BluetoothControl::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Tray", StatusNotifier::instance());
+    qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "ThemeSync", ThemeSync::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Media", Media::instance());
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Shell", shell);
     qmlRegisterSingletonInstance("Tessera.Core", 1, 0, "Live", LiveData::instance());
