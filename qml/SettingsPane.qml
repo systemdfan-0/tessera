@@ -677,6 +677,7 @@ Rectangle {
                 options: [
                     { id: "alt_shift", name: "Alt+Shift" },
                     { id: "win_space", name: "Super+Space" },
+                    { id: "alt_shift+win_space", name: "Alt+Shift + Super+Space" },
                     { id: "ctrl_shift", name: "Ctrl+Shift" }
                 ]
                 value: InputSettings.toggleShortcut

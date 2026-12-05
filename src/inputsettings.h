@@ -10,6 +10,7 @@
 
 class VirtualKeyboardManager;
 class VirtualKeyboardDevice;
+class WayfireIpc;
 struct wl_keyboard;
 
 // Настройки клавиатуры, мыши/тачпада, композитора и анимаций для сеанса Tessera (Wayfire и labwc).
@@ -35,6 +36,7 @@ class InputSettings : public QObject
     Q_PROPERTY(QString windowAnimations READ windowAnimations NOTIFY changed)
     Q_PROPERTY(int currentLayoutIndex READ currentLayoutIndex NOTIFY layoutChanged)
     Q_PROPERTY(QString currentLayoutCode READ currentLayoutCode NOTIFY layoutChanged)
+    Q_PROPERTY(QString currentLayoutName READ currentLayoutName NOTIFY layoutChanged)
 
 public:
     struct EnvConfig {
@@ -90,6 +92,7 @@ public:
     QString windowAnimations() const { return m_windowAnimations; }
     int currentLayoutIndex() const { return m_currentLayoutIndex; }
     QString currentLayoutCode() const;
+    QString currentLayoutName() const { return m_currentLayoutName; }
 
     Q_INVOKABLE void reload();
     Q_INVOKABLE void toggleLayout(const QString &code);
@@ -116,6 +119,10 @@ public:
                                           const QString &labwcPidEnv);
     static QString layoutShortLabel(const QString &code);
     static QString grpOptionForShortcut(const QString &shortcutId);
+    // Набор grp:*-опций для Wayfire: win_space переезжает в биндинг [command],
+    // иначе XKB и одиночный <super> конфликтуют.
+    static QString wayfireXkbGrpOptions(const QString &shortcutId);
+    static bool shortcutUsesWinSpace(const QString &shortcutId);
     static QString shortcutFromGrpOptions(const QString &options);
     static QStringList discoverCursorThemes(const QStringList &searchDirs = {});
     static EnvConfig parseEnvironmentText(const QString &text);
@@ -175,6 +182,9 @@ private:
     void applyAndSave();
     void ensureWaylandKeyboard();
     void resetVirtualKeyboard();
+    void ensureWayfireIpc();
+    void onWayfireKeyboardState(int layoutIndex, const QString &layout,
+                                const QStringList &possibleLayouts);
 
     QStringList m_layouts{ QStringLiteral("us"), QStringLiteral("ru") };
     QString m_toggleShortcut = QStringLiteral("alt_shift");
@@ -195,11 +205,13 @@ private:
     QString m_preferredCompositor = QStringLiteral("wayfire");
     QString m_windowAnimations = QStringLiteral("normal");
     int m_currentLayoutIndex = 0;
+    QString m_currentLayoutName;
 
     QTimer m_saveTimer;
     bool m_reconfigureEnabled = true;
 
     wl_keyboard *m_wlKeyboard = nullptr;
+    WayfireIpc *m_wayfireIpc = nullptr;
     VirtualKeyboardManager *m_vkbManager = nullptr;
     VirtualKeyboardDevice *m_vkbDevice = nullptr;
     QByteArray m_keymapData;

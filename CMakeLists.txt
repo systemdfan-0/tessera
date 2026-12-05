@@ -27,6 +27,7 @@ qt_add_executable(tessera
     src/notifications.cpp src/notifications.h
     src/toplevels.cpp src/toplevels.h
     src/inputsettings.cpp src/inputsettings.h
+    src/wayfireipc.cpp src/wayfireipc.h
     src/audiomixer.cpp src/audiomixer.h
     src/networkcontrol.cpp src/networkcontrol.h
     src/bluetoothcontrol.cpp src/bluetoothcontrol.h
@@ -166,7 +167,7 @@ if(BUILD_TESTING)
         target_link_libraries(toplevels-test PRIVATE LayerShellQt::Interface)
     endif()
     add_test(NAME toplevels COMMAND toplevels-test)
-    add_executable(inputsettings-test tests/inputsettings_test.cpp src/inputsettings.cpp src/inputsettings.h src/toplevels.cpp src/toplevels.h src/appmodel.cpp src/appmodel.h)
+    add_executable(inputsettings-test tests/inputsettings_test.cpp src/inputsettings.cpp src/inputsettings.h src/wayfireipc.cpp src/wayfireipc.h src/toplevels.cpp src/toplevels.h src/appmodel.cpp src/appmodel.h)
     target_include_directories(inputsettings-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(inputsettings-test PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::WaylandClient tessera-wlr-toplevel)
     if(LayerShellQt_FOUND)
@@ -174,6 +175,10 @@ if(BUILD_TESTING)
         target_link_libraries(inputsettings-test PRIVATE LayerShellQt::Interface)
     endif()
     add_test(NAME inputsettings COMMAND inputsettings-test)
+    add_executable(wayfireipc-test tests/wayfireipc_test.cpp src/wayfireipc.cpp src/wayfireipc.h)
+    target_include_directories(wayfireipc-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(wayfireipc-test PRIVATE Qt6::Core Qt6::Network)
+    add_test(NAME wayfireipc COMMAND wayfireipc-test)
     add_executable(audiomixer-test tests/audiomixer_test.cpp src/audiomixer.cpp src/audiomixer.h)
     target_include_directories(audiomixer-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(audiomixer-test PRIVATE Qt6::Core Qt6::Gui Qt6::Qml)
