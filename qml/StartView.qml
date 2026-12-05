@@ -19,6 +19,7 @@ Item {
     signal merged(string key, string targetKey)
     signal renamed(int group, string title)
     signal backgroundClicked()
+    signal backgroundMenu(real x, real y)
 
     readonly property real leftPad: 120 * uiScale
     readonly property real gap: 8 * uiScale
@@ -100,7 +101,8 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: view.backgroundClicked()
+        onClicked: (m) => { if (m.button === Qt.RightButton) view.backgroundMenu(m.x, m.y); else view.backgroundClicked() }
+        onPressAndHold: (m) => view.backgroundMenu(m.x, m.y)
     }
 
     Flickable {
@@ -127,6 +129,14 @@ Item {
                 const d = Math.abs(e.angleDelta.x) > Math.abs(e.angleDelta.y) ? -e.angleDelta.x : -e.angleDelta.y
                 flick.scrollBy(d * 1.6 * view.uiScale)
             }
+        }
+
+        MouseArea {
+            width: Math.max(flick.width, flick.contentWidth)
+            height: flick.height
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: (m) => { const p = mapToItem(view, m.x, m.y); if (m.button === Qt.RightButton) view.backgroundMenu(p.x, p.y); else view.backgroundClicked() }
+            onPressAndHold: (m) => { const p = mapToItem(view, m.x, m.y); view.backgroundMenu(p.x, p.y) }
         }
 
         Row {

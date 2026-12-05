@@ -14,6 +14,14 @@ QtObject {
         "start-open": fx("start-open"), "launch": fx("launch"), "click": fx("click"), "apps": fx("apps"), "edit": fx("edit")
     })
 
+    // Послушать из настроек — играет даже при выключенных звуках
+    function preview(name) {
+        const e = effects[name]
+        if (!e) return
+        e.volume = Math.max(0.2, volume)
+        e.play()
+    }
+
     function play(name) {
         if (!on || volume <= 0) return
         const e = effects[name]

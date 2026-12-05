@@ -11,6 +11,45 @@ Rectangle {
     property bool confirmReset: false
     signal close()
     signal reset()
+    signal playSound(string name)
+    // Прокрутить к разделу «Обои» (из меню фона Пуска)
+    function showWallpaper() { scroller.contentY = Math.min(wpHeading.y, Math.max(0, scroller.contentHeight - scroller.height)) }
+
+    // Миниатюра обоев: 16:9, подпись снизу, выбранная — в рамке акцента
+    component Thumb: Item {
+        id: th
+        property string label
+        property bool current: false
+        property alias content: box.data
+        signal clicked()
+        width: (body.width - 16 * pane.uiScale) / 3
+        height: box.height + cap.height + 4 * pane.uiScale
+        Rectangle {
+            id: box
+            width: parent.width; height: width * 9 / 16
+            color: "#000000"
+            clip: true
+        }
+        Rectangle {
+            anchors.fill: box
+            color: "transparent"
+            border.width: th.current ? 3 * pane.uiScale : (ta.containsMouse ? 1 : 0)
+            border.color: th.current ? Theme.accent : Theme.dim
+        }
+        Text {
+            id: cap
+            anchors.top: box.bottom; anchors.topMargin: 4 * pane.uiScale
+            width: parent.width
+            elide: Text.ElideRight
+            text: th.label
+            color: th.current ? Theme.fg : Theme.dim
+            font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
+        }
+        MouseArea { id: ta; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: th.clicked() }
+        Accessible.role: Accessible.RadioButton
+        Accessible.name: "Обои: " + label
+        Accessible.checked: current
+    }
     color: "#1D1D1D"
 
     MouseArea { anchors.fill: parent }
@@ -135,11 +174,7 @@ Rectangle {
         id: pickImage
         title: "Картинка для обоев"
         nameFilters: ["Изображения (*.png *.jpg *.jpeg *.webp *.bmp)"]
-        onAccepted: {
-            const u = decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))
-            Store.set("wallpaperImage", u)
-            Store.set("wallpaper", "image")
-        }
+        onAccepted: Theme.useImage(selectedFile.toString())
     }
 
     component Heading: Text {
@@ -175,6 +210,7 @@ Rectangle {
     }
 
     Flickable {
+        id: scroller
         anchors.top: head.bottom
         anchors.bottom: parent.bottom
         anchors.left: parent.left
@@ -182,6 +218,7 @@ Rectangle {
         contentHeight: body.height + 40 * pane.uiScale
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        Behavior on contentY { NumberAnimation { duration: 380; easing.type: Theme.easeOut } }
 
         Column {
             id: body
@@ -238,37 +275,119 @@ Rectangle {
             }
             Toggle { text: "Узор с параллаксом"; checked: Theme.pattern; onToggled: (v) => Store.set("pattern", v) }
 
-            Heading { text: "Обои" }
-            Choice {
-                options: [{ id: "none", name: "Нет" }, { id: "image", name: "Картинка" }, { id: "pixel", name: "Пиксели" }, { id: "ascii", name: "ASCII" }]
-                value: Theme.wallpaper
-                onPicked: (id) => { if (id === "image" && !Theme.wallpaperImage) pickImage.open(); else Store.set("wallpaper", id) }
-            }
-            Column {
-                visible: Theme.wallpaper === "image" || (Theme.wallpaper === "ascii" && Theme.asciiSource === "image")
-                width: body.width
-                topPadding: 10 * pane.uiScale
-                spacing: 6 * pane.uiScale
-                Button { text: "Выбрать картинку…"; onClicked: pickImage.open() }
-                Text {
-                    width: body.width
-                    elide: Text.ElideMiddle
-                    text: Theme.wallpaperImage ? Theme.wallpaperImage.split("/").pop() : "Картинка не выбрана — показан пиксель-арт"
-                    color: Theme.dim
-                    font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
+            Heading { id: wpHeading; text: "Обои" }
+            Grid {
+                columns: 3
+                spacing: 8 * pane.uiScale
+                Thumb {
+                    label: "Нет"
+                    current: Theme.wallpaper === "none"
+                    content: Rectangle { anchors.fill: parent; color: Theme.bg }
+                    onClicked: Store.set("wallpaper", "none")
+                }
+                Thumb {
+                    label: Theme.wallpaperImage ? "Картинка" : "Картинка…"
+                    current: Theme.wallpaper === "image"
+                    content: [
+                        Image {
+                            anchors.fill: parent
+                            visible: Theme.wallpaperImage !== ""
+                            source: Theme.wallpaperImage ? "file://" + Theme.wallpaperImage : ""
+                            sourceSize.width: 240
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                        },
+                        Text {
+                            anchors.centerIn: parent
+                            visible: Theme.wallpaperImage === ""
+                            text: "+"; color: Theme.dim
+                            font.family: Theme.font; font.weight: Font.Light; font.pixelSize: 34 * pane.uiScale
+                        }
+                    ]
+                    onClicked: { if (Theme.wallpaperImage) Store.set("wallpaper", "image"); else pickImage.open() }
+                }
+                Repeater {
+                    model: [{ id: "mountains", name: "Горы" }, { id: "city", name: "Ночной город" }, { id: "forest", name: "Зимний лес" }]
+                    delegate: Thumb {
+                        required property var modelData
+                        label: modelData.name
+                        current: Theme.wallpaper === "pixel" && Theme.pixelScene === modelData.id
+                        content: Image {
+                            anchors.fill: parent
+                            source: "image://pixelart/" + modelData.id + "/" + Theme.pixelSeed + "?accent=" + encodeURIComponent(Theme.accent)
+                            sourceSize: Qt.size(320, 180)
+                            smooth: false
+                            asynchronous: true
+                        }
+                        onClicked: { Store.set("pixelScene", modelData.id); Store.set("wallpaper", "pixel") }
+                    }
+                }
+                Thumb {
+                    label: "Живой ASCII"
+                    current: Theme.wallpaper === "ascii"
+                    content: Text {
+                        anchors.fill: parent
+                        anchors.margins: 4 * pane.uiScale
+                        text: " .:-=+*#%@\n.:-=+*#%@%\n:-=+*#%@%#\n-=+*#%@%#*"
+                        color: Theme.accent
+                        font.family: "monospace"; font.pixelSize: 11 * pane.uiScale
+                        lineHeight: 0.9
+                        clip: true
+                    }
+                    onClicked: Store.set("wallpaper", "ascii")
                 }
             }
-            Column {
-                visible: Theme.wallpaper === "pixel" || (Theme.wallpaper === "ascii" && Theme.asciiSource === "pixel")
+            Flow {
                 width: body.width
                 topPadding: 10 * pane.uiScale
                 spacing: 8 * pane.uiScale
-                Choice {
-                    options: [{ id: "mountains", name: "Горы" }, { id: "city", name: "Ночной город" }, { id: "forest", name: "Зимний лес" }]
-                    value: Theme.pixelScene
-                    onPicked: (id) => Store.set("pixelScene", id)
+                Button { text: "Выбрать картинку…"; onClicked: pickImage.open() }
+                Button {
+                    visible: Theme.wallpaper === "pixel" || (Theme.wallpaper === "ascii" && Theme.asciiSource === "pixel")
+                    text: "Другой вариант"
+                    onClicked: Store.set("pixelSeed", Math.floor(Math.random() * 100000))
                 }
-                Button { text: "Другой вариант"; onClicked: Store.set("pixelSeed", Math.floor(Math.random() * 100000)) }
+            }
+            Text {
+                visible: Theme.recentWallpapers.length > 0
+                topPadding: 12 * pane.uiScale
+                bottomPadding: 6 * pane.uiScale
+                text: "Последние"
+                color: Theme.dim
+                font.family: Theme.font; font.pixelSize: 13 * pane.uiScale
+            }
+            Row {
+                visible: Theme.recentWallpapers.length > 0
+                spacing: 6 * pane.uiScale
+                Repeater {
+                    model: Theme.recentWallpapers
+                    delegate: Rectangle {
+                        required property string modelData
+                        readonly property bool on: Theme.wallpaper === "image" && Theme.wallpaperImage === modelData
+                        width: (body.width - 30 * pane.uiScale) / 6
+                        height: width * 0.75
+                        color: "#000000"
+                        Image {
+                            anchors.fill: parent
+                            source: "file://" + modelData
+                            sourceSize.width: 120
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                        }
+                        Rectangle { anchors.fill: parent; color: "transparent"; border.width: parent.on ? 3 * pane.uiScale : 0; border.color: Theme.accent }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Theme.useImage(modelData) }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Обои: " + modelData.split("/").pop()
+                    }
+                }
+            }
+            Text {
+                width: body.width
+                topPadding: 8 * pane.uiScale
+                wrapMode: Text.WordWrap
+                text: "Картинку можно просто перетащить на Пуск."
+                color: Qt.rgba(1, 1, 1, 0.4)
+                font.family: Theme.font; font.pixelSize: 12 * pane.uiScale
             }
             Column {
                 visible: Theme.wallpaper === "ascii"
@@ -303,6 +422,29 @@ Rectangle {
                 value: Store.settings.soundVolume !== undefined ? Store.settings.soundVolume : 0.5
                 onMoved: (v) => Store.set("soundVolume", v)
                 Accessible.name: "Громкость звуков"
+            }
+            Repeater {
+                model: [{ id: "start-open", name: "Открытие Пуска" }, { id: "launch", name: "Запуск приложения" }, { id: "click", name: "Нажатие на плитку" },
+                        { id: "apps", name: "Все приложения" }, { id: "edit", name: "Режим правки" }]
+                delegate: Item {
+                    required property var modelData
+                    visible: Store.settings.sounds !== false
+                    width: body.width
+                    height: 40 * pane.uiScale
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.name; color: Theme.fg
+                        font.family: Theme.font; font.pixelSize: 14 * pane.uiScale
+                    }
+                    RoundButton {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        size: 30 * pane.uiScale
+                        glyph: "M9 7l8 5-8 5z"
+                        accessibleName: "Послушать: " + modelData.name
+                        onClicked: pane.playSound(modelData.id)
+                    }
+                }
             }
 
             Heading { text: "Плитки" }

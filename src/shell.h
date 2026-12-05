@@ -27,6 +27,8 @@ signals:
     void toggleRequested();
     void showRequested();
     void hideRequested();
+    void settingsRequested();
+    void wallpaperRequested(const QString &path);
 
 private:
     QLocalServer m_server;

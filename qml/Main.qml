@@ -231,7 +231,7 @@ Window {
         rootFocus.forceActiveFocus()
     }
     function hideShell() {
-        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; stackPanel.stack = null
+        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; stackPanel.stack = null; bgMenu.close()
         if (Shell.windowed) { view = "start"; startView.enter(); return }
         win.visible = false
         view = "start"
@@ -242,6 +242,8 @@ Window {
         function onToggleRequested() { if (win.visible && win.active) win.hideShell(); else win.showShell() }
         function onShowRequested() { win.showShell() }
         function onHideRequested() { win.hideShell() }
+        function onSettingsRequested() { win.showShell(); win.settingsOpen = true }
+        function onWallpaperRequested(path) { Theme.useImage(path); win.showShell() }
     }
     // Запуск: плитка разворачивается на весь экран цветом приложения, как заставка в Windows 8
     function launchApp(appId, rect) {
@@ -287,7 +289,8 @@ Window {
 
         Keys.onPressed: (e) => {
             if (e.key === Qt.Key_Escape) {
-                if (stackPanel.shown) stackPanel.close()
+                if (bgMenu.shown) bgMenu.close()
+                else if (stackPanel.shown) stackPanel.close()
                 else if (win.settingsOpen) win.settingsOpen = false
                 else if (win.selectedKey || win.selectedApp) { win.selectedKey = ""; win.selectedApp = "" }
                 else if (win.editing) win.editing = false
@@ -357,6 +360,11 @@ Window {
             onMerged: (key, target) => win.merge(key, target)
             onRenamed: (gi, title) => win.renameGroup(gi, title)
             onBackgroundClicked: { win.selectedKey = ""; if (win.editing) win.editing = false }
+            onBackgroundMenu: (x, y) => {
+                const p = startView.mapToItem(null, x, y)
+                bgMenu.openAt(p.x, p.y, [{ id: "wallpaper", text: "Сменить обои…" }, { id: "personalize", text: "Персонализация" },
+                                         { id: "edit", text: win.editing ? "Закончить правку" : "Изменить плитки" }])
+            }
         }
 
         AppsView {
@@ -496,6 +504,28 @@ Window {
         NumberAnimation { id: out; target: splash; property: "opacity"; to: 0; duration: 300; onFinished: splash.visible = false }
     }
 
+    PopupMenu {
+        id: bgMenu
+        anchors.fill: parent
+        uiScale: win.scale
+        onPicked: (id) => {
+            if (id === "wallpaper") { win.settingsOpen = true; settings.showWallpaper() }
+            else if (id === "personalize") win.settingsOpen = true
+            else if (id === "edit") { win.editing = !win.editing; win.selectedKey = "" }
+        }
+    }
+
+    // Перетащили картинку на Пуск — она становится обоями
+    DropArea {
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onEntered: (d) => { d.accepted = d.hasUrls && d.urls.some(u => Theme.isImageUrl(u)) }
+        onDropped: (d) => {
+            const u = d.urls.find(x => Theme.isImageUrl(x))
+            if (u) { Theme.useImage(u.toString()); sounds.play("click"); d.acceptProposedAction() }
+        }
+    }
+
     SettingsPane {
         id: settings
         anchors.top: parent.top
@@ -507,6 +537,7 @@ Window {
         Behavior on x { NumberAnimation { duration: 380; easing.type: Theme.easeOut } }
         onClose: win.settingsOpen = false
         onReset: win.resetLayout()
+        onPlaySound: (name) => sounds.preview(name)
     }
 
     onActiveChanged: {

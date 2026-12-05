@@ -24,7 +24,9 @@ bool Shell::listenOrForward(const QString &command)
         while (QLocalSocket *s = m_server.nextPendingConnection()) {
             connect(s, &QLocalSocket::readyRead, s, [this, s] {
                 const QString cmd = QString::fromUtf8(s->readAll()).trimmed();
-                if (cmd == "show") emit showRequested();
+                if (cmd.startsWith(QLatin1String("wallpaper "))) emit wallpaperRequested(cmd.mid(10));
+                else if (cmd == "settings") emit settingsRequested();
+                else if (cmd == "show") emit showRequested();
                 else if (cmd == "hide") emit hideRequested();
                 else if (cmd == "quit") quit();
                 else emit toggleRequested();

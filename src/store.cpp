@@ -1,4 +1,5 @@
 #include "store.h"
+#include <QJSValue>
 
 #include <QDir>
 #include <QFile>
@@ -37,8 +38,10 @@ void Store::setGroups(const QVariantList &groups)
     m_save.start();
 }
 
-void Store::set(const QString &key, const QVariant &value)
+void Store::set(const QString &key, const QVariant &raw)
 {
+    // Массивы и объекты из QML приходят как QJSValue — переводим в обычные списки для JSON
+    const QVariant value = raw.metaType() == QMetaType::fromType<QJSValue>() ? raw.value<QJSValue>().toVariant() : raw;
     if (m_settings.value(key) == value) return;
     m_settings.insert(key, value);
     emit settingsChanged();

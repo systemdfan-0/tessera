@@ -30,6 +30,18 @@ QtObject {
     readonly property string asciiSource: Store.settings.asciiSource ? Store.settings.asciiSource : "pixel"
     readonly property string asciiStyle: Store.settings.asciiStyle ? Store.settings.asciiStyle : "dots"
 
+    readonly property var recentWallpapers: Store.settings.recentWallpapers ? Store.settings.recentWallpapers : []
+    // Поставить картинку обоями и запомнить её среди последних шести
+    function useImage(path) {
+        if (!path) return
+        path = String(path)
+        if (path.startsWith("file://")) path = decodeURIComponent(path.slice(7))
+        Store.set("recentWallpapers", [path].concat(recentWallpapers.filter(p => p !== path)).slice(0, 6))
+        Store.set("wallpaperImage", path)
+        if (wallpaper !== "ascii" || asciiSource !== "image") Store.set("wallpaper", "image")
+    }
+    function isImageUrl(u) { return /\.(png|jpe?g|webp|bmp)$/i.test(String(u)) }
+
     // Новогодний снег: auto — с 20 декабря по 10 января
     readonly property string snowMode: Store.settings.snow ? Store.settings.snow : "auto"
     property date today: new Date()

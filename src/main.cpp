@@ -14,6 +14,7 @@
 #include "appmodel.h"
 #include "iconprovider.h"
 #include "pixelart.h"
+#include <QFileInfo>
 #include "media.h"
 #include "sysinfo.h"
 #include "launcher.h"
@@ -54,7 +55,7 @@ int main(int argc, char *argv[])
                                   "Повторный запуск показывает или прячет Пуск: привяжите `tessera-shell` к клавише Super.");
     cli.addHelpOption();
     cli.addVersionOption();
-    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide или quit", "[command]");
+    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings или wallpaper <картинка>", "[command] [file]");
     QCommandLineOption windowed("windowed", "Открыть в окне, а не на весь экран");
     QCommandLineOption screenshot("screenshot", "Сохранить снимок интерфейса в файл и выйти", "file");
     QCommandLineOption size("size", "Размер окна для --screenshot, например 1920x1080", "WxH", "1920x1080");
@@ -70,10 +71,18 @@ int main(int argc, char *argv[])
     shell->setStartView(cli.value(view));
     Launcher::instance()->setDryRun(cli.isSet(dry) || shot);
 
+    QString wallpaperPath;
     if (!shot) {
-        const QString cmd = cli.positionalArguments().value(0, "toggle");
+        QString cmd = cli.positionalArguments().value(0, "toggle");
+        if (cmd == "wallpaper") {
+            const QFileInfo fi(cli.positionalArguments().value(1));
+            if (!fi.isFile()) { fprintf(stderr, "tessera-shell wallpaper: файл не найден: %s\n", qPrintable(fi.filePath())); return 2; }
+            wallpaperPath = fi.absoluteFilePath();
+            cmd = "wallpaper " + wallpaperPath;
+        }
         if (!shell->listenOrForward(cmd)) return 0; // оболочка уже запущена — команда передана ей
         if (cmd == "quit" || cmd == "hide") return 0;
+        if (cmd == "settings") shell->setStartView("settings");
     }
 
     for (const char *f : { ":/qt/qml/Tessera/fonts/OpenSans-300.ttf", ":/qt/qml/Tessera/fonts/OpenSans-400.ttf", ":/qt/qml/Tessera/fonts/OpenSans-600.ttf" })
@@ -96,6 +105,7 @@ int main(int argc, char *argv[])
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("Tessera", "Main");
     if (engine.rootObjects().isEmpty()) return 1;
+    if (!wallpaperPath.isEmpty()) QTimer::singleShot(0, shell, [shell, wallpaperPath] { emit shell->wallpaperRequested(wallpaperPath); });
 
     if (shot) {
         auto *win = qobject_cast<QQuickWindow *>(engine.rootObjects().first());

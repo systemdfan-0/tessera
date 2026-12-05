@@ -44,6 +44,7 @@ qt_add_qml_module(tessera
         qml/SnowCap.qml
         qml/Wallpaper.qml
         qml/Sounds.qml
+        qml/PopupMenu.qml
         qml/tiles/AppTile.qml
         qml/tiles/ClockTile.qml
         qml/tiles/PhotosTile.qml
