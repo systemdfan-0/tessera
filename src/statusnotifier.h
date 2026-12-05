@@ -3,12 +3,14 @@
 #include <QByteArray>
 #include <QDBusAbstractAdaptor>
 #include <QDBusArgument>
+#include <QDBusContext>
 #include <QDBusMessage>
 #include <QImage>
 #include <QList>
 #include <QMutex>
 #include <QObject>
 #include <QQuickImageProvider>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include "singleton.h"
@@ -41,7 +43,7 @@ QDBusArgument &operator<<(QDBusArgument &arg, const SniToolTip &tip);
 
 // Системный трей StatusNotifierItem (SNI): реализует org.kde.StatusNotifierWatcher
 // и подключается как StatusNotifierHost к внешнему watcher-у при его наличии.
-class StatusNotifier : public QAbstractListModel
+class StatusNotifier : public QAbstractListModel, protected QDBusContext
 {
     Q_OBJECT
     Q_PROPERTY(bool active READ active NOTIFY activeChanged)
@@ -129,14 +131,20 @@ private:
     void fetchItemProperties(const ServiceTarget &target);
     void removeByService(const QString &service);
     void removeByKey(const QString &key);
+    void disconnectItemSignals(const QString &service, const QString &path);
     void syncWatcherItems(const QString &watcherService);
     void callItemMethod(int index, const QString &method, int x, int y);
+    void becomeWatcher(bool inTesseraSession);
+    void becomeHost();
 
     mutable QMutex m_imgMutex;
     QList<Entry> m_entries;
+    QSet<QString> m_liveKeys;      // ключи, для которых ждём/держим элемент
+    QSet<QString> m_connectedKeys; // ключи с подписанными NewIcon/NewTitle/...
     bool m_active = false;
     bool m_ownsWatcher = false;
     bool m_hostRegistered = true;
+    bool m_hostStarted = false;
     StatusNotifierWatcherAdaptor *m_adaptor = nullptr;
     QDBusServiceWatcher *m_busWatcher = nullptr;
 };

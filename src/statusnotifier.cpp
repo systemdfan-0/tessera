@@ -22,6 +22,16 @@ constexpr auto kWatcherIface = "org.kde.StatusNotifierWatcher";
 constexpr auto kItemIface = "org.kde.StatusNotifierItem";
 constexpr auto kPropsIface = "org.freedesktop.DBus.Properties";
 
+// QDBusConnectionInterface::registerService() — синхронная обёртка над
+// org.freedesktop.DBus.RequestName, асинхронного RegisterService в D-Bus нет.
+// Поэтому зовём RequestName напрямую с теми же флагами (см. dbus-shared.h).
+constexpr uint kNameFlagAllowReplacement = 0x1;
+constexpr uint kNameFlagReplaceExisting = 0x2;
+constexpr uint kNameFlagDoNotQueue = 0x4;
+constexpr uint kRequestNameReplyPrimaryOwner = 1;
+constexpr uint kRequestNameReplyInQueue = 2;
+constexpr uint kRequestNameReplyAlreadyOwner = 4;
+
 QImage pickBestPixmap(const SniPixmapList &list)
 {
     QImage best;
@@ -246,45 +256,104 @@ bool StatusNotifier::startService()
                 this, &StatusNotifier::onServiceOwnerChanged);
     }
 
-    QDBusConnectionInterface *iface = bus.interface();
-    const bool inTessera = Toplevels::isTesseraSession(qEnvironmentVariable("XDG_CURRENT_DESKTOP"));
-    const bool watcherBusy = iface && iface->isServiceRegistered(QLatin1String(kWatcherService));
-
-    if (!watcherBusy || inTessera) {
-        if (!m_adaptor)
-            m_adaptor = new StatusNotifierWatcherAdaptor(this);
-        if (bus.registerObject(QLatin1String(kWatcherPath), this)) {
-            const auto rep = iface ? iface->registerService(
-                QLatin1String(kWatcherService),
-                inTessera ? QDBusConnectionInterface::ReplaceExistingService
-                          : QDBusConnectionInterface::DontQueueService,
-                QDBusConnectionInterface::AllowReplacement)
-                : QDBusConnectionInterface::ServiceNotRegistered;
-            if (rep != QDBusConnectionInterface::ServiceNotRegistered) {
-                m_ownsWatcher = true;
-                m_active = true;
-                emit activeChanged();
-                return true;
-            }
-            bus.unregisterObject(QLatin1String(kWatcherPath));
-        }
-    }
-
-    // Вне сеанса Tessera при наличии чужого watcher регистрируемся как StatusNotifierHost
-    const QString hostName = QStringLiteral("org.kde.StatusNotifierHost-%1").arg(QCoreApplication::applicationPid());
-    bus.registerService(hostName);
-    bus.asyncCall(QDBusMessage::createMethodCall(
-        QLatin1String(kWatcherService), QLatin1String(kWatcherPath), QLatin1String(kWatcherIface),
-        QStringLiteral("RegisterStatusNotifierHost")) << hostName);
-    bus.connect(QLatin1String(kWatcherService), QLatin1String(kWatcherPath), QLatin1String(kWatcherIface),
-                QStringLiteral("StatusNotifierItemRegistered"), this, SLOT(onExternalItemRegistered(QString)));
-    bus.connect(QLatin1String(kWatcherService), QLatin1String(kWatcherPath), QLatin1String(kWatcherIface),
-                QStringLiteral("StatusNotifierItemUnregistered"), this, SLOT(onExternalItemUnregistered(QString)));
-    syncWatcherItems(QLatin1String(kWatcherService));
-
     m_active = true;
     emit activeChanged();
+
+    const bool inTessera = Toplevels::isTesseraSession(qEnvironmentVariable("XDG_CURRENT_DESKTOP"));
+    QDBusConnectionInterface *iface = bus.interface();
+    if (!iface) {
+        becomeHost();
+        return true;
+    }
+
+    // Проверяем владельца watcher-имени асинхронно, не блокируя GUI-поток
+    auto *w = new QDBusPendingCallWatcher(
+        iface->asyncCall(QStringLiteral("NameHasOwner"), QLatin1String(kWatcherService)), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w, inTessera]() {
+        const QDBusPendingReply<bool> reply = *w;
+        w->deleteLater();
+        const bool watcherBusy = !reply.isError() && reply.value();
+        if (!watcherBusy || inTessera)
+            becomeWatcher(inTessera);
+        else
+            becomeHost();
+    });
     return true;
+}
+
+void StatusNotifier::becomeWatcher(bool inTesseraSession)
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    QDBusConnectionInterface *iface = bus.interface();
+    if (!iface) {
+        becomeHost();
+        return;
+    }
+    if (m_ownsWatcher) return;
+
+    if (!m_adaptor)
+        m_adaptor = new StatusNotifierWatcherAdaptor(this);
+    if (!bus.registerObject(QLatin1String(kWatcherPath), this)) {
+        becomeHost();
+        return;
+    }
+
+    const uint flags = kNameFlagDoNotQueue
+        | kNameFlagAllowReplacement
+        | (inTesseraSession ? kNameFlagReplaceExisting : 0u);
+    auto *w = new QDBusPendingCallWatcher(
+        iface->asyncCall(QStringLiteral("RequestName"), QLatin1String(kWatcherService),
+                         QVariant::fromValue(flags)), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w]() {
+        const QDBusPendingReply<uint> reply = *w;
+        w->deleteLater();
+        const uint code = reply.isError() ? 0u : reply.value();
+        // Как и registerService(): владение или очередь считаются успехом
+        const bool owned = code == kRequestNameReplyPrimaryOwner
+                        || code == kRequestNameReplyAlreadyOwner
+                        || code == kRequestNameReplyInQueue;
+        if (owned) {
+            m_ownsWatcher = true;
+            return;
+        }
+        QDBusConnection::sessionBus().unregisterObject(QLatin1String(kWatcherPath));
+        becomeHost();
+    });
+}
+
+void StatusNotifier::becomeHost()
+{
+    if (m_hostStarted) return;
+    m_hostStarted = true;
+
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    const QString hostName = QStringLiteral("org.kde.StatusNotifierHost-%1").arg(QCoreApplication::applicationPid());
+
+    auto finish = [this, hostName]() {
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        bus.asyncCall(QDBusMessage::createMethodCall(
+            QLatin1String(kWatcherService), QLatin1String(kWatcherPath), QLatin1String(kWatcherIface),
+            QStringLiteral("RegisterStatusNotifierHost")) << hostName);
+        bus.connect(QLatin1String(kWatcherService), QLatin1String(kWatcherPath), QLatin1String(kWatcherIface),
+                    QStringLiteral("StatusNotifierItemRegistered"), this, SLOT(onExternalItemRegistered(QString)));
+        bus.connect(QLatin1String(kWatcherService), QLatin1String(kWatcherPath), QLatin1String(kWatcherIface),
+                    QStringLiteral("StatusNotifierItemUnregistered"), this, SLOT(onExternalItemUnregistered(QString)));
+        syncWatcherItems(QLatin1String(kWatcherService));
+    };
+
+    QDBusConnectionInterface *iface = bus.interface();
+    if (!iface) {
+        finish();
+        return;
+    }
+    // Регистрируем host-имя асинхронно; ошибка имени не должна мешать подключиться к watcher
+    auto *w = new QDBusPendingCallWatcher(
+        iface->asyncCall(QStringLiteral("RequestName"), hostName,
+                         QVariant::fromValue(kNameFlagDoNotQueue)), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [finish, w]() {
+        w->deleteLater();
+        finish();
+    });
 }
 
 void StatusNotifier::syncWatcherItems(const QString &watcherService)
@@ -336,9 +405,45 @@ void StatusNotifier::onServiceOwnerChanged(const QString &serviceName, const QSt
 
 void StatusNotifier::onItemSignal()
 {
-    const QDBusMessage m = QDBusMessage();
-    Q_UNUSED(m);
-    // Обновляем все известные SNI-элементы (список в трее обычно невелик)
+    QString service;
+    QString path;
+    if (calledFromDBus()) {
+        const QDBusMessage msg = message();
+        service = msg.service();
+        path = msg.path();
+    }
+
+    // Обновляем только тот элемент, который прислал сигнал
+    if (!path.isEmpty()) {
+        int match = -1;
+        int pathMatches = 0;
+        for (int i = 0; i < m_entries.size(); ++i) {
+            const Entry &e = m_entries.at(i);
+            if (e.path != path) continue;
+            ++pathMatches;
+            if (e.service == service) { match = i; break; }
+            if (match < 0) match = i;
+        }
+        // Одинаковый путь у разных сервисов: без точного совпадения не угадываем
+        if (match >= 0 && (m_entries.at(match).service == service || pathMatches == 1)) {
+            const Entry &e = m_entries.at(match);
+            fetchItemProperties({ e.service, e.path });
+            return;
+        }
+    }
+
+    if (!service.isEmpty()) {
+        bool refreshed = false;
+        for (const Entry &e : std::as_const(m_entries)) {
+            if (e.service == service) {
+                fetchItemProperties({ e.service, e.path });
+                refreshed = true;
+            }
+        }
+        if (refreshed) return;
+    }
+
+    // Резервный путь: D-Bus не дал контекст сообщения — обновляем всё
     for (const Entry &e : std::as_const(m_entries))
         fetchItemProperties({ e.service, e.path });
 }
@@ -346,11 +451,15 @@ void StatusNotifier::onItemSignal()
 void StatusNotifier::addOrRefreshTarget(const ServiceTarget &target)
 {
     if (target.service.isEmpty()) return;
+    m_liveKeys.insert(target.key());
+
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (m_busWatcher && !m_busWatcher->watchedServices().contains(target.service))
         m_busWatcher->addWatchedService(target.service);
 
-    if (indexOfKey(target.key()) < 0) {
+    // Подписываемся на сигналы ровно один раз на service+path
+    if (!m_connectedKeys.contains(target.key())) {
+        m_connectedKeys.insert(target.key());
         for (const char *sig : { "NewIcon", "NewTitle", "NewStatus", "NewToolTip" }) {
             bus.connect(target.service, target.path, QLatin1String(kItemIface),
                         QLatin1String(sig), this, SLOT(onItemSignal()));
@@ -389,6 +498,10 @@ void StatusNotifier::fetchItemProperties(const ServiceTarget &target)
             const SniToolTip tt = qdbus_cast<SniToolTip>(props.value(QStringLiteral("ToolTip")));
             if (!tt.title.isEmpty()) tooltip = tt.title;
         }
+
+        // Пока ждали GetAll, элемент могли удалить — не воскрешаем его
+        if (!m_liveKeys.contains(target.key()))
+            return;
 
         QMutexLocker lock(&m_imgMutex);
         const int idx = indexOfKey(target.key());
@@ -434,6 +547,12 @@ void StatusNotifier::removeByService(const QString &service)
     for (const Entry &e : std::as_const(m_entries)) {
         if (e.service == service) keys.append(e.key);
     }
+    // Учитываем и элементы, для которых GetAll ещё в полёте
+    for (const QString &liveKey : std::as_const(m_liveKeys)) {
+        const int slash = liveKey.indexOf(QLatin1Char('/'));
+        if (slash > 0 && liveKey.left(slash) == service && !keys.contains(liveKey))
+            keys.append(liveKey);
+    }
     for (const QString &k : keys)
         removeByKey(k);
 }
@@ -441,16 +560,67 @@ void StatusNotifier::removeByService(const QString &service)
 void StatusNotifier::removeByKey(const QString &key)
 {
     const int idx = indexOfKey(key);
-    if (idx < 0) return;
+    if (idx < 0) {
+        // Элемент ещё не успел появиться (GetAll в полёте), но могли остаться подписки
+        m_liveKeys.remove(key);
+        const int slash = key.indexOf(QLatin1Char('/'));
+        const QString service = slash > 0 ? key.left(slash) : QString();
+        const QString path = slash > 0 ? key.mid(slash) : QString();
+        disconnectItemSignals(service, path);
+        if (!service.isEmpty() && m_busWatcher) {
+            bool serviceStillUsed = false;
+            for (const QString &liveKey : std::as_const(m_liveKeys)) {
+                const int liveSlash = liveKey.indexOf(QLatin1Char('/'));
+                if (liveSlash > 0 && liveKey.left(liveSlash) == service) {
+                    serviceStillUsed = true;
+                    break;
+                }
+            }
+            if (!serviceStillUsed)
+                m_busWatcher->removeWatchedService(service);
+        }
+        return;
+    }
+    const QString service = m_entries.at(idx).service;
+    const QString path = m_entries.at(idx).path;
+
     beginRemoveRows({}, idx, idx);
     {
         QMutexLocker lock(&m_imgMutex);
         m_entries.removeAt(idx);
     }
     endRemoveRows();
+
+    // Запоздавший GetAll больше не должен воскресить элемент
+    m_liveKeys.remove(key);
+    disconnectItemSignals(service, path);
+
+    bool serviceStillUsed = false;
+    for (const QString &liveKey : std::as_const(m_liveKeys)) {
+        const int slash = liveKey.indexOf(QLatin1Char('/'));
+        if (slash > 0 && liveKey.left(slash) == service) {
+            serviceStillUsed = true;
+            break;
+        }
+    }
+    if (!serviceStillUsed && m_busWatcher && !service.isEmpty())
+        m_busWatcher->removeWatchedService(service);
+
     emit countChanged();
     if (m_adaptor)
         emit m_adaptor->StatusNotifierItemUnregistered(key);
+}
+
+void StatusNotifier::disconnectItemSignals(const QString &service, const QString &path)
+{
+    const QString key = service + path;
+    if (!m_connectedKeys.contains(key)) return;
+    m_connectedKeys.remove(key);
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    for (const char *sig : { "NewIcon", "NewTitle", "NewStatus", "NewToolTip" }) {
+        bus.disconnect(service, path, QLatin1String(kItemIface),
+                       QLatin1String(sig), this, SLOT(onItemSignal()));
+    }
 }
 
 int StatusNotifier::indexOfKey(const QString &key) const
