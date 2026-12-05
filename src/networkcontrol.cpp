@@ -5,6 +5,7 @@
 #include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusServiceWatcher>
 #include <QGuiApplication>
 #include <QSet>
 #include <QTimer>
@@ -38,6 +39,8 @@ constexpr auto kNmApIface = "org.freedesktop.NetworkManager.AccessPoint";
 constexpr auto kNmAgentMgrPath = "/org/freedesktop/NetworkManager/AgentManager";
 constexpr auto kNmAgentMgrIface = "org.freedesktop.NetworkManager.AgentManager";
 constexpr auto kPropsIface = "org.freedesktop.DBus.Properties";
+constexpr auto kTesseraAgentId = "io.github.systemdfan.Tessera";
+constexpr auto kSecSetting = "802-11-wireless-security";
 
 constexpr uint kDeviceEthernet = 1;
 constexpr uint kDeviceWifi = 2;
@@ -85,6 +88,8 @@ void NMSecretAgentAdaptor::CancelGetSecrets(const QDBusObjectPath &, const QStri
         m_owner->handleCancelGetSecrets();
 }
 
+// Мы не владеем секретами: NM хранит их как system-owned. Save/Delete обязаны
+// завершаться успешно, иначе NM сочтёт агент сломанным и подключение не пройдёт.
 void NMSecretAgentAdaptor::SaveSecrets(const NMSettingsMap &, const QDBusObjectPath &) {}
 void NMSecretAgentAdaptor::DeleteSecrets(const NMSettingsMap &, const QDBusObjectPath &) {}
 
@@ -92,6 +97,7 @@ NetworkControl::NetworkControl(QObject *parent)
     : QObject(parent)
 {
     qDBusRegisterMetaType<NMSettingsMap>();
+    ensureServiceWatcher();
 }
 
 NetworkControl::~NetworkControl()
@@ -180,9 +186,33 @@ NMSettingsMap NetworkControl::buildWifiConnectionSettings(const QString &ssid,
     return map;
 }
 
+void NetworkControl::ensureServiceWatcher()
+{
+    if (m_serviceWatcher) return;
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected()) return;
+
+    // Следим за появлением/исчезновением NM: после рестарта демона агент нужно регистрировать заново
+    m_serviceWatcher = new QDBusServiceWatcher(QString::fromLatin1(kNmService), bus,
+                                               QDBusServiceWatcher::WatchForOwnerChange, this);
+    connect(m_serviceWatcher, &QDBusServiceWatcher::serviceOwnerChanged, this,
+            [this](const QString &, const QString &, const QString &newOwner) {
+                m_agentRegistered = false;
+                m_agentRegistrationPending = false;
+                if (newOwner.isEmpty()) {
+                    // NM ушёл — отменяем висящий запрос пароля, иначе он никогда не завершится
+                    cancelSecret();
+                    return;
+                }
+                ensureAgentRegistered();
+            });
+}
+
 void NetworkControl::ensureAgentRegistered()
 {
-    if (m_agentRegistered || skipAgentsInEnvironment()) return;
+    ensureServiceWatcher();
+    if (m_agentRegistered || m_agentRegistrationPending) return;
+    if (skipAgentsInEnvironment()) return;
     // Агент паролей — только в сеансе Tessera: в GNOME/KDE свой, его не подменяем
     if (!inTesseraSessionEnv()) return;
     QDBusConnection bus = QDBusConnection::systemBus();
@@ -191,9 +221,18 @@ void NetworkControl::ensureAgentRegistered()
     if (!m_agentAdaptor)
         m_agentAdaptor = new NMSecretAgentAdaptor(this);
     bus.registerObject(QStringLiteral("/org/freedesktop/NetworkManager/SecretAgent"), this);
-    asyncCall(QLatin1String(kNmAgentMgrPath), QLatin1String(kNmAgentMgrIface),
-              QStringLiteral("Register"), { QStringLiteral("io.github.systemdfan.Tessera") });
-    m_agentRegistered = true;
+
+    m_agentRegistrationPending = true;
+    auto *watcher = new QDBusPendingCallWatcher(
+        asyncCall(QLatin1String(kNmAgentMgrPath), QLatin1String(kNmAgentMgrIface),
+                  QStringLiteral("Register"), { QString::fromLatin1(kTesseraAgentId) }), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher]() {
+        QDBusPendingReply<> reply = *watcher;
+        watcher->deleteLater();
+        m_agentRegistrationPending = false;
+        // Флаг выставляем только после подтверждения от NM
+        m_agentRegistered = !reply.isError();
+    });
 }
 
 void NetworkControl::refresh()
@@ -493,14 +532,32 @@ void NetworkControl::handleGetSecrets(const NMSettingsMap &connection,
                                       const QString &settingName,
                                       const QDBusMessage &msg)
 {
-    // Спрашиваем только пароль Wi-Fi (PSK); VPN, 802.1X и прочее — не наше дело
-    if (!settingName.isEmpty() && settingName != QLatin1String("802-11-wireless-security")) {
+    auto replyNoSecrets = [&msg](const QString &reason) {
         msg.setDelayedReply(true);
         QDBusConnection::systemBus().send(msg.createErrorReply(
-            QStringLiteral("org.freedesktop.NetworkManager.SecretAgent.NoSecrets"),
-            QStringLiteral("Tessera handles only Wi-Fi passwords")));
+            QStringLiteral("org.freedesktop.NetworkManager.SecretAgent.NoSecrets"), reason));
+    };
+
+    // Спрашиваем только пароль Wi-Fi (PSK/WEP); VPN, 802.1X и прочее — не наше дело
+    if (settingName != QLatin1String(kSecSetting)) {
+        replyNoSecrets(QStringLiteral("Tessera handles only Wi-Fi passwords"));
         return;
     }
+
+    const QVariantMap sec = connection.value(settingName);
+    const QString keyMgmt = sec.value(QStringLiteral("key-mgmt")).toString().trimmed().toLower();
+    QString keyName;
+    if (keyMgmt == QLatin1String("wpa-psk") || keyMgmt == QLatin1String("sae")) {
+        keyName = QStringLiteral("psk");
+    } else if (keyMgmt == QLatin1String("none") || keyMgmt == QLatin1String("wep")) {
+        // WEP-ключи в NM живут в том же setting-е как wep-key0
+        keyName = QStringLiteral("wep-key0");
+    } else {
+        replyNoSecrets(QStringLiteral("Unsupported Wi-Fi security type"));
+        return;
+    }
+
+    // Новый запрос приходит, пока старый висит: сначала закрываем старый UserCanceled
     if (m_hasPendingSecretReply)
         cancelSecret();
 
@@ -508,6 +565,7 @@ void NetworkControl::handleGetSecrets(const NMSettingsMap &connection,
     m_hasPendingSecretReply = true;
     m_pendingSecretReply = msg;
     m_pendingSecretSetting = settingName;
+    m_pendingSecretKeyName = keyName;
 
     QString ssid = connection.value(QStringLiteral("connection")).value(QStringLiteral("id")).toString();
     if (ssid.isEmpty()) {
@@ -520,6 +578,7 @@ void NetworkControl::handleGetSecrets(const NMSettingsMap &connection,
 
 void NetworkControl::handleCancelGetSecrets()
 {
+    // NM попросил отменить выдачу секрета: освобождаем состояние и отвечаем UserCanceled
     cancelSecret();
 }
 
@@ -528,24 +587,33 @@ void NetworkControl::provideSecret(const QString &password)
     if (!m_hasPendingSecretReply) return;
     NMSettingsMap out;
     QVariantMap sec;
-    sec.insert(QStringLiteral("psk"), password);
-    out.insert(m_pendingSecretSetting.isEmpty() ? QStringLiteral("802-11-wireless-security") : m_pendingSecretSetting, sec);
+    sec.insert(m_pendingSecretKeyName.isEmpty() ? QStringLiteral("psk") : m_pendingSecretKeyName, password);
+    out.insert(m_pendingSecretSetting.isEmpty() ? QString::fromLatin1(kSecSetting) : m_pendingSecretSetting, sec);
 
     QDBusConnection::systemBus().send(m_pendingSecretReply.createReply(QVariant::fromValue(out)));
     m_hasPendingSecretReply = false;
     m_pendingSecretSsid.clear();
     m_pendingSecretSetting.clear();
+    m_pendingSecretKeyName.clear();
     emit changed();
 }
 
 void NetworkControl::cancelSecret()
 {
-    if (!m_hasPendingSecretReply) return;
+    if (!m_hasPendingSecretReply) {
+        // Даже если ответа нет, не оставляем «залипший» SSID в UI
+        if (!m_pendingSecretSsid.isEmpty()) {
+            m_pendingSecretSsid.clear();
+            emit changed();
+        }
+        return;
+    }
     QDBusConnection::systemBus().send(m_pendingSecretReply.createErrorReply(
         QStringLiteral("org.freedesktop.NetworkManager.SecretAgent.UserCanceled"),
         QStringLiteral("User canceled password input")));
     m_hasPendingSecretReply = false;
     m_pendingSecretSsid.clear();
     m_pendingSecretSetting.clear();
+    m_pendingSecretKeyName.clear();
     emit changed();
 }
