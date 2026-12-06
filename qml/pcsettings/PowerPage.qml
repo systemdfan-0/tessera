@@ -3,7 +3,7 @@ import Tessera
 import Tessera.Core
 import "../controls"
 
-// Питание: раздел появится позже (#later).
+// Питание: уровень батареи; режимы сна появятся позже (#later).
 Flickable {
     id: page
     property real uiScale: 1
@@ -15,32 +15,36 @@ Flickable {
     Column {
         id: body
         x: 48 * page.uiScale
-        width: Math.min(page.width - 96 * page.uiScale, 980 * page.uiScale)
-        spacing: 10 * page.uiScale
+        width: Math.min(page.width - 96 * page.uiScale, 880 * page.uiScale)
+        spacing: 0
 
-        Text {
-            text: "Скоро"
-            color: Theme.fg
-            font.family: Theme.font
-            font.weight: Font.Light
-            font.pixelSize: 34 * page.uiScale
+        Heading { uiScale: page.uiScale; text: "Состояние" }
+        SettingsCard {
+            uiScale: page.uiScale
+            SettingRow {
+                uiScale: page.uiScale
+                title: "Батарея"
+                description: Sys.battery >= 0
+                    ? (Sys.charging ? "Идёт зарядка" : "Работает от батареи")
+                    : "Батарея не найдена"
+                Text {
+                    visible: Sys.battery >= 0
+                    text: Sys.battery + "%"
+                    color: Sys.charging ? Theme.accent : Theme.fg
+                    font.family: Theme.font
+                    font.weight: Font.Medium
+                    font.pixelSize: 16 * page.uiScale
+                }
+            }
         }
         Text {
+            topPadding: 14 * page.uiScale
             width: body.width
             wrapMode: Text.WordWrap
-            text: "Настройки питания: режимы сна, действия при закрытии крышки и разрядке батареи — появятся в одном из следующих обновлений (#later)."
-            color: Theme.dim
+            text: "Режимы сна, действия при закрытии крышки и разрядке батареи появятся в одном из следующих обновлений."
+            color: Theme.muted
             font.family: Theme.font
-            font.pixelSize: 16 * page.uiScale
-            lineHeight: 1.2
-        }
-        Text {
-            visible: Sys.battery >= 0
-            width: body.width
-            text: "Батарея: " + Sys.battery + "%" + (Sys.charging ? " · зарядка" : "")
-            color: Theme.fg
-            font.family: Theme.font
-            font.pixelSize: 16 * page.uiScale
+            font.pixelSize: 14 * page.uiScale
         }
     }
 }

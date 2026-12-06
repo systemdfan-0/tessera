@@ -41,82 +41,62 @@ Flickable {
     Column {
         id: body
         x: 48 * page.uiScale
-        width: Math.min(page.width - 96 * page.uiScale, 980 * page.uiScale)
+        width: Math.min(page.width - 96 * page.uiScale, 880 * page.uiScale)
         spacing: 0
 
         Text {
             width: body.width
+            topPadding: 18 * page.uiScale
             wrapMode: Text.WordWrap
             text: "Выбор записывается через xdg-mime для текущего пользователя. Список содержит приложения, которые объявляют поддержку нужного типа файлов."
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 15 * page.uiScale
-            bottomPadding: 4 * page.uiScale
+            font.pixelSize: 14 * page.uiScale
         }
 
-        Repeater {
-            model: DefaultApps.categories()
-            delegate: Column {
-                id: catColumn
-                required property string modelData
-                width: body.width
-                spacing: 6 * page.uiScale
-
-                Heading { text: page.labelFor(catColumn.modelData) }
-                Text {
-                    text: "Сейчас: " + page.currentName(catColumn.modelData)
-                    color: Theme.accent
-                    font.family: Theme.font
-                    font.pixelSize: 15 * page.uiScale
-                }
-                Flow {
-                    id: appsFlow
-                    property string category: catColumn.modelData
-                    width: body.width
-                    spacing: 6 * page.uiScale
-                    Repeater {
-                        model: DefaultApps.handlers(appsFlow.category)
-                        delegate: Rectangle {
-                            required property var modelData
-                            readonly property bool on: DefaultApps.current(appsFlow.category) === modelData.appId
-                            width: Math.max(150 * page.uiScale, appText.implicitWidth + 24 * page.uiScale)
-                            height: 38 * page.uiScale
-                            color: on ? Theme.accent : "transparent"
-                            border.width: on ? 0 : 1
-                            border.color: Theme.faint
-                            Text {
-                                id: appText
-                                anchors.centerIn: parent
-                                text: modelData.name
-                                color: Theme.fg
-                                font.family: Theme.font
-                                font.pixelSize: 15 * page.uiScale
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: DefaultApps.set(appsFlow.category, modelData.appId)
-                            }
-                            Accessible.role: Accessible.RadioButton
-                            Accessible.name: modelData.name
-                            Accessible.checked: on
-                        }
+        Heading { uiScale: page.uiScale; text: "Типы файлов" }
+        SettingsCard {
+            uiScale: page.uiScale
+            Repeater {
+                model: DefaultApps.categories()
+                delegate: SettingRow {
+                    id: catRow
+                    required property string modelData
+                    uiScale: page.uiScale
+                    title: page.labelFor(catRow.modelData)
+                    description: {
+                        page.revision
+                        const list = DefaultApps.handlers(catRow.modelData)
+                        return list.length === 0
+                            ? "Нет приложений для этого типа"
+                            : "Сейчас: " + page.currentName(catRow.modelData)
                     }
-                }
-                Text {
-                    visible: DefaultApps.handlers(catColumn.modelData).length === 0
-                    text: "Нет приложений для этого типа"
-                    color: Theme.dim
-                    font.family: Theme.font
-                    font.pixelSize: 14 * page.uiScale
+                    Dropdown {
+                        uiScale: page.uiScale
+                        options: {
+                            page.revision
+                            const list = DefaultApps.handlers(catRow.modelData)
+                            if (list.length === 0) return [{ id: "__none", name: "Не выбрано" }]
+                            return [{ id: "__none", name: "Не выбрано" }].concat(
+                                list.map(app => ({ id: app.appId, name: app.name })))
+                        }
+                        value: { page.revision; return DefaultApps.current(catRow.modelData) || "__none" }
+                        onPicked: (id) => { if (id !== "__none") DefaultApps.set(catRow.modelData, id) }
+                    }
                 }
             }
         }
 
-        MetroButton {
-            uiScale: page.uiScale
-            text: "Обновить список"
-            onClicked: { DefaultApps.refresh(); page.revision++ }
+        Item {
+            width: body.width
+            height: 68 * page.uiScale
+            MetroButton {
+                anchors.top: parent.top
+                anchors.topMargin: 20 * page.uiScale
+                uiScale: page.uiScale
+                text: "Обновить список"
+                onClicked: { DefaultApps.refresh(); page.revision++ }
+            }
         }
     }
 }
