@@ -28,6 +28,10 @@ Item {
     readonly property real titleH: 46 * uiScale
     readonly property real cell: Math.max(34, Math.min(78 * uiScale, (height - titleH - (rows - 1) * gap) / rows))
     readonly property real gridH: rows * cell + (rows - 1) * gap
+    // Сетка рассчитана на 8 рядов по 78 px (≈1080 строк). На низком экране
+    // ячейка ужимается, и содержимое плиток масштабируется вместе с ней, а не
+    // по общему uiScale — иначе текст плиток не помещается.
+    readonly property real tileScale: Math.min(uiScale, cell / 78)
     readonly property real gridTop: Math.max(titleH, (height - gridH) / 2 + titleH / 2)
     property bool dragging: false
     property real pulse: 0
@@ -219,7 +223,7 @@ Item {
                             homeY: view.gridTop + packY * (view.cell + view.gap)
                             width: view.unit(groupItem.packed.pos[index].w)
                             height: view.unit(groupItem.packed.pos[index].h)
-                            uiScale: view.uiScale
+                            uiScale: view.tileScale
                             pulse: view.pulse
                             glassBackdrop: view.glassBackdrop
                             pointer: view.pointer

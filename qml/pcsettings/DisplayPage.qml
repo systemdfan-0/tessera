@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Tessera
 import Tessera.Core
 import "../controls"
@@ -356,6 +357,33 @@ Flickable {
                 onClicked: Displays.apply(page.selected.name, page.chosenWidth,
                                           page.chosenHeight, page.chosenRefresh,
                                           page.chosenScale, page.chosenTransform)
+            }
+        }
+
+        // Размер Пуска, панели задач и параметров. Масштаб экрана выше меняет
+        // всё на мониторе; этот — только интерфейс Tessera, сразу и без отката.
+        Heading { text: "Интерфейс Tessera"; uiScale: page.uiScale }
+        SettingsCard {
+            uiScale: page.uiScale
+            SettingRow {
+                uiScale: page.uiScale
+                title: "Размер интерфейса"
+                description: "Пуск, панель задач и параметры. «Авто» учитывает размер и плотность экрана"
+                Dropdown {
+                    uiScale: page.uiScale
+                    readonly property int autoPercent: Math.round(100 * Shell.autoUiScale(
+                        Screen.pixelDensity * 25.4, page.Window.window ? page.Window.window.height : 1080))
+                    options: [
+                        { id: "auto", name: "Авто (" + autoPercent + " %)" },
+                        { id: "90", name: "90 %" },
+                        { id: "100", name: "100 %" },
+                        { id: "110", name: "110 %" },
+                        { id: "125", name: "125 %" },
+                        { id: "150", name: "150 %" }
+                    ]
+                    value: String(Store.settings.uiScale || "auto")
+                    onPicked: (id) => Store.set("uiScale", id)
+                }
             }
         }
     }

@@ -8,7 +8,8 @@ import Tessera.Core
 Window {
     id: desktopWin
     property var targetScreen: null
-    readonly property real uiScale: Math.max(0.7, Math.min(1.6, height / 1080))
+    readonly property real uiScale: Shell.uiScale((targetScreen ? targetScreen.pixelDensity : Screen.pixelDensity) * 25.4,
+                                                  height, Store.settings.uiScale || "auto")
     property bool menuShown: false
     property bool exitArmed: false
     property real menuX: 0
