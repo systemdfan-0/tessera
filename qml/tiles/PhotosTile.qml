@@ -17,10 +17,13 @@ Item {
     property bool front: true
     clip: true
 
+    // next() присваивает source напрямую и рвёт привязку у слайда a, поэтому
+    // при смене списка (выбрали другие фото) оба слайда выставляем явно.
     onPicsChanged: {
         idx = 0
         front = true
-        if (typeof b !== "undefined" && b) b.source = ""
+        a.source = pics.length ? pics[0] : ""
+        b.source = ""
     }
 
     function next() {
