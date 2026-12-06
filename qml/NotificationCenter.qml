@@ -26,6 +26,11 @@ Window {
 
     // Группы приложений: [{ key, appName, appIcon, desktopEntry, items: [{ item, itemIndex, first }] }]
     property var groups: []
+    // Раз в минуту пересчитываем «5 мин назад», пока центр открыт.
+    property int minuteTick: 0
+    Timer { interval: 60000; repeat: true; running: center.visible; onTriggered: center.minuteTick++ }
+    // Действие «default» вызывается кликом по строке, кнопкой его не дублируем.
+    function buttonActions(n) { return (n.actions || []).filter(a => a.key !== "default").slice(0, 3) }
     // Живые строки уведомлений по плоскому индексу — для стрелок и фокуса.
     property var rowItems: ({})
     // Строка, на которой был клавиатурный фокус: пересборка групп (например,
@@ -507,7 +512,7 @@ Window {
 
                                         Text {
                                             width: parent.width
-                                            text: Notifications.relativeTime(itemRow.notif.timestampMs)
+                                            text: { void center.minuteTick; return Notifications.relativeTime(itemRow.notif.timestampMs) }
                                             color: Theme.muted
                                             font.family: Theme.font
                                             font.pixelSize: Math.round(12 * center.uiScale)
@@ -517,10 +522,10 @@ Window {
                                         Flow {
                                             width: parent.width
                                             spacing: Math.round(8 * center.uiScale)
-                                            visible: (itemRow.notif.actions || []).length > 0
+                                            visible: center.buttonActions(itemRow.notif).length > 0
 
                                             Repeater {
-                                                model: (itemRow.notif.actions || []).slice(0, 3)
+                                                model: center.buttonActions(itemRow.notif)
                                                 delegate: MetroButton {
                                                     required property var modelData
                                                     uiScale: center.uiScale
