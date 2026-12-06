@@ -20,20 +20,7 @@ int main(int argc, char **argv)
 
     QGuiApplication app(argc, argv);
 
-    // Короткие подписи для индикатора панели задач
-    CHECK(InputSettings::layoutShortLabel(QStringLiteral("us")) == QStringLiteral("EN"));
-    CHECK(InputSettings::layoutShortLabel(QStringLiteral("ru")) == QStringLiteral("RU"));
-    CHECK(InputSettings::layoutShortLabel(QStringLiteral("ua")) == QStringLiteral("UK"));
-    CHECK(InputSettings::layoutShortLabel(QStringLiteral("de")) == QStringLiteral("DE"));
-    CHECK(InputSettings::layoutShortLabel(QStringLiteral("Russian")) == QStringLiteral("RU"));
-    CHECK(InputSettings::layoutShortLabel(QStringLiteral("English (US)")) == QStringLiteral("EN"));
-    CHECK(InputSettings::wayfireXkbGrpOptions(QStringLiteral("alt_shift+win_space"))
-          == QStringLiteral("grp:alt_shift_toggle"));
-    CHECK(InputSettings::wayfireXkbGrpOptions(QStringLiteral("win_space")).isEmpty());
-    CHECK(InputSettings::wayfireXkbGrpOptions(QStringLiteral("ctrl_shift"))
-          == QStringLiteral("grp:ctrl_shift_toggle"));
-    CHECK(InputSettings::shortcutUsesWinSpace(QStringLiteral("alt_shift+win_space")));
-    CHECK(!InputSettings::shortcutUsesWinSpace(QStringLiteral("alt_shift")));
+    // Помощники раскладки проверяются в tests/keyboardlayouts_test.cpp
 
     // Разбор и обновление environment с сохранением комментариев и чужих переменных
     const QString userEnvSample = QStringLiteral(
