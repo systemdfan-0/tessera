@@ -44,16 +44,25 @@ void decoration_theme_t::set_buttons(button_type_t flags)
     button_flags = flags;
 }
 
+namespace
+{
+/** Wayfire's render pass blends premultiplied colours; option colours are straight alpha. */
+wf::color_t premultiplied(wf::color_t c)
+{
+    return {c.r * c.a, c.g * c.a, c.b * c.a, c.a};
+}
+}
+
 void decoration_theme_t::render_background(const wf::scene::render_instruction_t& data,
     wf::geometry_t rectangle, bool active) const
 {
-    wf::color_t color = active ? active_color : inactive_color;
+    const wf::color_t color = premultiplied(active ? active_color : inactive_color);
     data.pass->add_rect(color, data.target, rectangle, data.damage);
 
     const int border = border_size;
     if (border > 0 && rectangle.width > 0 && rectangle.height > 0)
     {
-        const wf::color_t bc = border_color;
+        const wf::color_t bc = premultiplied(border_color);
         const double bw = std::min<double>(border, rectangle.width);
         const double bh = std::min<double>(border, rectangle.height);
 
@@ -75,7 +84,7 @@ void decoration_theme_t::render_background(const wf::scene::render_instruction_t
     if (active && accent > 0 && rectangle.width > 0)
     {
         // Metro accent: a thin strip along the very top edge of the title bar.
-        data.pass->add_rect(accent_color, data.target,
+        data.pass->add_rect(premultiplied(accent_color), data.target,
             {rectangle.x, rectangle.y, rectangle.width, std::min<double>(accent, rectangle.height)},
             data.damage);
     }
