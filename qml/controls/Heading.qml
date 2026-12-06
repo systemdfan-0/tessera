@@ -2,13 +2,13 @@ import QtQuick
 import Tessera
 import Tessera.Core
 
-// Заголовок раздела в панели настроек
+// Подпись группы настроек над карточкой: мелко, полужирно, приглушённо.
 Text {
     id: hd
     property real uiScale: 1
     width: parent ? parent.width : 300
-    topPadding: 18 * hd.uiScale
-    bottomPadding: 6 * hd.uiScale
-    color: Theme.fg
-    font.family: Theme.font; font.weight: Font.DemiBold; font.pixelSize: 18 * hd.uiScale
+    topPadding: 22 * hd.uiScale
+    bottomPadding: 8 * hd.uiScale
+    color: Theme.muted
+    font.family: Theme.font; font.weight: Font.DemiBold; font.pixelSize: 13 * hd.uiScale
 }

@@ -22,7 +22,7 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     contentWidth: width
-    contentHeight: body.height + 60 * uiScale
+    contentHeight: body.height + (Displays.pendingRevert ? 140 : 60) * uiScale
 
     readonly property var selected: {
         const list = Displays.outputs
@@ -179,73 +179,67 @@ Flickable {
         }
     }
 
+    readonly property bool ready: Displays.available && page.selected !== null
+
     Column {
         id: body
         x: 48 * page.uiScale
-        width: Math.min(page.width - 96 * page.uiScale, 980 * page.uiScale)
-        spacing: 6 * page.uiScale
+        width: Math.min(page.width - 96 * page.uiScale, 880 * page.uiScale)
+        spacing: 0
 
         Text {
-            visible: !Displays.available && !Displays.busy
+            visible: !Displays.available
             width: body.width
+            topPadding: 18 * page.uiScale
             wrapMode: Text.WordWrap
-            text: "Установите wlr-randr, чтобы менять разрешение и частоту"
-            color: Theme.dim
-            font.family: Theme.font
-            font.pixelSize: 15 * page.uiScale
-        }
-        Text {
-            visible: !Displays.available && Displays.busy
-            text: "Чтение настроек экрана…"
+            text: Displays.busy ? "Читаю настройки экрана…"
+                                : "Чтобы менять разрешение и частоту, установите пакет wlr-randr."
             color: Theme.dim
             font.family: Theme.font
             font.pixelSize: 15 * page.uiScale
         }
 
-        Heading {
-            visible: Displays.available && Displays.outputs.length > 1
-            text: "Монитор"
-            uiScale: page.uiScale
-        }
+        // Мониторы — карточки; выбранная отмечена полосой акцента снизу.
         Flow {
-            visible: Displays.available && Displays.outputs.length > 1
+            visible: Displays.available && Displays.outputs.length > 0
             width: body.width
-            spacing: 8 * page.uiScale
+            topPadding: 18 * page.uiScale
+            spacing: 12 * page.uiScale
             Repeater {
                 model: Displays.outputs
                 delegate: Rectangle {
                     required property var modelData
-                    readonly property bool on: page.selectedName === modelData.name
-                    width: (body.width - 8 * page.uiScale) / 2
-                    height: 54 * page.uiScale
-                    color: on ? Theme.accent : Theme.surfaceRaised
-                    border.width: on ? 0 : 1
-                    border.color: Theme.line
+                    required property int index
+                    readonly property bool on: page.selected !== null && page.selected.name === modelData.name
+                    width: 200 * page.uiScale
+                    height: 108 * page.uiScale
+                    color: om.containsMouse && !on ? Theme.surfaceHover : Theme.surfaceRaised
+                    border.width: 1
+                    border.color: on ? Theme.accent : Theme.line
+                    opacity: Displays.pendingRevert && !on ? 0.4 : 1
+                    Rectangle { visible: parent.on; anchors.bottom: parent.bottom; width: parent.width; height: 3 * page.uiScale; color: Theme.accent }
                     Column {
-                        x: 12 * page.uiScale
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 24 * page.uiScale
-                        spacing: 1 * page.uiScale
+                        anchors.left: parent.left; anchors.leftMargin: 14 * page.uiScale
+                        anchors.right: parent.right; anchors.rightMargin: 14 * page.uiScale
+                        anchors.bottom: parent.bottom; anchors.bottomMargin: 14 * page.uiScale
+                        spacing: 0
                         Text {
-                            width: parent.width
-                            text: modelData.name
+                            text: String(index + 1)
                             color: Theme.fg
-                            font.family: Theme.font
-                            font.weight: Font.DemiBold
-                            font.pixelSize: 15 * page.uiScale
-                            elide: Text.ElideRight
+                            font.family: Theme.font; font.weight: Font.Light; font.pixelSize: 26 * page.uiScale
                         }
                         Text {
                             width: parent.width
-                            text: modelData.description
-                            color: Theme.dim
-                            font.family: Theme.font
-                            font.pixelSize: 13 * page.uiScale
                             elide: Text.ElideRight
+                            text: (modelData.description && modelData.description !== "" ? modelData.description : "Экран") + " · " + modelData.name
+                            color: Theme.dim
+                            font.family: Theme.font; font.pixelSize: 13 * page.uiScale
                         }
                     }
                     MouseArea {
+                        id: om
                         anchors.fill: parent
+                        hoverEnabled: true
                         enabled: !Displays.pendingRevert
                         cursorShape: Qt.PointingHandCursor
                         onClicked: page.selectOutput(modelData.name)
@@ -257,163 +251,106 @@ Flickable {
             }
         }
 
-        Item {
-            visible: Displays.available && Displays.outputs.length <= 1 && page.selected !== null
-            width: body.width
-            height: 26 * page.uiScale
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                text: page.selected ? page.selected.name + " · " + page.selected.description : ""
-                color: Theme.dim
-                font.family: Theme.font
-                font.pixelSize: 15 * page.uiScale
-                elide: Text.ElideRight
-            }
-        }
-
-        Item {
-            visible: Displays.available && Displays.outputs.length === 0 && !Displays.busy
-            width: body.width
-            height: 26 * page.uiScale
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "Экраны не найдены"
-                color: Theme.dim
-                font.family: Theme.font
-                font.pixelSize: 15 * page.uiScale
-            }
-        }
-
-        Heading {
-            visible: Displays.available && page.selected !== null
-            text: "Разрешение"
+        Heading { visible: page.ready; text: "Изображение"; uiScale: page.uiScale }
+        SettingsCard {
+            visible: page.ready
             uiScale: page.uiScale
-        }
-        Flow {
-            visible: Displays.available && page.selected !== null
-            width: body.width
-            spacing: 6 * page.uiScale
-            Repeater {
-                model: page.resolutions
-                delegate: Rectangle {
-                    required property var modelData
-                    readonly property bool on: page.chosenWidth === modelData.width
-                        && page.chosenHeight === modelData.height
-                    width: (body.width - 12 * page.uiScale) / 3
-                    height: 38 * page.uiScale
-                    color: on ? Theme.accent : "transparent"
-                    border.width: on ? 0 : 1
-                    border.color: Theme.faint
-                    Text {
-                        anchors.centerIn: parent
-                        width: parent.width - 10 * page.uiScale
-                        horizontalAlignment: Text.AlignHCenter
-                        text: modelData.width + " × " + modelData.height
-                              + (modelData.preferred ? " (рекомендуется)" : "")
-                        color: Theme.fg
-                        font.family: Theme.font
-                        font.pixelSize: 14 * page.uiScale
-                        elide: Text.ElideRight
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: !Displays.pendingRevert
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: page.pickResolution(modelData.width, modelData.height)
-                    }
-                    Accessible.role: Accessible.RadioButton
-                    Accessible.name: modelData.width + " на " + modelData.height
-                    Accessible.checked: on
-                }
-            }
-        }
+            enabled: !Displays.pendingRevert && !Displays.busy
 
-        Heading {
-            visible: Displays.available && page.selected !== null
-            text: "Частота обновления"
-            uiScale: page.uiScale
-        }
-        Flow {
-            visible: Displays.available && page.selected !== null
-            width: body.width
-            spacing: 6 * page.uiScale
-            Repeater {
-                model: page.refreshes
-                delegate: Rectangle {
-                    required property var modelData
-                    readonly property bool on: Math.abs(page.chosenRefresh - modelData.refresh) < 0.0005
-                    width: (body.width - 18 * page.uiScale) / 4
-                    height: 38 * page.uiScale
-                    color: on ? Theme.accent : "transparent"
-                    border.width: on ? 0 : 1
-                    border.color: Theme.faint
-                    Text {
-                        anchors.centerIn: parent
-                        width: parent.width - 8 * page.uiScale
-                        horizontalAlignment: Text.AlignHCenter
-                        text: Displays.refreshLabel(modelData.refresh)
-                        color: Theme.fg
-                        font.family: Theme.font
-                        font.pixelSize: 14 * page.uiScale
-                        elide: Text.ElideRight
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: !Displays.pendingRevert
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: page.chosenRefresh = modelData.refresh
-                    }
-                    Accessible.role: Accessible.RadioButton
-                    Accessible.name: Displays.refreshLabel(modelData.refresh)
-                    Accessible.checked: on
-                }
-            }
-        }
-
-        Heading {
-            visible: Displays.available && page.selected !== null
-            text: "Масштаб"
-            uiScale: page.uiScale
-        }
-        Choice {
-            visible: Displays.available && page.selected !== null
-            uiScale: page.uiScale
-            options: [
-                { id: "1", name: "100 %" },
-                { id: "1.25", name: "125 %" },
-                { id: "1.5", name: "150 %" },
-                { id: "1.75", name: "175 %" },
-                { id: "2", name: "200 %" }
-            ]
-            value: String(page.chosenScale)
-            onPicked: (id) => page.pickScale(Number(id))
-        }
-
-        Heading {
-            visible: Displays.available && page.selected !== null
-            text: "Ориентация"
-            uiScale: page.uiScale
-        }
-        Choice {
-            visible: Displays.available && page.selected !== null
-            uiScale: page.uiScale
-            options: [
-                { id: "normal", name: "Альбомная" },
-                { id: "90", name: "Книжная" },
-                { id: "180", name: "Альбомная (перевёрнутая)" },
-                { id: "270", name: "Книжная (перевёрнутая)" }
-            ]
-            value: page.chosenTransform
-            onPicked: (id) => page.pickTransform(id)
-        }
-
-        Row {
-            visible: Displays.available && page.selected !== null
-            topPadding: 12 * page.uiScale
-            spacing: 12 * page.uiScale
-            MetroButton {
+            SettingRow {
                 uiScale: page.uiScale
+                title: "Разрешение"
+                description: {
+                    for (const r of page.resolutions) if (r.preferred) return "Рекомендуется " + r.width + " × " + r.height
+                    return ""
+                }
+                Dropdown {
+                    uiScale: page.uiScale
+                    options: page.resolutions.map(r => ({ id: r.key, name: r.width + " × " + r.height + (r.preferred ? " (рекомендуется)" : "") }))
+                    value: page.chosenWidth + "x" + page.chosenHeight
+                    onPicked: (id) => { const p = id.split("x"); page.pickResolution(Number(p[0]), Number(p[1])) }
+                }
+            }
+            SettingRow {
+                uiScale: page.uiScale
+                title: "Частота обновления"
+                description: page.refreshes.length > 1 ? "Выше — плавнее, но больше расход батареи" : ""
+                Choice {
+                    visible: page.refreshes.length <= 4
+                    compact: true
+                    uiScale: page.uiScale
+                    options: page.refreshes.map(m => ({ id: String(m.refresh), name: m.refresh > 0 ? Displays.refreshLabel(m.refresh) : "Авто" }))
+                    value: String(page.chosenRefresh)
+                    onPicked: (id) => page.chosenRefresh = Number(id)
+                }
+                Dropdown {
+                    visible: page.refreshes.length > 4
+                    uiScale: page.uiScale
+                    options: page.refreshes.map(m => ({ id: String(m.refresh), name: Displays.refreshLabel(m.refresh) }))
+                    value: String(page.chosenRefresh)
+                    onPicked: (id) => page.chosenRefresh = Number(id)
+                }
+            }
+            SettingRow {
+                uiScale: page.uiScale
+                title: "Масштаб"
+                description: "Размер текста и окон"
+                Choice {
+                    compact: true
+                    uiScale: page.uiScale
+                    options: [
+                        { id: "1", name: "100 %" },
+                        { id: "1.25", name: "125 %" },
+                        { id: "1.5", name: "150 %" },
+                        { id: "1.75", name: "175 %" },
+                        { id: "2", name: "200 %" }
+                    ]
+                    value: String(page.chosenScale)
+                    onPicked: (id) => page.pickScale(Number(id))
+                }
+            }
+            SettingRow {
+                uiScale: page.uiScale
+                title: "Ориентация"
+                Dropdown {
+                    uiScale: page.uiScale
+                    options: [
+                        { id: "normal", name: "Альбомная" },
+                        { id: "90", name: "Книжная" },
+                        { id: "180", name: "Альбомная (перевёрнутая)" },
+                        { id: "270", name: "Книжная (перевёрнутая)" }
+                    ]
+                    value: page.chosenTransform
+                    onPicked: (id) => page.pickTransform(id)
+                }
+            }
+        }
+
+        Item {
+            visible: page.ready
+            width: body.width
+            height: 72 * page.uiScale
+            Text {
+                anchors.left: parent.left
+                anchors.right: applyBtn.left
+                anchors.rightMargin: 20 * page.uiScale
+                anchors.verticalCenter: applyBtn.verticalCenter
+                wrapMode: Text.WordWrap
+                text: Displays.error !== "" ? Displays.error
+                    : InputSettings.activeCompositor !== "wayfire"
+                      ? "labwc применит параметры сразу, но не сохранит их после выхода из сеанса."
+                      : "После применения у вас будет 15 секунд, чтобы оставить новые параметры."
+                color: Displays.error !== "" ? Theme.danger : Theme.muted
+                font.family: Theme.font
+                font.pixelSize: 13 * page.uiScale
+            }
+            MetroButton {
+                id: applyBtn
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.topMargin: 20 * page.uiScale
+                uiScale: page.uiScale
+                primary: true
                 text: "Применить"
                 enabled: page.canApply
                 onClicked: Displays.apply(page.selected.name, page.chosenWidth,
@@ -421,81 +358,45 @@ Flickable {
                                           page.chosenScale, page.chosenTransform)
             }
         }
+    }
 
-        Text {
-            visible: Displays.available && page.selected !== null
-                     && InputSettings.activeCompositor !== "wayfire"
-            width: body.width
-            wrapMode: Text.WordWrap
-            topPadding: 4 * page.uiScale
-            text: "labwc применяет параметры сразу, но не сохраняет их после выхода из сеанса."
-            color: Theme.dim
-            font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
-        }
-
-        Text {
-            visible: Displays.error !== ""
-            width: body.width
-            wrapMode: Text.WordWrap
-            topPadding: 6 * page.uiScale
-            text: Displays.error
-            color: Theme.danger
-            font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
-        }
-
-        Rectangle {
-            id: confirmBar
-            visible: Displays.pendingRevert
-            width: body.width
-            height: confirmColumn.height + 24 * page.uiScale
-            color: Theme.surfaceRaised
-            border.width: 1
-            border.color: Theme.line
-            focus: visible
-            activeFocusOnTab: visible
-            Keys.onEscapePressed: Displays.revert()
-
-            Rectangle {
-                width: Theme.edgeLine * page.uiScale
-                height: parent.height
-                color: Theme.accent
+    // Полоса подтверждения прикреплена к нижнему краю страницы и не прокручивается.
+    Rectangle {
+        id: confirmBar
+        parent: page
+        visible: Displays.pendingRevert
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 84 * page.uiScale
+        color: Theme.surface
+        focus: visible
+        activeFocusOnTab: visible
+        Keys.onEscapePressed: Displays.revert()
+        Rectangle { width: parent.width; height: Theme.edgeLine; color: Theme.accent }
+        Column {
+            anchors.left: parent.left
+            anchors.leftMargin: 48 * page.uiScale
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2 * page.uiScale
+            Text {
+                text: "Оставить эти параметры экрана?"
+                color: Theme.fg
+                font.family: Theme.font; font.weight: Font.Medium; font.pixelSize: 17 * page.uiScale
             }
-            Column {
-                id: confirmColumn
-                x: 16 * page.uiScale
-                y: 12 * page.uiScale
-                width: parent.width - 32 * page.uiScale
-                spacing: 6 * page.uiScale
-                Text {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    text: "Оставить эти параметры экрана?"
-                    color: Theme.fg
-                    font.family: Theme.font
-                    font.pixelSize: 16 * page.uiScale
-                }
-                Text {
-                    text: "Возврат через " + Displays.revertSecondsLeft + " с"
-                    color: Theme.dim
-                    font.family: Theme.font
-                    font.pixelSize: 13 * page.uiScale
-                }
-                Row {
-                    spacing: 8 * page.uiScale
-                    MetroButton {
-                        uiScale: page.uiScale
-                        text: "Оставить"
-                        onClicked: Displays.keep()
-                    }
-                    MetroButton {
-                        uiScale: page.uiScale
-                        text: "Вернуть"
-                        onClicked: Displays.revert()
-                    }
-                }
+            Text {
+                text: "Прежние вернутся через " + Displays.revertSecondsLeft + " с"
+                color: Theme.dim
+                font.family: Theme.font; font.pixelSize: 14 * page.uiScale
             }
+        }
+        Row {
+            anchors.right: parent.right
+            anchors.rightMargin: 48 * page.uiScale
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 10 * page.uiScale
+            MetroButton { uiScale: page.uiScale; text: "Вернуть"; onClicked: Displays.revert() }
+            MetroButton { uiScale: page.uiScale; primary: true; text: "Оставить"; onClicked: Displays.keep() }
         }
     }
 }
