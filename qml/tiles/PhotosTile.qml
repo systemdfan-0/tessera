@@ -8,10 +8,20 @@ Item {
     property var tile: ({})
     property real uiScale: 1
     property bool live: true
-    property var pics: Sys.pictures(40)
+    // Пусто — как раньше: свежие фото из «Изображений». Иначе — выбор пользователя,
+    // из которого убираем файлы, уже удалённые с диска.
+    readonly property bool picked: !!(tile && tile.photos && tile.photos.length > 0)
+    readonly property var chosen: picked ? Sys.existingFiles(tile.photos) : []
+    property var pics: picked ? chosen : Sys.pictures(40)
     property int idx: 0
     property bool front: true
     clip: true
+
+    onPicsChanged: {
+        idx = 0
+        front = true
+        if (typeof b !== "undefined" && b) b.source = ""
+    }
 
     function next() {
         if (pics.length < 2) return
@@ -56,7 +66,7 @@ Item {
             width: t.width - 30 * t.uiScale
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            text: "Положите фото в папку «Изображения»"
+            text: t.picked ? "Выбранные фото не найдены" : "Положите фото в папку «Изображения»"
             color: Theme.dim
             font.family: Theme.font; font.pixelSize: 15 * t.uiScale
         }
