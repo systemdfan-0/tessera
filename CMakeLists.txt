@@ -228,6 +228,11 @@ endif()
 include(CTest)
 if(BUILD_TESTING)
     add_test(NAME tessera-version COMMAND tessera --version)
+    if(TARGET tessera-decor)
+        add_test(NAME tessera-decor-symbols
+                 COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DPLUGIN=$<TARGET_FILE:tessera-decor>
+                         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_plugin_symbols.cmake)
+    endif()
     add_test(NAME tessera-screenshot COMMAND tessera --screenshot ${CMAKE_CURRENT_BINARY_DIR}/smoke.png --size 1280x720 --delay 800)
     add_test(NAME tessera-pcsettings COMMAND tessera --screenshot ${CMAKE_CURRENT_BINARY_DIR}/pcsettings.png --view pcsettings --size 1280x720 --delay 800)
     add_executable(pixelart-test tests/pixelart_test.cpp src/pixelart.cpp src/pixelart.h)
