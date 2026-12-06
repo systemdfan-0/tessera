@@ -14,6 +14,97 @@ Flickable {
 
     Component.onCompleted: AudioMixer.refresh()
 
+    // Одна строка звука для устройства вывода, микрофона или приложения:
+    // сверху название и «По умолчанию» / «Сделать основным», снизу
+    // переключатель звука, ползунок громкости и процент.
+    component AudioRow: Item {
+        id: row
+        property var entry: ({})
+        property string kind: "sink"
+        readonly property bool isDevice: kind !== "stream"
+        readonly property bool current: isDevice && !!entry.isDefault
+        readonly property string label: kind === "stream"
+            ? entry.name + (entry.mediaName ? " · " + entry.mediaName : "")
+            : entry.description
+        width: body.width
+        height: 92 * page.uiScale
+
+        Rectangle { visible: row.y > 0; width: parent.width; height: 1; color: Theme.line }
+        Rectangle {
+            anchors.fill: parent; anchors.topMargin: row.y > 0 ? 1 : 0
+            color: hover.containsMouse ? Theme.surfaceHover : (row.current ? Theme.surfaceRaised : "transparent")
+        }
+        Rectangle { visible: row.current; width: 3 * page.uiScale; height: parent.height; color: Theme.accent }
+        MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+
+        Text {
+            anchors.left: parent.left; anchors.leftMargin: 20 * page.uiScale
+            anchors.right: side.left; anchors.rightMargin: 16 * page.uiScale
+            y: 16 * page.uiScale
+            text: row.label
+            color: Theme.fg
+            font.family: Theme.font; font.weight: row.current ? Font.Medium : Font.Normal
+            font.pixelSize: 15 * page.uiScale
+            elide: Text.ElideRight
+        }
+        Item {
+            id: side
+            anchors.right: parent.right; anchors.rightMargin: 20 * page.uiScale
+            y: 10 * page.uiScale
+            width: row.isDevice ? (row.current ? currentText.implicitWidth : useBtn.width) : 0
+            height: 32 * page.uiScale
+            Text {
+                id: currentText
+                visible: row.current
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                text: "По умолчанию"
+                color: Theme.accent
+                font.family: Theme.font; font.pixelSize: 13 * page.uiScale
+            }
+            MetroButton {
+                id: useBtn
+                visible: row.isDevice && !row.current
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                uiScale: page.uiScale
+                text: "Сделать основным"
+                onClicked: row.kind === "sink" ? AudioMixer.setDefaultSink(row.entry.id)
+                                               : AudioMixer.setDefaultSource(row.entry.id)
+            }
+        }
+        Row {
+            anchors.left: parent.left; anchors.leftMargin: 20 * page.uiScale
+            anchors.right: parent.right; anchors.rightMargin: 20 * page.uiScale
+            anchors.bottom: parent.bottom; anchors.bottomMargin: 16 * page.uiScale
+            spacing: 16 * page.uiScale
+            Toggle {
+                id: muteToggle
+                anchors.verticalCenter: parent.verticalCenter
+                uiScale: page.uiScale
+                checked: !row.entry.muted
+                onToggled: AudioMixer.toggleNodeMute(row.entry.id)
+                Accessible.name: (row.entry.muted ? "Включить звук: " : "Выключить звук: ") + row.label
+            }
+            Slider {
+                anchors.verticalCenter: parent.verticalCenter
+                uiScale: page.uiScale
+                width: parent.width - muteToggle.width - pct.width - 2 * parent.spacing
+                opacity: row.entry.muted ? 0.45 : 1
+                value: row.entry.volume
+                onMoved: (v) => AudioMixer.setNodeVolume(row.entry.id, v)
+                Accessible.name: "Громкость: " + row.label
+            }
+            Text {
+                id: pct
+                anchors.verticalCenter: parent.verticalCenter
+                width: 64 * page.uiScale
+                horizontalAlignment: Text.AlignRight
+                text: row.entry.muted ? "Без звука" : Math.round(row.entry.volume * 100) + "%"
+                color: Theme.dim
+                font.family: Theme.font; font.pixelSize: 14 * page.uiScale
+            }
+        }
+    }
+
     Column {
         id: body
         x: 48 * page.uiScale
@@ -62,88 +153,7 @@ Flickable {
             uiScale: page.uiScale
             Repeater {
                 model: AudioMixer.sinks
-                delegate: Item {
-                    id: sinkRow
-                    required property var modelData
-                    readonly property var entry: modelData
-                    width: body.width
-                    height: 108 * page.uiScale
-
-                    Rectangle { visible: sinkRow.y > 0; width: parent.width; height: 1; color: Theme.line }
-                    Rectangle {
-                        anchors.fill: parent
-                        color: sinkHover.containsMouse ? Theme.surfaceHover
-                             : (sinkRow.entry.isDefault ? Theme.surfaceRaised : "transparent")
-                    }
-                    Rectangle {
-                        visible: sinkRow.entry.isDefault
-                        anchors.left: parent.left
-                        width: 3 * page.uiScale
-                        height: parent.height
-                        color: Theme.accent
-                    }
-                    Column {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 20 * page.uiScale
-                        anchors.right: parent.right
-                        anchors.rightMargin: 20 * page.uiScale
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 6 * page.uiScale
-                        Row {
-                            width: parent.width
-                            spacing: 10 * page.uiScale
-                            Text {
-                                width: parent.width - sinkState.implicitWidth - sinkUse.width - 30 * page.uiScale
-                                text: sinkRow.entry.description
-                                color: Theme.fg
-                                font.family: Theme.font
-                                font.weight: sinkRow.entry.isDefault ? Font.Medium : Font.Normal
-                                font.pixelSize: 15 * page.uiScale
-                                elide: Text.ElideRight
-                            }
-                            Text {
-                                id: sinkState
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: sinkRow.entry.muted ? "Без звука" : Math.round(sinkRow.entry.volume * 100) + "%"
-                                color: sinkRow.entry.isDefault ? Theme.accent : Theme.dim
-                                font.family: Theme.font
-                                font.pixelSize: 14 * page.uiScale
-                            }
-                            MetroButton {
-                                id: sinkUse
-                                anchors.verticalCenter: parent.verticalCenter
-                                uiScale: page.uiScale
-                                text: sinkRow.entry.isDefault ? "Выбрано" : "Выбрать"
-                                onClicked: AudioMixer.setDefaultSink(sinkRow.entry.id)
-                            }
-                        }
-                        Row {
-                            width: parent.width
-                            spacing: 8 * page.uiScale
-                            Slider {
-                                anchors.verticalCenter: parent.verticalCenter
-                                uiScale: page.uiScale
-                                width: parent.width - sinkMute.width - 8 * page.uiScale
-                                value: sinkRow.entry.volume
-                                onMoved: (v) => AudioMixer.setNodeVolume(sinkRow.entry.id, v)
-                                Accessible.name: "Громкость: " + sinkRow.entry.description
-                            }
-                            MetroButton {
-                                id: sinkMute
-                                anchors.verticalCenter: parent.verticalCenter
-                                uiScale: page.uiScale
-                                text: sinkRow.entry.muted ? "Вкл." : "Выкл."
-                                onClicked: AudioMixer.toggleNodeMute(sinkRow.entry.id)
-                            }
-                        }
-                    }
-                    MouseArea {
-                        id: sinkHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.NoButton
-                    }
-                }
+                delegate: AudioRow { required property var modelData; entry: modelData; kind: "sink" }
             }
         }
 
@@ -171,76 +181,7 @@ Flickable {
             uiScale: page.uiScale
             Repeater {
                 model: AudioMixer.sources
-                delegate: Item {
-                    id: sourceRow
-                    required property var modelData
-                    readonly property var entry: modelData
-                    width: body.width
-                    height: (sourceRow.entry.isDefault ? 108 : 66) * page.uiScale
-
-                    Rectangle { visible: sourceRow.y > 0; width: parent.width; height: 1; color: Theme.line }
-                    Rectangle {
-                        anchors.fill: parent
-                        color: sourceHover.containsMouse ? Theme.surfaceHover
-                             : (sourceRow.entry.isDefault ? Theme.surfaceRaised : "transparent")
-                    }
-                    Rectangle {
-                        visible: sourceRow.entry.isDefault
-                        anchors.left: parent.left
-                        width: 3 * page.uiScale
-                        height: parent.height
-                        color: Theme.accent
-                    }
-                    Column {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 20 * page.uiScale
-                        anchors.right: parent.right
-                        anchors.rightMargin: 20 * page.uiScale
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 6 * page.uiScale
-                        Row {
-                            width: parent.width
-                            spacing: 10 * page.uiScale
-                            Text {
-                                width: parent.width - sourceUse.width - sourceMute.width - 40 * page.uiScale
-                                text: sourceRow.entry.description
-                                color: Theme.fg
-                                font.family: Theme.font
-                                font.weight: sourceRow.entry.isDefault ? Font.Medium : Font.Normal
-                                font.pixelSize: 15 * page.uiScale
-                                elide: Text.ElideRight
-                            }
-                            MetroButton {
-                                id: sourceUse
-                                anchors.verticalCenter: parent.verticalCenter
-                                uiScale: page.uiScale
-                                text: sourceRow.entry.isDefault ? "Выбрано" : "Выбрать"
-                                onClicked: AudioMixer.setDefaultSource(sourceRow.entry.id)
-                            }
-                            MetroButton {
-                                id: sourceMute
-                                anchors.verticalCenter: parent.verticalCenter
-                                uiScale: page.uiScale
-                                text: sourceRow.entry.muted ? "Вкл." : "Выкл."
-                                onClicked: AudioMixer.toggleNodeMute(sourceRow.entry.id)
-                            }
-                        }
-                        Slider {
-                            uiScale: page.uiScale
-                            visible: sourceRow.entry.isDefault
-                            width: parent.width
-                            value: sourceRow.entry.volume
-                            onMoved: (v) => AudioMixer.setNodeVolume(sourceRow.entry.id, v)
-                            Accessible.name: "Громкость микрофона: " + sourceRow.entry.description
-                        }
-                    }
-                    MouseArea {
-                        id: sourceHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.NoButton
-                    }
-                }
+                delegate: AudioRow { required property var modelData; entry: modelData; kind: "source" }
             }
         }
 
@@ -268,59 +209,7 @@ Flickable {
             uiScale: page.uiScale
             Repeater {
                 model: AudioMixer.streams
-                delegate: Item {
-                    id: streamRow
-                    required property var modelData
-                    readonly property var entry: modelData
-                    width: body.width
-                    height: 100 * page.uiScale
-
-                    Rectangle { visible: streamRow.y > 0; width: parent.width; height: 1; color: Theme.line }
-                    Rectangle {
-                        anchors.fill: parent
-                        color: streamHover.containsMouse ? Theme.surfaceHover : "transparent"
-                    }
-                    Column {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 20 * page.uiScale
-                        anchors.right: parent.right
-                        anchors.rightMargin: 20 * page.uiScale
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 6 * page.uiScale
-                        Row {
-                            width: parent.width
-                            spacing: 8 * page.uiScale
-                            Text {
-                                width: parent.width - streamMute.width - 8 * page.uiScale
-                                text: streamRow.entry.name + (streamRow.entry.mediaName ? " · " + streamRow.entry.mediaName : "")
-                                color: Theme.fg
-                                font.family: Theme.font
-                                font.pixelSize: 15 * page.uiScale
-                                elide: Text.ElideRight
-                            }
-                            MetroButton {
-                                id: streamMute
-                                anchors.verticalCenter: parent.verticalCenter
-                                uiScale: page.uiScale
-                                text: streamRow.entry.muted ? "Вкл." : "Выкл."
-                                onClicked: AudioMixer.toggleNodeMute(streamRow.entry.id)
-                            }
-                        }
-                        Slider {
-                            uiScale: page.uiScale
-                            width: parent.width
-                            value: streamRow.entry.volume
-                            onMoved: (v) => AudioMixer.setNodeVolume(streamRow.entry.id, v)
-                            Accessible.name: "Громкость приложения: " + streamRow.entry.name
-                        }
-                    }
-                    MouseArea {
-                        id: streamHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.NoButton
-                    }
-                }
+                delegate: AudioRow { required property var modelData; entry: modelData; kind: "stream" }
             }
         }
 
