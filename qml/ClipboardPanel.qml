@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import Tessera
 import Tessera.Core
+import "controls"
 
 // История буфера обмена: Metro-панель над панелью задач, справа снизу.
 // Выбор записи делает её текущим выделением через data-control и закрывает панель.
@@ -10,6 +11,8 @@ Window {
     property real uiScale: 1
     property int currentIndex: -1
     readonly property int barHeight: Math.round(Theme.taskbarBaseHeight * uiScale)
+    // Отладочный маркер для --screenshot: окно панели нужно наложить на снимок.
+    objectName: "tesseraDebugOverlay"
 
     width: Math.round(430 * uiScale)
     height: Math.round(560 * uiScale)
@@ -95,228 +98,201 @@ Window {
         Rectangle {
             id: header
             width: parent.width
-            height: Math.round(62 * panel.uiScale)
+            height: Math.round(56 * panel.uiScale)
             color: "transparent"
 
             Text {
-                x: Math.round(20 * panel.uiScale)
+                x: Math.round(16 * panel.uiScale)
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Буфер обмена"
                 color: Theme.fg
                 font.family: Theme.font
                 font.weight: Font.Light
-                font.pixelSize: Math.round(24 * panel.uiScale)
+                font.pixelSize: Math.round(20 * panel.uiScale)
             }
 
-            Text {
+            MetroButton {
                 anchors.right: closeButton.left
-                anchors.rightMargin: Math.round(14 * panel.uiScale)
+                anchors.rightMargin: Math.round(8 * panel.uiScale)
                 anchors.verticalCenter: parent.verticalCenter
+                uiScale: panel.uiScale
+                text: "Очистить"
                 visible: Clipboard.count > 0
-                text: "Очистить всё"
-                color: clearArea.containsMouse ? Theme.fg : Qt.rgba(1, 1, 1, 0.75)
-                font.family: Theme.font
-                font.pixelSize: Math.round(14 * panel.uiScale)
-                font.underline: clearArea.containsMouse
-
-                MouseArea {
-                    id: clearArea
-                    anchors.fill: parent
-                    anchors.margins: Math.round(-6 * panel.uiScale)
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Clipboard.clearAll()
-                }
+                activeFocusOnTab: false
+                onClicked: Clipboard.clearAll()
             }
 
-            Item {
+            GlyphButton {
                 id: closeButton
                 anchors.right: parent.right
                 anchors.rightMargin: Math.round(12 * panel.uiScale)
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.round(30 * panel.uiScale)
-                height: width
+                uiScale: panel.uiScale
+                glyph: "✕"
+                accessibleName: "Закрыть"
+                focusable: false
+                onClicked: panel.close()
+            }
 
-                Rectangle {
-                    anchors.fill: parent
-                    color: closeArea.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : "transparent"
-                }
-                Text {
-                    anchors.centerIn: parent
-                    text: "×"
-                    color: Theme.fg
-                    font.family: Theme.font
-                    font.pixelSize: Math.round(19 * panel.uiScale)
-                }
-                MouseArea {
-                    id: closeArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: panel.close()
-                }
-                Accessible.role: Accessible.Button
-                Accessible.name: "Закрыть"
+            Rectangle {
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                height: 1
+                color: Theme.line
             }
         }
 
-        ListView {
-            id: list
-            anchors.top: header.bottom
-            anchors.topMargin: Math.round(10 * panel.uiScale)
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: footer.top
-            anchors.leftMargin: Math.round(10 * panel.uiScale)
-            anchors.rightMargin: Math.round(10 * panel.uiScale)
-            clip: true
-            spacing: Math.round(6 * panel.uiScale)
-            model: Clipboard
-            boundsBehavior: Flickable.StopAtBounds
+        SettingsCard {
+            id: listCard
+            x: Math.round(16 * panel.uiScale)
+            y: header.height + Math.round(12 * panel.uiScale)
+            width: panel.width - Math.round(32 * panel.uiScale)
+            uiScale: panel.uiScale
 
-            delegate: Rectangle {
-                id: card
-                required property int index
-                required property string kind
-                required property string text
-                required property string imageUrl
-                required property bool pinned
+            Item {
+                width: parent.width
+                height: panel.height - header.height - footer.height - Math.round(24 * panel.uiScale)
 
-                width: list.width
-                height: kind === "image"
-                        ? Math.round(112 * panel.uiScale)
-                        : Math.max(Math.round(58 * panel.uiScale), preview.implicitHeight + Math.round(20 * panel.uiScale))
-                color: panel.currentIndex === index ? Qt.rgba(1, 1, 1, 0.17) : Qt.rgba(1, 1, 1, 0.06)
-                border.width: panel.currentIndex === index ? Math.round(2 * panel.uiScale) : 0
-                border.color: Theme.accent
-
-                MouseArea {
+                ListView {
+                    id: list
                     anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        panel.currentIndex = card.index
-                        panel.copyCurrent()
+                    clip: true
+                    spacing: 0
+                    model: Clipboard
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    delegate: Rectangle {
+                        id: card
+                        required property int index
+                        required property string kind
+                        required property string text
+                        required property string imageUrl
+                        required property bool pinned
+
+                        readonly property bool selected: panel.currentIndex === index
+                        width: list.width
+                        height: kind === "image"
+                                ? Math.round(94 * panel.uiScale)
+                                : Math.max(Math.round(58 * panel.uiScale), preview.implicitHeight + Math.round(18 * panel.uiScale))
+                        color: selected ? Theme.surfaceRaised
+                                       : (rowMa.containsMouse ? Theme.surfaceHover : "transparent")
+
+                        MouseArea {
+                            id: rowMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                panel.currentIndex = card.index
+                                panel.copyCurrent()
+                            }
+                        }
+                        Rectangle {
+                            visible: card.index > 0
+                            width: parent.width; height: 1
+                            color: Theme.line
+                        }
+                        Rectangle {
+                            visible: card.selected
+                            width: Math.round(3 * panel.uiScale); height: parent.height
+                            color: Theme.accent
+                        }
+                        Rectangle {
+                            visible: card.pinned
+                            x: Math.round(15 * panel.uiScale)
+                            y: Math.round(12 * panel.uiScale)
+                            width: Math.round(6 * panel.uiScale)
+                            height: width
+                            color: Theme.accent
+                        }
+
+                        Text {
+                            id: preview
+                            x: Math.round(28 * panel.uiScale)
+                            y: Math.round(9 * panel.uiScale)
+                            width: parent.width - x - actions.width - Math.round(20 * panel.uiScale)
+                            visible: card.kind !== "image"
+                            text: card.text
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: Math.round(15 * panel.uiScale)
+                            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
+
+                        Image {
+                            x: Math.round(28 * panel.uiScale)
+                            y: Math.round(8 * panel.uiScale)
+                            height: parent.height - Math.round(16 * panel.uiScale)
+                            width: parent.width - x - actions.width - Math.round(20 * panel.uiScale)
+                            visible: card.kind === "image"
+                            source: card.kind === "image" ? card.imageUrl : ""
+                            fillMode: Image.PreserveAspectFit
+                            horizontalAlignment: Image.AlignLeft
+                            sourceSize: Qt.size(Math.round(280 * panel.uiScale), Math.round(78 * panel.uiScale))
+                            smooth: true
+                            mipmap: true
+                        }
+
+                        Row {
+                            id: actions
+                            width: Math.round(62 * panel.uiScale)
+                            height: Math.round(28 * panel.uiScale)
+                            anchors.right: parent.right
+                            anchors.rightMargin: Math.round(12 * panel.uiScale)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Math.round(6 * panel.uiScale)
+                            opacity: rowMa.containsMouse || card.selected ? 1 : 0
+
+                            GlyphButton {
+                                anchors.verticalCenter: parent.verticalCenter
+                                uiScale: panel.uiScale
+                                size: Math.round(28 * panel.uiScale)
+                                active: card.pinned
+                                glyph: card.pinned ? "★" : "☆"
+                                accessibleName: card.pinned ? "Открепить" : "Закрепить"
+                                focusable: false
+                                enabled: rowMa.containsMouse || card.selected
+                                onClicked: {
+                                    panel.currentIndex = card.index
+                                    Clipboard.togglePin(card.index)
+                                }
+                            }
+                            GlyphButton {
+                                anchors.verticalCenter: parent.verticalCenter
+                                uiScale: panel.uiScale
+                                size: Math.round(28 * panel.uiScale)
+                                glyph: "✕"
+                                accessibleName: "Удалить"
+                                focusable: false
+                                enabled: rowMa.containsMouse || card.selected
+                                onClicked: {
+                                    panel.currentIndex = card.index
+                                    Clipboard.removeAt(card.index)
+                                }
+                            }
+                        }
+
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: card.kind === "image" ? "Картинка" : card.text
                     }
                 }
 
                 Text {
-                    id: preview
-                    anchors.left: parent.left
-                    anchors.leftMargin: Math.round(12 * panel.uiScale)
-                    anchors.top: parent.top
-                    anchors.topMargin: Math.round(9 * panel.uiScale)
-                    anchors.right: actions.left
-                    anchors.rightMargin: Math.round(8 * panel.uiScale)
-                    visible: card.kind !== "image"
-                    text: card.text
-                    color: Theme.fg
+                    anchors.centerIn: parent
+                    width: parent.width - Math.round(40 * panel.uiScale)
+                    visible: Clipboard.count === 0
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: Clipboard.enabled
+                          ? "История пуста\nСкопируйте текст или картинку — запись появится здесь"
+                          : "История буфера обмена выключена\nВключите её в разделе «Буфер обмена» настроек"
+                    color: Theme.dim
                     font.family: Theme.font
                     font.pixelSize: Math.round(15 * panel.uiScale)
-                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                    maximumLineCount: 3
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
+                    lineHeight: 1.35
                 }
-
-                Image {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Math.round(12 * panel.uiScale)
-                    anchors.top: parent.top
-                    anchors.topMargin: Math.round(8 * panel.uiScale)
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: Math.round(8 * panel.uiScale)
-                    anchors.right: actions.left
-                    anchors.rightMargin: Math.round(8 * panel.uiScale)
-                    visible: card.kind === "image"
-                    source: card.kind === "image" ? card.imageUrl : ""
-                    fillMode: Image.PreserveAspectFit
-                    sourceSize: Qt.size(Math.round(280 * panel.uiScale), Math.round(96 * panel.uiScale))
-                    smooth: true
-                    mipmap: true
-                }
-
-                Column {
-                    id: actions
-                    anchors.right: parent.right
-                    anchors.rightMargin: Math.round(8 * panel.uiScale)
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Math.round(4 * panel.uiScale)
-
-                    Rectangle {
-                        width: Math.round(84 * panel.uiScale)
-                        height: Math.round(24 * panel.uiScale)
-                        color: card.pinned ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35)
-                                           : (pinArea.containsMouse ? Qt.rgba(1, 1, 1, 0.15) : "transparent")
-                        border.width: 1
-                        border.color: card.pinned ? Theme.accent : Qt.rgba(1, 1, 1, 0.35)
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: card.pinned ? "Открепить" : "Закрепить"
-                            color: Theme.fg
-                            font.family: Theme.font
-                            font.pixelSize: Math.round(12 * panel.uiScale)
-                        }
-                        MouseArea {
-                            id: pinArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                panel.currentIndex = card.index
-                                Clipboard.togglePin(card.index)
-                            }
-                        }
-                        Accessible.role: Accessible.Button
-                        Accessible.name: card.pinned ? "Открепить" : "Закрепить"
-                    }
-
-                    Rectangle {
-                        width: Math.round(84 * panel.uiScale)
-                        height: Math.round(24 * panel.uiScale)
-                        color: deleteArea.containsMouse ? Qt.rgba(1, 1, 1, 0.15) : "transparent"
-                        border.width: 1
-                        border.color: Qt.rgba(1, 1, 1, 0.35)
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "Удалить"
-                            color: Theme.fg
-                            font.family: Theme.font
-                            font.pixelSize: Math.round(12 * panel.uiScale)
-                        }
-                        MouseArea {
-                            id: deleteArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                panel.currentIndex = card.index
-                                Clipboard.removeAt(card.index)
-                            }
-                        }
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Удалить"
-                    }
-                }
-
-                Accessible.role: Accessible.ListItem
-                Accessible.name: card.kind === "image" ? "Картинка" : card.text
-            }
-
-            Text {
-                anchors.centerIn: parent
-                width: parent.width - Math.round(40 * panel.uiScale)
-                visible: Clipboard.count === 0
-                horizontalAlignment: Text.AlignHCenter
-                text: Clipboard.enabled
-                      ? "История пуста\nСкопируйте текст или картинку — запись появится здесь"
-                      : "История буфера обмена выключена\nВключите её в разделе «Буфер обмена» настроек"
-                color: Theme.dim
-                font.family: Theme.font
-                font.pixelSize: Math.round(15 * panel.uiScale)
-                lineHeight: 1.35
             }
         }
 
@@ -328,9 +304,10 @@ Window {
             height: Math.round(48 * panel.uiScale)
             color: Theme.surfaceRaised
 
+            Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 1; color: Theme.line }
             Text {
                 anchors.left: parent.left
-                anchors.leftMargin: Math.round(12 * panel.uiScale)
+                anchors.leftMargin: Math.round(16 * panel.uiScale)
                 anchors.verticalCenter: parent.verticalCenter
                 text: Clipboard.count > 0
                       ? Clipboard.count + " " + (Clipboard.count === 1 ? "запись" : (Clipboard.count < 5 ? "записи" : "записей"))
@@ -341,10 +318,10 @@ Window {
             }
             Text {
                 anchors.right: parent.right
-                anchors.rightMargin: Math.round(12 * panel.uiScale)
+                anchors.rightMargin: Math.round(16 * panel.uiScale)
                 anchors.verticalCenter: parent.verticalCenter
                 text: "↑↓ · Enter · Delete · Esc"
-                color: Qt.rgba(1, 1, 1, 0.45)
+                color: Theme.muted
                 font.family: Theme.font
                 font.pixelSize: Math.round(13 * panel.uiScale)
             }

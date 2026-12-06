@@ -131,6 +131,8 @@ qt_add_qml_module(tessera
         qml/controls/SettingRow.qml
         qml/controls/SettingsCard.qml
         qml/controls/Dropdown.qml
+        qml/controls/GlyphButton.qml
+        qml/controls/MuteButton.qml
     RESOURCES
         fonts/FiraSans-Light.ttf
         fonts/FiraSans-Regular.ttf

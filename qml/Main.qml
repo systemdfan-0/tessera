@@ -253,6 +253,7 @@ Window {
         else if (Shell.startView === "glance") glance.open()
         else if (Shell.startView === "switcher") switcher.open()
         else if (Shell.startView === "clipboard") clipboardPanel.open()
+        else if (Shell.startView === "quick") { charms.open(); charms.panel = true }
         else if (Shell.startView === "pcsettings" || Shell.startView.startsWith("pcsettings:")) {
             const c = Shell.startView.indexOf(":") >= 0 ? Shell.startView.substring(Shell.startView.indexOf(":") + 1) : "personalization"
             openPcSettings(c, "")
@@ -837,6 +838,20 @@ Window {
         id: clipboardPanel
         uiScale: win.scale
         transientParent: null
+    }
+
+    // Отладочный путь только для --view popover:<режим>: вне настоящей панели
+    // задач показываем всплывающую панель отдельным окном, которое --screenshot
+    // накладывает на снимок главного окна.
+    Loader {
+        id: debugPopoverLoader
+        active: Shell.windowed && Shell.startView.startsWith("popover:")
+        sourceComponent: TaskbarPopover {
+            objectName: "tesseraDebugOverlay"
+            uiScale: win.scale
+            barHeight: Math.round(Theme.taskbarBaseHeight * win.scale)
+            Component.onCompleted: open(Shell.startView.substring(8))
+        }
     }
 
     Loader {
