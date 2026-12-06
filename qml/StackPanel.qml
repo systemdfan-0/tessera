@@ -111,7 +111,7 @@ Item {
             Text {
                 x: 16 * sp.uiScale; anchors.verticalCenter: parent.verticalCenter
                 text: "Вынуть из папки"; color: "#000000"
-                font.family: Theme.font; font.pixelSize: 15 * sp.uiScale
+                font.family: Theme.font; font.pixelSize: 17 * sp.uiScale
             }
             MouseArea {
                 anchors.fill: parent

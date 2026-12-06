@@ -59,7 +59,7 @@ Flickable {
             text: th.label
             color: th.current ? Theme.fg : Theme.dim
             font.family: Theme.font
-            font.pixelSize: 12 * page.uiScale
+            font.pixelSize: 14 * page.uiScale
         }
         MouseArea { id: ta; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: th.clicked() }
         Accessible.role: Accessible.RadioButton
@@ -105,7 +105,7 @@ Flickable {
             text: (Theme.accents.find(a => Qt.colorEqual(a.c, Theme.accent)) || { name: "" }).name
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
         }
 
         Heading { text: "Фон начального экрана" }
@@ -127,7 +127,7 @@ Flickable {
                         text: modelData.name
                         color: Theme.fg
                         font.family: Theme.font
-                        font.pixelSize: 13 * page.uiScale
+                        font.pixelSize: 15 * page.uiScale
                     }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Store.set("background", modelData.id) }
                     Accessible.role: Accessible.RadioButton
@@ -197,7 +197,7 @@ Flickable {
                     text: " .:-=+*#%@\n.:-=+*#%@%\n:-=+*#%@%#\n-=+*#%@%#*"
                     color: Theme.accent
                     font.family: "monospace"
-                    font.pixelSize: 11 * page.uiScale
+                    font.pixelSize: 13 * page.uiScale
                     lineHeight: 0.9
                     clip: true
                 }
@@ -223,7 +223,7 @@ Flickable {
             text: "Последние"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
         }
         Row {
             visible: Theme.recentWallpapers.length > 0
@@ -257,21 +257,21 @@ Flickable {
             text: "Картинку можно просто перетащить на Пуск."
             color: Qt.rgba(1, 1, 1, 0.4)
             font.family: Theme.font
-            font.pixelSize: 12 * page.uiScale
+            font.pixelSize: 14 * page.uiScale
         }
         Column {
             visible: Theme.wallpaper === "ascii"
             width: body.width
             topPadding: 10 * page.uiScale
             spacing: 8 * page.uiScale
-            Text { text: "Из чего рисовать"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * page.uiScale }
+            Text { text: "Из чего рисовать"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 15 * page.uiScale }
             Choice {
                 uiScale: page.uiScale
                 options: [{ id: "pixel", name: "Пиксель-арт" }, { id: "image", name: "Картинка" }]
                 value: Theme.asciiSource
                 onPicked: (id) => Store.set("asciiSource", id)
             }
-            Text { text: "Стиль"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * page.uiScale }
+            Text { text: "Стиль"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 15 * page.uiScale }
             Choice {
                 uiScale: page.uiScale
                 options: [{ id: "dots", name: "Точки" }, { id: "plain", name: "Символы" }, { id: "dense", name: "Плотно" }]
@@ -281,7 +281,7 @@ Flickable {
         }
 
         Heading { text: "Плитки" }
-        Text { text: "Стиль плиток"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * page.uiScale; bottomPadding: 4 * page.uiScale }
+        Text { text: "Стиль плиток"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 15 * page.uiScale; bottomPadding: 4 * page.uiScale }
         Choice {
             uiScale: page.uiScale
             options: [{ id: "flat", name: "Обычный" }, { id: "glass", name: "Стекло" }]
@@ -296,7 +296,7 @@ Flickable {
             text: "Стекло лучше всего смотрится на обоях — выберите картинку или пиксель-арт."
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 12 * page.uiScale
+            font.pixelSize: 14 * page.uiScale
         }
         Toggle { text: "Цвет плитки по иконке приложения"; checked: Theme.iconColors; onToggled: (v) => Store.set("iconColors", v) }
         Toggle { text: "Больше плиток на экране"; checked: Theme.moreTiles; onToggled: (v) => Store.set("moreTiles", v) }
@@ -338,7 +338,7 @@ Flickable {
                     text: modelData.name
                     color: Theme.fg
                     font.family: Theme.font
-                    font.pixelSize: 14 * page.uiScale
+                    font.pixelSize: 16 * page.uiScale
                 }
                 RoundButton {
                     anchors.right: parent.right
@@ -369,7 +369,7 @@ Flickable {
                     color: "#000000"
                     clip: true
                     font.family: Theme.font
-                    font.pixelSize: 14 * page.uiScale
+                    font.pixelSize: 16 * page.uiScale
                     onAccepted: findBtn.clicked()
                     Accessible.name: "Город для погоды"
                     Text {
@@ -395,18 +395,18 @@ Flickable {
             text: Weather.place ? Weather.place.name + (Weather.place.country ? ", " + Weather.place.country : "") : "Данные — Open-Meteo, без регистрации"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 12 * page.uiScale
+            font.pixelSize: 14 * page.uiScale
         }
 
         Heading { text: "Помидор" }
-        Text { text: "Работа, минут"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * page.uiScale; bottomPadding: 4 * page.uiScale }
+        Text { text: "Работа, минут"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 15 * page.uiScale; bottomPadding: 4 * page.uiScale }
         Choice {
             uiScale: page.uiScale
             options: [{ id: "15", name: "15" }, { id: "25", name: "25" }, { id: "45", name: "45" }, { id: "50", name: "50" }]
             value: String(Pomodoro.workMin)
             onPicked: (id) => Store.set("pomodoroWork", Number(id))
         }
-        Text { text: "Перерыв, минут"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 13 * page.uiScale; topPadding: 8 * page.uiScale; bottomPadding: 4 * page.uiScale }
+        Text { text: "Перерыв, минут"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 15 * page.uiScale; topPadding: 8 * page.uiScale; bottomPadding: 4 * page.uiScale }
         Choice {
             uiScale: page.uiScale
             options: [{ id: "5", name: "5" }, { id: "10", name: "10" }, { id: "15", name: "15" }]
@@ -439,7 +439,7 @@ Flickable {
             text: "Tessera " + Shell.version + "\nРаскладка: " + Store.path
             color: Qt.rgba(1, 1, 1, 0.4)
             font.family: Theme.font
-            font.pixelSize: 12 * page.uiScale
+            font.pixelSize: 14 * page.uiScale
         }
     }
 }

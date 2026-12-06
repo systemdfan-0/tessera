@@ -190,7 +190,7 @@ FocusScope {
                             text: cardWrap.active ? "Активно" : "Свёрнуто"
                             color: cardWrap.active ? Theme.accent : Theme.dim
                             font.family: Theme.font
-                            font.pixelSize: Math.round(11 * sw.uiScale)
+                            font.pixelSize: Math.round(13 * sw.uiScale)
                         }
 
                         // Кнопка закрытия окна
@@ -208,7 +208,7 @@ FocusScope {
                                 text: "×"
                                 color: Theme.fg
                                 font.family: Theme.font
-                                font.pixelSize: Math.round(16 * sw.uiScale)
+                                font.pixelSize: Math.round(18 * sw.uiScale)
                             }
 
                             MouseArea {
@@ -233,7 +233,7 @@ FocusScope {
                                 color: Theme.fg
                                 font.family: Theme.font
                                 font.weight: Font.DemiBold
-                                font.pixelSize: Math.round(15 * sw.uiScale)
+                                font.pixelSize: Math.round(17 * sw.uiScale)
                                 elide: Text.ElideRight
                             }
 
@@ -243,7 +243,7 @@ FocusScope {
                                 text: cardWrap.appId || ""
                                 color: Theme.dim
                                 font.family: Theme.font
-                                font.pixelSize: Math.round(12 * sw.uiScale)
+                                font.pixelSize: Math.round(14 * sw.uiScale)
                                 elide: Text.ElideRight
                             }
                         }
@@ -270,7 +270,7 @@ FocusScope {
             text: "Tab / стрелки — выбор  ·  Enter — переключиться  ·  Del — закрыть окно  ·  Esc — отмена"
             color: Qt.rgba(1, 1, 1, 0.52)
             font.family: Theme.font
-            font.pixelSize: Math.round(13 * sw.uiScale)
+            font.pixelSize: Math.round(15 * sw.uiScale)
         }
     }
 

@@ -39,7 +39,7 @@ Item {
         maximumLineCount: 3
         elide: Text.ElideRight
         color: Theme.dim
-        font.family: Theme.font; font.pixelSize: 12 * t.uiScale
+        font.family: Theme.font; font.pixelSize: 14 * t.uiScale
     }
     // список пакетов на широкой плитке
     Column {
@@ -56,7 +56,7 @@ Item {
                 elide: Text.ElideRight
                 text: modelData
                 color: Theme.fg
-                font.family: Theme.font; font.pixelSize: 12 * t.uiScale
+                font.family: Theme.font; font.pixelSize: 14 * t.uiScale
             }
         }
     }
@@ -74,6 +74,6 @@ Item {
         anchors.bottom: parent.bottom; anchors.bottomMargin: 7 * t.uiScale
         text: "Обновления"
         color: Theme.fg
-        font.family: Theme.font; font.pixelSize: 12 * t.uiScale
+        font.family: Theme.font; font.pixelSize: 14 * t.uiScale
     }
 }

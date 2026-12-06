@@ -43,7 +43,7 @@ Item {
             : !Pomodoro.running ? "Пауза"
             : Pomodoro.phase === "work" ? (Pomodoro.done % 4 + 1) + " из 4" : "Перерыв"
         color: Theme.dim
-        font.family: Theme.font; font.pixelSize: 11 * t.uiScale
+        font.family: Theme.font; font.pixelSize: 13 * t.uiScale
     }
     Text {
         visible: !t.small
@@ -51,6 +51,6 @@ Item {
         anchors.bottom: parent.bottom; anchors.bottomMargin: 7 * t.uiScale
         text: "Помидор"
         color: Theme.fg
-        font.family: Theme.font; font.pixelSize: 12 * t.uiScale
+        font.family: Theme.font; font.pixelSize: 14 * t.uiScale
     }
 }

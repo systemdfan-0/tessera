@@ -45,7 +45,7 @@ Item {
             width: parent.width
             text: Media.title || "Без названия"
             color: Theme.fg
-            font.family: Theme.font; font.weight: Font.DemiBold; font.pixelSize: (t.wide ? 18 : 15) * t.uiScale
+            font.family: Theme.font; font.weight: Font.DemiBold; font.pixelSize: (t.wide ? 18 : 17) * t.uiScale
             elide: Text.ElideRight
             maximumLineCount: t.wide ? 2 : 1
             wrapMode: Text.WordWrap
@@ -54,7 +54,7 @@ Item {
             width: parent.width
             text: Media.artist
             color: Theme.dim
-            font.family: Theme.font; font.pixelSize: 14 * t.uiScale
+            font.family: Theme.font; font.pixelSize: 16 * t.uiScale
             elide: Text.ElideRight
         }
     }
@@ -66,13 +66,13 @@ Item {
         text: "Сейчас ничего не играет"
         wrapMode: Text.WordWrap
         color: Theme.dim
-        font.family: Theme.font; font.pixelSize: 15 * t.uiScale
+        font.family: Theme.font; font.pixelSize: 17 * t.uiScale
     }
     Text {
         anchors.left: parent.left; anchors.bottom: parent.bottom
         anchors.leftMargin: (t.wide && art.visible ? t.height : 0) + 9 * t.uiScale; anchors.bottomMargin: 7 * t.uiScale
         text: Media.hasPlayer ? (Media.playing ? "Играет" : "Пауза") + (Media.player ? " · " + Media.player : "") : "Музыка"
         color: Theme.fg
-        font.family: Theme.font; font.pixelSize: 13 * t.uiScale
+        font.family: Theme.font; font.pixelSize: 15 * t.uiScale
     }
 }

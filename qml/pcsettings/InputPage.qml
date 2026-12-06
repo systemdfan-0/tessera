@@ -24,7 +24,7 @@ Flickable {
             text: "Выбрано: " + InputSettings.layouts.join(", ").toUpperCase()
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
             bottomPadding: 6 * page.uiScale
         }
         Flow {
@@ -52,7 +52,7 @@ Flickable {
                         text: modelData.name
                         color: Theme.fg
                         font.family: Theme.font
-                        font.pixelSize: 13 * page.uiScale
+                        font.pixelSize: 15 * page.uiScale
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -69,7 +69,7 @@ Flickable {
             text: "Переключение раскладки"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
             topPadding: 10 * page.uiScale
             bottomPadding: 4 * page.uiScale
         }
@@ -90,7 +90,7 @@ Flickable {
             text: "Задержка повтора · " + InputSettings.repeatDelay + " мс"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
         }
         Slider {
             uiScale: page.uiScale
@@ -102,7 +102,7 @@ Flickable {
             text: "Скорость повтора · " + InputSettings.repeatRate + " симв/с"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
             topPadding: 4 * page.uiScale
         }
         Slider {
@@ -118,7 +118,7 @@ Flickable {
             text: "Устройство указателя"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
             bottomPadding: 4 * page.uiScale
         }
         Choice {
@@ -138,7 +138,7 @@ Flickable {
                   + " · " + (InputSettings.pointerSpeed >= 0 ? "+" : "") + InputSettings.pointerSpeed.toFixed(2)
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
             topPadding: 6 * page.uiScale
         }
         Slider {
@@ -166,7 +166,7 @@ Flickable {
             text: "Тема курсора" + (InputSettings.cursorTheme ? " · " + InputSettings.cursorTheme : "")
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
             bottomPadding: 6 * page.uiScale
         }
         Flow {
@@ -190,7 +190,7 @@ Flickable {
                         text: modelData
                         color: Theme.fg
                         font.family: Theme.font
-                        font.pixelSize: 12 * page.uiScale
+                        font.pixelSize: 14 * page.uiScale
                         elide: Text.ElideRight
                     }
                     MouseArea {
@@ -208,7 +208,7 @@ Flickable {
             text: "Размер курсора"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
             topPadding: 10 * page.uiScale
             bottomPadding: 4 * page.uiScale
         }
@@ -243,7 +243,7 @@ Flickable {
             text: "Пароли и секретные буферы не сохраняются. История живёт в памяти; на диск попадают только закреплённые записи."
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 12 * page.uiScale
+            font.pixelSize: 14 * page.uiScale
         }
 
         Heading { text: "Служебные клавиши" }
@@ -253,7 +253,7 @@ Flickable {
             text: "Super+Space переключает раскладку (если выбрано), Super+V открывает историю буфера обмена, Super+I — «Параметры ПК»."
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
             lineHeight: 1.15
         }
     }

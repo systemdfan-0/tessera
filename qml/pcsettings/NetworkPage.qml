@@ -29,7 +29,7 @@ Flickable {
             text: "NetworkManager недоступен — управление сетью невозможно."
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
         }
         Row {
             visible: NetworkControl.available
@@ -57,7 +57,7 @@ Flickable {
             text: "Ethernet подключён"
             color: Theme.accent
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
         }
         Text {
             visible: NetworkControl.activeSsid !== ""
@@ -65,7 +65,7 @@ Flickable {
             text: "Подключено: " + NetworkControl.activeSsid
             color: Theme.fg
             font.family: Theme.font
-            font.pixelSize: 14 * page.uiScale
+            font.pixelSize: 16 * page.uiScale
         }
         Text {
             visible: NetworkControl.lastError !== ""
@@ -75,7 +75,7 @@ Flickable {
             text: NetworkControl.lastError
             color: "#FF9A9A"
             font.family: Theme.font
-            font.pixelSize: 12 * page.uiScale
+            font.pixelSize: 14 * page.uiScale
         }
         Text {
             visible: NetworkControl.available && NetworkControl.wifiEnabled && NetworkControl.accessPoints.length === 0
@@ -83,7 +83,7 @@ Flickable {
             text: NetworkControl.scanning ? "Идёт поиск сетей…" : "Сети Wi-Fi не найдены"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
         }
 
         Repeater {
@@ -113,7 +113,7 @@ Flickable {
                             color: Theme.fg
                             font.family: Theme.font
                             font.weight: entry.active ? Font.DemiBold : Font.Normal
-                            font.pixelSize: 14 * page.uiScale
+                            font.pixelSize: 16 * page.uiScale
                             elide: Text.ElideRight
                         }
                         Text {
@@ -122,7 +122,7 @@ Flickable {
                             text: entry.active ? "Подключено" : (entry.strength + "%")
                             color: entry.active ? Theme.accent : Theme.dim
                             font.family: Theme.font
-                            font.pixelSize: 12 * page.uiScale
+                            font.pixelSize: 14 * page.uiScale
                         }
                     }
                     MouseArea {
@@ -148,9 +148,9 @@ Flickable {
                     visible: expanded
                     width: parent.width
                     height: 82 * page.uiScale
-                    color: "#161616"
+                    color: Theme.surfaceRaised
                     border.width: 1
-                    border.color: "#383838"
+                    border.color: Theme.line
                     Column {
                         anchors.fill: parent
                         anchors.margins: 10 * page.uiScale
@@ -158,7 +158,7 @@ Flickable {
                         Rectangle {
                             width: parent.width
                             height: 30 * page.uiScale
-                            color: "#0F0F0F"
+                            color: Theme.well
                             border.width: 1
                             border.color: Theme.accent
                             TextInput {
@@ -167,7 +167,7 @@ Flickable {
                                 anchors.margins: 5 * page.uiScale
                                 color: Theme.fg
                                 font.family: Theme.font
-                                font.pixelSize: 13 * page.uiScale
+                                font.pixelSize: 15 * page.uiScale
                                 echoMode: TextInput.Password
                                 onAccepted: {
                                     NetworkControl.connectToNetwork(entry.ssid, entry.apPath, text, true)

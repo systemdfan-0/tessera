@@ -27,7 +27,7 @@ Row {
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 text: modelData.name; color: Theme.fg
-                font.family: Theme.font; font.pixelSize: 13 * ch.uiScale
+                font.family: Theme.font; font.pixelSize: 15 * ch.uiScale
             }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: ch.picked(modelData.id) }
             Accessible.role: Accessible.RadioButton

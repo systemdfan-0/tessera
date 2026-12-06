@@ -100,7 +100,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.text
                         color: modelData.id.startsWith("yes:") ? "#C50F1F" : "#000000"
-                        font.family: Theme.font; font.pixelSize: 15 * um.uiScale
+                        font.family: Theme.font; font.pixelSize: 17 * um.uiScale
                     }
                     MouseArea {
                         id: mi

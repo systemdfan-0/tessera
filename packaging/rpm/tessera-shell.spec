@@ -57,7 +57,8 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.systemdfan.
 
 %files
 %license LICENSE
-%license %{_datadir}/licenses/tessera-shell/OFL-OpenSans.txt
+%license %{_datadir}/licenses/tessera-shell/OFL-FiraSans.txt
+%{_datadir}/fonts/tessera-shell/
 %{_bindir}/tessera-shell
 %{_datadir}/applications/io.github.systemdfan.Tessera.desktop
 %{_datadir}/icons/hicolor/scalable/apps/io.github.systemdfan.Tessera.svg

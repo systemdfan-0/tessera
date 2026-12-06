@@ -91,7 +91,7 @@ Item {
                 Text {
                     text: "Недавнее"
                     color: Theme.dim
-                    font.family: Theme.font; font.pixelSize: 12 * t.uiScale
+                    font.family: Theme.font; font.pixelSize: 14 * t.uiScale
                 }
                 Text {
                     width: parent.width
@@ -100,7 +100,7 @@ Item {
                     wrapMode: Text.WrapAnywhere
                     maximumLineCount: t.wide ? 2 : 3
                     elide: Text.ElideRight
-                    font.family: Theme.font; font.weight: Font.DemiBold; font.pixelSize: 16 * t.uiScale
+                    font.family: Theme.font; font.weight: Font.DemiBold; font.pixelSize: 18 * t.uiScale
                 }
                 Text {
                     visible: !t.isSteamClient && !!t.recent.folder
@@ -108,7 +108,7 @@ Item {
                     text: "в папке «" + (t.recent.folder || "") + "»"
                     color: Theme.dim
                     elide: Text.ElideRight
-                    font.family: Theme.font; font.pixelSize: 12 * t.uiScale
+                    font.family: Theme.font; font.pixelSize: 14 * t.uiScale
                 }
             }
         }
@@ -128,7 +128,7 @@ Item {
             : t.isGame ? (t.game.name || t.app.name) : (t.app.name || t.tile.appId)
         color: Theme.fg
         font.family: Theme.font
-        font.pixelSize: 13 * t.uiScale
+        font.pixelSize: 15 * t.uiScale
         elide: Text.ElideRight
     }
 
@@ -151,7 +151,7 @@ Item {
             color: Theme.fg
             font.family: Theme.font
             font.weight: Font.DemiBold
-            font.pixelSize: (t.small ? 11 : 12) * t.uiScale
+            font.pixelSize: (t.small ? 13 : 14) * t.uiScale
         }
     }
 }

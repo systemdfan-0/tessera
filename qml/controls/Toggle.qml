@@ -19,7 +19,7 @@ Item {
         text: tg.text
         wrapMode: Text.WordWrap
         color: Theme.fg
-        font.family: Theme.font; font.pixelSize: 15 * tg.uiScale
+        font.family: Theme.font; font.pixelSize: 17 * tg.uiScale
     }
     Rectangle {
         id: sw

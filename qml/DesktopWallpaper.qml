@@ -116,9 +116,9 @@ Window {
         width: Math.round(230 * desktopWin.uiScale)
         height: ctxCol.implicitHeight + Math.round(8 * desktopWin.uiScale)
         z: 50
-        color: "#1F1F1F"
+        color: Theme.surface
         border.width: 1
-        border.color: "#3A3A3A"
+        border.color: Theme.line
 
         // Клики по полям меню не должны «проваливаться» на фон и закрывать его.
         MouseArea {
@@ -154,7 +154,7 @@ Window {
                         text: modelData.id === "exit" && desktopWin.exitArmed ? "Точно выйти?" : modelData.text
                         color: modelData.id === "exit" && desktopWin.exitArmed ? "#FFB3B3" : Theme.fg
                         font.family: Theme.font
-                        font.pixelSize: Math.round(13 * desktopWin.uiScale)
+                        font.pixelSize: Math.round(15 * desktopWin.uiScale)
                     }
 
                     MouseArea {

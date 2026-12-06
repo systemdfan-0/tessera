@@ -43,7 +43,7 @@ Item {
         elide: Text.ElideRight
         color: Theme.dim
         font.family: Theme.font
-        font.pixelSize: 12 * t.uiScale
+        font.pixelSize: 14 * t.uiScale
     }
 
     // Последние 3 уведомления (на широкой — справа, на средней — компактно под подзаголовком)
@@ -78,7 +78,7 @@ Item {
                     color: modelData.read ? Theme.dim : Theme.fg
                     font.family: Theme.font
                     font.weight: modelData.read ? Font.Normal : Font.DemiBold
-                    font.pixelSize: 12 * t.uiScale
+                    font.pixelSize: 14 * t.uiScale
                     elide: Text.ElideRight
                 }
             }
@@ -92,6 +92,6 @@ Item {
         text: "Уведомления"
         color: Theme.fg
         font.family: Theme.font
-        font.pixelSize: 12 * t.uiScale
+        font.pixelSize: 14 * t.uiScale
     }
 }

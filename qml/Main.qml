@@ -239,7 +239,8 @@ Window {
         if (Store.firstRun) Store.setGroups(groups)
         startView.enter()
         if (Toplevels.inTesseraSession) themeSyncTimer.restart()
-        if (Shell.startView === "glance") glance.open()
+        if (Shell.startView === "hidden") hideShellImmediate()
+        else if (Shell.startView === "glance") glance.open()
         else if (Shell.startView === "switcher") switcher.open()
         else if (Shell.startView === "clipboard") clipboardPanel.open()
         else if (Shell.startView === "pcsettings" || Shell.startView.startsWith("pcsettings:")) {
@@ -609,7 +610,7 @@ Window {
                 anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 24 * win.scale
                 text: "РЕТРО · ↑↑↓↓←→←→BA — выйти"
                 color: "#FFB000"; opacity: 0.6
-                font.family: "monospace"; font.pixelSize: 13 * win.scale
+                font.family: "monospace"; font.pixelSize: 15 * win.scale
             }
         }
     }

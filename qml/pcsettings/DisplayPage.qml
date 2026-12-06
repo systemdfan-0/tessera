@@ -30,7 +30,7 @@ Flickable {
             text: "Настройки экрана: разрешение, частота обновления, масштаб и расположение мониторов — появятся в одном из следующих обновлений (#later)."
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 14 * page.uiScale
+            font.pixelSize: 16 * page.uiScale
             lineHeight: 1.2
         }
     }

@@ -19,10 +19,10 @@ Window {
     flags: Qt.FramelessWindowHint | Qt.Tool | Qt.WindowStaysOnTopHint
 
     function bottomMargin() {
-        return Theme.taskbar ? barHeight + Math.round(6 * uiScale) : Math.round(8 * uiScale)
+        return Theme.taskbar ? barHeight : 0
     }
     function applyLayerConfig() {
-        Toplevels.configurePopoverWindow(panel, Math.round(8 * uiScale), bottomMargin())
+        Toplevels.configurePopoverWindow(panel, 0, bottomMargin())
     }
     function toggle() {
         if (visible) close()
@@ -86,15 +86,17 @@ Window {
         id: sheet
         width: parent.width
         height: parent.height
-        color: "#1D1D1D"
-        border.width: 1
-        border.color: "#3A3A3A"
+        color: Theme.surface
+
+        // Панель выезжает от правого края; внутренний край отмечен полосой акцента.
+        Rectangle { anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; width: Theme.edgeLine; color: Theme.accent; z: 10 }
+        Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 1; color: Theme.line; z: 10 }
 
         Rectangle {
             id: header
             width: parent.width
             height: Math.round(62 * panel.uiScale)
-            color: Theme.accent
+            color: "transparent"
 
             Text {
                 x: Math.round(20 * panel.uiScale)
@@ -114,7 +116,7 @@ Window {
                 text: "Очистить всё"
                 color: clearArea.containsMouse ? Theme.fg : Qt.rgba(1, 1, 1, 0.75)
                 font.family: Theme.font
-                font.pixelSize: Math.round(12 * panel.uiScale)
+                font.pixelSize: Math.round(14 * panel.uiScale)
                 font.underline: clearArea.containsMouse
 
                 MouseArea {
@@ -210,7 +212,7 @@ Window {
                     text: card.text
                     color: Theme.fg
                     font.family: Theme.font
-                    font.pixelSize: Math.round(13 * panel.uiScale)
+                    font.pixelSize: Math.round(15 * panel.uiScale)
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     maximumLineCount: 3
                     elide: Text.ElideRight
@@ -254,7 +256,7 @@ Window {
                             text: card.pinned ? "Открепить" : "Закрепить"
                             color: Theme.fg
                             font.family: Theme.font
-                            font.pixelSize: Math.round(10 * panel.uiScale)
+                            font.pixelSize: Math.round(12 * panel.uiScale)
                         }
                         MouseArea {
                             id: pinArea
@@ -282,7 +284,7 @@ Window {
                             text: "Удалить"
                             color: Theme.fg
                             font.family: Theme.font
-                            font.pixelSize: Math.round(10 * panel.uiScale)
+                            font.pixelSize: Math.round(12 * panel.uiScale)
                         }
                         MouseArea {
                             id: deleteArea
@@ -313,7 +315,7 @@ Window {
                       : "История буфера обмена выключена\nВключите её в разделе «Буфер обмена» настроек"
                 color: Theme.dim
                 font.family: Theme.font
-                font.pixelSize: Math.round(13 * panel.uiScale)
+                font.pixelSize: Math.round(15 * panel.uiScale)
                 lineHeight: 1.35
             }
         }
@@ -324,7 +326,7 @@ Window {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: Math.round(48 * panel.uiScale)
-            color: "#181818"
+            color: Theme.surfaceRaised
 
             Text {
                 anchors.left: parent.left
@@ -335,7 +337,7 @@ Window {
                       : "Нет записей"
                 color: Theme.dim
                 font.family: Theme.font
-                font.pixelSize: Math.round(11 * panel.uiScale)
+                font.pixelSize: Math.round(13 * panel.uiScale)
             }
             Text {
                 anchors.right: parent.right
@@ -344,7 +346,7 @@ Window {
                 text: "↑↓ · Enter · Delete · Esc"
                 color: Qt.rgba(1, 1, 1, 0.45)
                 font.family: Theme.font
-                font.pixelSize: Math.round(11 * panel.uiScale)
+                font.pixelSize: Math.round(13 * panel.uiScale)
             }
         }
     }

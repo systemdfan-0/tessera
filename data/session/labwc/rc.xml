@@ -11,25 +11,25 @@
     <cornerRadius>0</cornerRadius>
     <dropShadows>no</dropShadows>
     <font place="ActiveWindow">
-      <name>Open Sans</name>
+      <name>Fira Sans</name>
       <size>10</size>
       <slant>normal</slant>
       <weight>normal</weight>
     </font>
     <font place="InactiveWindow">
-      <name>Open Sans</name>
+      <name>Fira Sans</name>
       <size>10</size>
       <slant>normal</slant>
       <weight>normal</weight>
     </font>
     <font place="MenuItem">
-      <name>Open Sans</name>
+      <name>Fira Sans</name>
       <size>10</size>
       <slant>normal</slant>
       <weight>normal</weight>
     </font>
     <font place="OnScreenDisplay">
-      <name>Open Sans</name>
+      <name>Fira Sans</name>
       <size>11</size>
       <slant>normal</slant>
       <weight>normal</weight>

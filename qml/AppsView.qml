@@ -114,7 +114,7 @@ Item {
             color: "#000000"
             selectionColor: Theme.accent
             font.family: Theme.font
-            font.pixelSize: 16 * av.uiScale
+            font.pixelSize: 18 * av.uiScale
             clip: true
             Keys.onReturnPressed: if (items.count > 0) av.execute(0)
             Keys.onEscapePressed: (e) => { if (text) { text = ""; e.accepted = true } else e.accepted = false }
@@ -228,7 +228,7 @@ Item {
                     text: cellItem.name
                     color: Theme.fg
                     font.family: Theme.font
-                    font.pixelSize: 16 * av.uiScale
+                    font.pixelSize: 18 * av.uiScale
                     elide: Text.ElideRight
                 }
                 // отметка «закреплено»

@@ -26,7 +26,7 @@ Item {
         wrapMode: Text.WordWrap
         text: !Weather.place ? "Укажите город в персонализации" : Weather.error ? Weather.error : "Загружаю…"
         color: Theme.dim
-        font.family: Theme.font; font.pixelSize: 13 * t.uiScale
+        font.family: Theme.font; font.pixelSize: 15 * t.uiScale
     }
 
     WeatherIcon {
@@ -54,7 +54,7 @@ Item {
         elide: Text.ElideRight
         text: Weather.describe(Weather.code)
         color: Theme.dim
-        font.family: Theme.font; font.pixelSize: 12 * t.uiScale
+        font.family: Theme.font; font.pixelSize: 14 * t.uiScale
     }
     // прогноз
     Row {
@@ -68,10 +68,10 @@ Item {
             delegate: Column {
                 required property var modelData
                 spacing: 2 * t.uiScale
-                Text { anchors.horizontalCenter: parent.horizontalCenter; text: t.dayName(modelData.day); color: Theme.dim; font.family: Theme.font; font.pixelSize: 12 * t.uiScale }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: t.dayName(modelData.day); color: Theme.dim; font.family: Theme.font; font.pixelSize: 14 * t.uiScale }
                 WeatherIcon { width: 30 * t.uiScale; height: width; kind: Weather.kind(modelData.code) }
-                Text { anchors.horizontalCenter: parent.horizontalCenter; text: t.deg(modelData.max); color: Theme.fg; font.family: Theme.font; font.pixelSize: 13 * t.uiScale }
-                Text { anchors.horizontalCenter: parent.horizontalCenter; text: t.deg(modelData.min); color: Theme.dim; font.family: Theme.font; font.pixelSize: 12 * t.uiScale }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: t.deg(modelData.max); color: Theme.fg; font.family: Theme.font; font.pixelSize: 15 * t.uiScale }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: t.deg(modelData.min); color: Theme.dim; font.family: Theme.font; font.pixelSize: 14 * t.uiScale }
             }
         }
     }
@@ -82,6 +82,6 @@ Item {
         elide: Text.ElideRight
         text: Weather.place ? Weather.place.name : "Погода"
         color: Theme.fg
-        font.family: Theme.font; font.pixelSize: 12 * t.uiScale
+        font.family: Theme.font; font.pixelSize: 14 * t.uiScale
     }
 }

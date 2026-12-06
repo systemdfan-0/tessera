@@ -32,6 +32,6 @@ Item {
         anchors.leftMargin: 9 * t.uiScale; anchors.bottomMargin: 7 * t.uiScale
         text: t.info.name
         color: Theme.fg
-        font.family: Theme.font; font.pixelSize: 13 * t.uiScale
+        font.family: Theme.font; font.pixelSize: 15 * t.uiScale
     }
 }

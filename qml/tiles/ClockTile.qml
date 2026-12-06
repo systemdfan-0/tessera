@@ -50,7 +50,7 @@ Item {
                 text: t.days[t.now.getDay()] + (t.medium ? "" : ",\n" + t.now.getDate() + " " + t.months[t.now.getMonth()])
                 color: Theme.fg
                 font.family: Theme.font
-                font.pixelSize: (t.big ? 22 : 16) * t.uiScale
+                font.pixelSize: (t.big ? 22 : 18) * t.uiScale
                 lineHeight: 1.05
                 wrapMode: Text.WordWrap
             }
@@ -76,7 +76,7 @@ Item {
                         color: day === t.now.getDate() ? Theme.fg : Qt.rgba(1, 1, 1, 0.66)
                         font.family: Theme.font
                         font.weight: day === t.now.getDate() ? Font.DemiBold : Font.Normal
-                        font.pixelSize: 13 * t.uiScale
+                        font.pixelSize: 15 * t.uiScale
                         horizontalAlignment: Text.AlignHCenter
                     }
                 }
@@ -92,7 +92,7 @@ Item {
                 text: t.monthsNom[t.now.getMonth()] + " " + t.now.getFullYear()
                 color: Theme.fg
                 font.family: Theme.font
-                font.pixelSize: 16 * t.uiScale
+                font.pixelSize: 18 * t.uiScale
             }
             Row {
                 x: 12 * t.uiScale
@@ -111,7 +111,7 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             text: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"][parent.d.getDay()]
                             color: Qt.rgba(1, 1, 1, parent.today ? 1 : 0.6)
-                            font.family: Theme.font; font.pixelSize: 12 * t.uiScale
+                            font.family: Theme.font; font.pixelSize: 14 * t.uiScale
                         }
                         Text {
                             width: parent.width
@@ -135,7 +135,7 @@ Item {
         text: "Календарь"
         color: Theme.fg
         font.family: Theme.font
-        font.pixelSize: 13 * t.uiScale
+        font.pixelSize: 15 * t.uiScale
         opacity: t.peek ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 300 } }
     }
