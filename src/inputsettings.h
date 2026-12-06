@@ -8,6 +8,7 @@
 #include <QStringList>
 #include <QTimer>
 #include <functional>
+#include "labwcconfig.h"
 #include "singleton.h"
 
 class VirtualKeyboardManager;
@@ -41,25 +42,9 @@ class InputSettings : public QObject
     Q_PROPERTY(QString currentLayoutName READ currentLayoutName NOTIFY layoutChanged)
 
 public:
-    struct EnvConfig {
-        QStringList layouts;
-        QString toggleShortcut;
-        QString cursorTheme;
-        int cursorSize = 24;
-    };
-
-    struct RcConfig {
-        int repeatDelay = 400;
-        int repeatRate = 25;
-        double pointerSpeed = 0.0;
-        bool naturalScroll = false;
-        bool tapToClick = true;
-        bool windowDecorations = true;
-    };
-
     struct WayfireConfig {
-        EnvConfig env;
-        RcConfig rc;
+        LabwcConfig::EnvConfig env;
+        LabwcConfig::RcConfig rc;
         QString windowAnimations = QStringLiteral("normal");
         // Мышь и тачпад в Wayfire настраиваются отдельными ключами; храним их порознь,
         // чтобы сохранение одного устройства не затирало настройки другого.
@@ -146,25 +131,6 @@ public:
     static QString wayfireXkbGrpOptions(const QString &shortcutId);
     static bool shortcutUsesWinSpace(const QString &shortcutId);
     static QString shortcutFromGrpOptions(const QString &options);
-    static QStringList discoverCursorThemes(const QStringList &searchDirs = {});
-    static EnvConfig parseEnvironmentText(const QString &text);
-    static QString updateEnvironmentText(const QString &existing,
-                                         const QStringList &layouts,
-                                         const QString &shortcutId,
-                                         const QString &cursorTheme = QString(),
-                                         int cursorSize = 0);
-    static RcConfig parseRcXmlText(const QString &xml);
-    static QString updateRcXmlText(const QString &existingXml,
-                                   int repeatDelay,
-                                   int repeatRate,
-                                   double pointerSpeed,
-                                   bool naturalScroll,
-                                   bool tapToClick,
-                                   bool windowDecorations = true);
-    static QString migrateMissingKeybinds(const QString &userXml, const QString &systemXml);
-    static QString migrateMissingSections(const QString &userXml, const QString &systemXml);
-    static bool migrateUserRcXml(const QString &userDir, const QString &systemDir);
-    static bool ensureUserConfigDir(const QString &userDir, const QString &systemDir);
     static WayfireConfig parseWayfireIniText(const QString &ini);
     static QString updateWayfireIniSection(const QString &existingIni,
                                            const QString &section,
