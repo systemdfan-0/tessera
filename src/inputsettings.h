@@ -189,7 +189,11 @@ public:
     // exists() внедряется в тестах, чтобы не зависеть от машины.
     using FileExistsFn = std::function<bool(const QString &)>;
     static bool tesseraDecorPluginInstalled(const FileExistsFn &exists = {});
+    // Откат на штатные плагины: и tessera-decor → decoration, и без
+    // tessera-snap — Super+стрелки обратно в [grid]/[wm-actions].
     static QString applyDecorFallback(const QString &ini, const FileExistsFn &exists = {});
+    static bool tesseraSnapPluginInstalled(const FileExistsFn &exists = {});
+    static QString applySnapFallback(const QString &ini, const FileExistsFn &exists = {});
     // Секция, в которую пишется ignore_views: tessera-decor или decoration.
     static QString wayfireDecorSection(const QString &ini);
     // Синхронизация accent_color/active_color в [tessera-decor] пользователя.

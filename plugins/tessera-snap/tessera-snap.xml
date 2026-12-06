@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="tessera-snap">
+		<_short>Tessera Snap</_short>
+		<_long>Windows-like Super+arrow window snapping on top of the grid plugin.</_long>
+		<category>Window Management</category>
+		<option name="left" type="activator">
+			<_short>Snap left</_short>
+			<_long>Snap to the left half; from the right half restore; from the left half move to the monitor on the left.</_long>
+			<default>&lt;super&gt; KEY_LEFT</default>
+		</option>
+		<option name="right" type="activator">
+			<_short>Snap right</_short>
+			<_long>Mirror of Snap left.</_long>
+			<default>&lt;super&gt; KEY_RIGHT</default>
+		</option>
+		<option name="up" type="activator">
+			<_short>Snap up</_short>
+			<_long>Maximize a floating window; turn a half into the top quarter.</_long>
+			<default>&lt;super&gt; KEY_UP</default>
+		</option>
+		<option name="down" type="activator">
+			<_short>Snap down</_short>
+			<_long>Restore a maximized window; turn a half into the bottom quarter; minimize a floating window.</_long>
+			<default>&lt;super&gt; KEY_DOWN</default>
+		</option>
+		<option name="move_output_left" type="activator">
+			<_short>Move to the monitor on the left</_short>
+			<_long>Move the window to the monitor on the left, keeping its snap slot.</_long>
+			<default>&lt;super&gt; &lt;shift&gt; KEY_LEFT</default>
+		</option>
+		<option name="move_output_right" type="activator">
+			<_short>Move to the monitor on the right</_short>
+			<_long>Move the window to the monitor on the right, keeping its snap slot.</_long>
+			<default>&lt;super&gt; &lt;shift&gt; KEY_RIGHT</default>
+		</option>
+	</plugin>
+</wayfire>

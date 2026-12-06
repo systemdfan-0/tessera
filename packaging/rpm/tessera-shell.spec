@@ -65,6 +65,8 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.systemdfan.
 %license %{_datadir}/licenses/tessera-shell/LICENSE.tessera-decor
 %{_libdir}/wayfire/libtessera-decor.so
 %{_datadir}/wayfire/metadata/tessera-decor.xml
+%{_libdir}/wayfire/libtessera-snap.so
+%{_datadir}/wayfire/metadata/tessera-snap.xml
 %{_datadir}/fonts/tessera-shell/
 %{_bindir}/tessera-shell
 %{_datadir}/applications/io.github.systemdfan.Tessera.desktop
