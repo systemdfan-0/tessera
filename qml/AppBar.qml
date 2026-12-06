@@ -20,7 +20,8 @@ Rectangle {
         open: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
         add: "M12 5v14M5 12h14",
         photos: "M4 5h16v14H4zM4 16l5-5 3 3 3-3 5 5M9 9h.01",
-        reset: "M5 12a7 7 0 1 0 2-5M5 4v4h4"
+        reset: "M5 12a7 7 0 1 0 2-5M5 4v4h4",
+        edit: "M4 20h4L20 8l-4-4L4 16zM13 7l4 4"
     })
 
     height: 100 * uiScale

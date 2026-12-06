@@ -64,6 +64,7 @@ function sizesFor(type) {
     case "pomodoro": return ["small", "medium"]
     case "folder": return ["small", "medium"]
     case "stack": return ["medium", "wide"]
+    case "custom": return ["small", "medium", "wide", "large"]
     default: return ["small", "medium", "wide"]
     }
 }

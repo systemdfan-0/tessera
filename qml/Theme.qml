@@ -102,6 +102,8 @@ QtObject {
     readonly property color folderColor: Qt.darker(accent, 1.45)
 
     function tileColor(tile) {
+        // Свой цвет плитки важнее любого автоматического выбора.
+        if (tile.color) return tile.color
         if (tile.type === "app") {
             if (iconColors) {
                 const app = Apps.get(tile.appId)
@@ -122,6 +124,14 @@ QtObject {
         return accent
     }
     function iconUrl(name) { return "image://icon/" + encodeURIComponent(name || "application-x-executable") }
+    // Значок может быть именем темы или готовым file://-URL из «Своего файла».
+    function iconSource(value) {
+        const s = String(value || "")
+        if (s.startsWith("file:")) return s
+        // Голый путь QML понял бы относительно qrc: превращаем его в file://-URL.
+        if (s.startsWith("/")) return "file://" + s.split("/").map(encodeURIComponent).join("/")
+        return iconUrl(s)
+    }
 
     // Кривые движения Metro: резкий старт, мягкая остановка
     readonly property int easeOut: Easing.OutQuint
