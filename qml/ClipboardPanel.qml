@@ -229,6 +229,7 @@ Window {
                             visible: card.kind === "image"
                             source: card.kind === "image" ? card.imageUrl : ""
                             fillMode: Image.PreserveAspectFit
+                            horizontalAlignment: Image.AlignLeft
                             sourceSize: Qt.size(Math.round(280 * panel.uiScale), Math.round(78 * panel.uiScale))
                             smooth: true
                             mipmap: true

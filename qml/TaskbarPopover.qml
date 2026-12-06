@@ -423,12 +423,12 @@ Window {
                     width: parent.width
                     spacing: 0
 
-                    Heading { uiScale: popover.uiScale; text: "Основной вывод" }
+                    Heading { uiScale: popover.uiScale; text: "Громкость" }
                     SettingsCard {
                         visible: QuickSettings.hasVolume
                         uiScale: popover.uiScale
                         VolumeRow {
-                            label: "Основной вывод"
+                            label: "Общая громкость"
                             current: true
                             volume: QuickSettings.volume
                             muted: QuickSettings.muted
