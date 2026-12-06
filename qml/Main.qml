@@ -291,6 +291,9 @@ Window {
         pcSettingsReveal = ""
         rootFocus.forceActiveFocus()
     }
+    function openNotificationCenter() {
+        notificationCenter.open()
+    }
     Component.onCompleted: {
         loadGroups()
         if (Store.firstRun) Store.setGroups(groups)
@@ -300,6 +303,7 @@ Window {
         else if (Shell.startView === "glance") glance.open()
         else if (Shell.startView === "switcher") switcher.open()
         else if (Shell.startView === "clipboard") clipboardPanel.open()
+        else if (Shell.startView === "notifications" && !Shell.windowed) notificationCenter.open()
         else if (Shell.startView === "quick") { charms.open(); charms.panel = true }
         else if (Shell.startView === "pcsettings" || Shell.startView.startsWith("pcsettings:")) {
             const c = Shell.startView.indexOf(":") >= 0 ? Shell.startView.substring(Shell.startView.indexOf(":") + 1) : "personalization"
@@ -375,7 +379,7 @@ Window {
         rootFocus.forceActiveFocus()
     }
     function resetTransientPopups() {
-        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; pcSettingsOpen = false; pcSettingsReveal = ""; stackPanel.stack = null; bgMenu.close(); charms.close(); switcher.close(); clipboardPanel.close(); tileEditor.open = false
+        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; pcSettingsOpen = false; pcSettingsReveal = ""; stackPanel.stack = null; bgMenu.close(); charms.close(); switcher.close(); clipboardPanel.close(); notificationCenter.close(); tileEditor.open = false
     }
     function hideShellImmediate() {
         closeAnim.stop()
@@ -410,6 +414,7 @@ Window {
         function onSearchRequested() { win.showShell(); win.view = "apps"; appsView.startSearch("") }
         function onCharmsRequested() { win.showShell(); charms.open() }
         function onClipboardRequested() { clipboardPanel.toggle() }
+        function onNotificationsRequested() { notificationCenter.toggle() }
         function onWallpaperRequested(path) { Theme.useImage(path); win.showShell() }
         // Клавиши мультимедиа: значение меняет QuickSettings, OSD показывает
         // отдельное overlay-окно. Пуск при этом не открывается и не прячется.
@@ -641,7 +646,7 @@ Window {
                     const sw = Apps.firstOf(["org.kde.discover", "org.gnome.Software", "octopi", "pamac-manager", "org.manjaro.pamac.manager"])
                     if (sw) win.launchApp(sw, rect); else Updates.refresh()
                 }
-                else if (tile.type === "notifications") Notifications.markAllRead()
+                else if (tile.type === "notifications") win.openNotificationCenter()
             }
             onContextRequested: (tile) => { win.editing = true; win.selectedKey = tile.key }
             onMoved: (key, g, i) => win.move(key, g, i)
@@ -973,6 +978,14 @@ Window {
         transientParent: null
     }
 
+    // Центр уведомлений: отдельная layer-shell панель у правого края, работает
+    // и при скрытом Пуске (команда `tessera-shell notifications`).
+    NotificationCenter {
+        id: notificationCenter
+        uiScale: win.scale
+        transientParent: null
+    }
+
     // OSD громкости/микрофона/яркости: отдельное layer-shell окно, поэтому
     // работает и при скрытом Пуске.
     Osd {
@@ -992,6 +1005,17 @@ Window {
             uiScale: win.scale
             barHeight: Math.round(Theme.taskbarBaseHeight * win.scale)
             Component.onCompleted: open(Shell.startView.substring(8))
+        }
+    }
+
+    // Отладочный путь --view notifications: центр уведомлений открывается
+    // отдельным окном, --screenshot накладывает его у правого края.
+    Loader {
+        active: Shell.windowed && Shell.startView === "notifications"
+        sourceComponent: NotificationCenter {
+            uiScale: win.scale
+            height: win.height
+            autoOpen: true
         }
     }
 

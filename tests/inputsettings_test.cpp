@@ -803,6 +803,23 @@ int main(int argc, char **argv)
     CHECK(rebasedV12.contains(QStringLiteral("binding_custom = <super> KEY_X")));
     CHECK(rebasedV12.contains(QStringLiteral("command_custom = my-command")));
 
+    // task#36: шаблон v13 добавляет [command] для центра уведомлений. Новые
+    // ключи появляются у пользователя, а старые пользовательские сохраняются.
+    QString sysV13Ini = sysV12Ini;
+    sysV13Ini.replace(QStringLiteral("# tessera-config-version = 12"),
+                      QStringLiteral("# tessera-config-version = 13"));
+    sysV13Ini.replace(QStringLiteral("binding_vol_mute = KEY_MUTE"),
+                      QStringLiteral("binding_notifications = <super> KEY_N\n"
+                                     "command_notifications = tessera-shell notifications\n"
+                                     "binding_vol_mute = KEY_MUTE"));
+    const QString rebasedV13 = InputSettings::rebaseWayfireIni(oldUserV11, sysV13Ini,
+                                                               pluginInstalled);
+    CHECK(rebasedV13.contains(QStringLiteral("binding_notifications = <super> KEY_N")));
+    CHECK(rebasedV13.contains(QStringLiteral("command_notifications = tessera-shell notifications")));
+    CHECK(rebasedV13.contains(QStringLiteral("tessera-config-version = 13")));
+    CHECK(rebasedV13.contains(QStringLiteral("binding_custom = <super> KEY_X")));
+    CHECK(rebasedV13.contains(QStringLiteral("command_custom = my-command")));
+
     // Проверка переключения раскладки и индикатора
     InputSettings *is = InputSettings::instance();    is->reload();
     CHECK((is->layouts() == QStringList{ QStringLiteral("us"), QStringLiteral("ru") }));

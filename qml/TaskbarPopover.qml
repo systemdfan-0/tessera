@@ -1167,62 +1167,19 @@ Window {
 
                     Heading { uiScale: popover.uiScale; text: "Уведомления" }
                     SettingsCard {
-                        visible: Notifications.items.length > 0
                         uiScale: popover.uiScale
                         SettingRow {
                             uiScale: popover.uiScale
-                            title: "Уведомления (" + Notifications.items.length + ")"
-                            description: "Показаны последние"
+                            title: "Уведомления: " + Notifications.items.length
+                            description: Notifications.unreadCount > 0
+                                         ? Notifications.unreadCount + " непрочитанных"
+                                         : "Нет непрочитанных"
                             MetroButton {
                                 uiScale: popover.uiScale
-                                text: "Очистить"
-                                onClicked: Notifications.clearAll()
+                                text: "Открыть"
+                                onClicked: { popover.close(); Shell.openNotifications() }
                             }
                         }
-                        Repeater {
-                            model: popover.mode === "calendar" ? Notifications.items.slice(0, 4) : []
-                            delegate: Item {
-                                required property var modelData
-                                required property int index
-                                width: parent.width
-                                height: notifCol.implicitHeight + Math.round(20 * popover.uiScale)
-                                Rectangle {
-                                    visible: index > 0
-                                    width: parent.width; height: 1
-                                    color: Theme.line
-                                }
-                                Column {
-                                    id: notifCol
-                                    x: Math.round(16 * popover.uiScale)
-                                    y: Math.round(10 * popover.uiScale)
-                                    width: parent.width - Math.round(32 * popover.uiScale)
-                                    spacing: Math.round(2 * popover.uiScale)
-                                    Text {
-                                        width: parent.width
-                                        text: modelData.summary || modelData.appName || "Уведомление"
-                                        color: Theme.fg
-                                        font.family: Theme.font
-                                        font.weight: Font.DemiBold
-                                        font.pixelSize: Math.round(14 * popover.uiScale)
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        visible: (modelData.body || "") !== ""
-                                        width: parent.width
-                                        text: modelData.body || ""
-                                        color: Theme.dim
-                                        font.family: Theme.font
-                                        font.pixelSize: Math.round(13 * popover.uiScale)
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    EmptyCard {
-                        visible: Notifications.items.length === 0
-                        uiScale: popover.uiScale
-                        message: "Нет уведомлений."
                     }
                 }
             }
