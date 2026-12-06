@@ -28,6 +28,7 @@
 #include "themesync.h"
 #include "autostart.h"
 #include "drives.h"
+#include "screensaver.h"
 #include "clipboard.h"
 #include <QFileInfo>
 #include "media.h"
@@ -190,6 +191,11 @@ int main(int argc, char *argv[])
     if (!shot || qEnvironmentVariableIsSet("TESSERA_SNI_ENABLE"))
         StatusNotifier::instance()->startService();
 
+    const bool inTesseraSession =
+        Notifications::isTesseraSession(qEnvironmentVariable("XDG_CURRENT_DESKTOP"));
+    if (!shot && inTesseraSession && !qEnvironmentVariableIsSet("TESSERA_DISABLE_IDLE_INHIBIT"))
+        ScreenSaver::instance()->startService();
+
     QQmlApplicationEngine engine;
     engine.addImageProvider("icon", new IconProvider);
     engine.addImageProvider("pixelart", new PixelArtProvider);
@@ -202,7 +208,7 @@ int main(int argc, char *argv[])
 
     // Сеансовые службы: XDG autostart и съёмные диски. В режиме скриншота и в
     // чужих DE ничего не запускаем и не читаем пользовательские приложения.
-    if (!shot && Notifications::isTesseraSession(qEnvironmentVariable("XDG_CURRENT_DESKTOP"))) {
+    if (!shot && inTesseraSession) {
         if (!qEnvironmentVariableIsSet("TESSERA_DISABLE_AUTOSTART"))
             Autostart::instance()->runOnce();
         if (!qEnvironmentVariableIsSet("TESSERA_DISABLE_DRIVES"))

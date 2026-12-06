@@ -36,6 +36,7 @@ qt_add_executable(tessera
     src/defaultapps.cpp src/defaultapps.h
     src/autostart.cpp src/autostart.h
     src/drives.cpp src/drives.h
+    src/screensaver.cpp src/screensaver.h
     src/clipboard.cpp src/clipboard.h
 )
 
@@ -128,6 +129,7 @@ qt6_generate_wayland_protocol_client_sources(tessera-wlr-toplevel PRIVATE_CODE F
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/virtual-keyboard-unstable-v1.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-data-control-v1.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-data-control-unstable-v1.xml
+    ${CMAKE_CURRENT_SOURCE_DIR}/protocols/idle-inhibit-unstable-v1.xml
 )
 
 set_target_properties(tessera PROPERTIES OUTPUT_NAME tessera-shell)

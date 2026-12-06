@@ -422,21 +422,44 @@ int main(int argc, char **argv)
     CHECK(InputSettings::wayfireConfigVersion(sysV3Ini) == 3);
     CHECK(InputSettings::wayfireConfigVersion(QStringLiteral("[core]\nplugins = animate\n")) == 0);
 
+    // Служебные ключи [animate] не управляются пользователем: они выводятся
+    // из режима анимации при сохранении и при миграции.
+    const QStringList derivedAnimateKeys = {
+        QStringLiteral("enabled_for"), QStringLiteral("duration"),
+        QStringLiteral("fade_enabled_for"), QStringLiteral("fade_duration"),
+        QStringLiteral("zoom_enabled_for"), QStringLiteral("zoom_duration"),
+        QStringLiteral("fire_enabled_for")
+    };
+    for (const auto &entry : InputSettings::managedWayfireKeys()) {
+        if (entry.first == QLatin1String("animate"))
+            CHECK(!derivedAnimateKeys.contains(entry.second));
+    }
+
     const QString oldUserIni = QStringLiteral(
         "# Старый пользовательский файл без маркера\n"
         "[core]\n"
-        "plugins = animate command decoration\n\n"
+        "plugins = animate command decoration my-plugin\n\n"
         "[autostart]\n"
-        "1_shell = sh -c 'exec old-shell'\n\n"
+        "1_shell = sh -c 'exec old-shell'\n"
+        "2_custom = custom-autostart\n\n"
         "[input]\n"
         "xkb_layout = de,ru\n"
         "xkb_options = caps:ctrl_modifier,grp:alt_shift_toggle\n"
-        "custom_option = keep_me_out\n\n"
+        "custom_option = keep_me\n\n"
         "[decoration]\n"
         "ignore_views = all\n\n"
+        "[custom]\n"
+        "foo = bar\n\n"
+        "[command]\n"
+        "binding_glance = <super> KEY_OLD\n"
+        "binding_custom = <super> KEY_X\n"
+        "command_custom = my-command\n\n"
         "[animate]\n"
         "open_animation = fade\n"
-        "close_animation = fade\n");
+        "close_animation = fade\n"
+        "duration = 999ms\n"
+        "enabled_for = all\n"
+        "fire_enabled_for = all\n");
 
     {
         // До v3 Super+Space жил в XKB; после миграции он только в [command], без двойного переключения.
@@ -453,6 +476,18 @@ int main(int argc, char **argv)
         const QString rebased2 = InputSettings::rebaseWayfireIni(oldAltShift, sysV3Ini);
         CHECK(rebased2.contains(QStringLiteral("xkb_options = grp:alt_shift_toggle")));
         CHECK(rebased2.contains(QStringLiteral("binding_layout_next = none")));
+
+        // Режим off тоже пересобирает matcher'ы из режима, а не тащит старые.
+        const QString oldOff = QStringLiteral(
+            "[core]\nplugins = autostart command\n[autostart]\nx = y\n"
+            "[animate]\nopen_animation = none\nclose_animation = none\n"
+            "duration = 999ms\nenabled_for = all\nfire_enabled_for = all\n");
+        const QString rebasedOff = InputSettings::rebaseWayfireIni(oldOff, sysV3Ini);
+        CHECK(rebasedOff.contains(QStringLiteral("open_animation = none")));
+        CHECK(rebasedOff.contains(QStringLiteral("close_animation = none")));
+        CHECK(rebasedOff.contains(QStringLiteral("enabled_for = all")));
+        CHECK(rebasedOff.contains(QStringLiteral("fire_enabled_for = none")));
+        CHECK(!rebasedOff.contains(QStringLiteral("999ms")));
     }
 
     QTemporaryDir migDir;
@@ -483,16 +518,30 @@ int main(int argc, char **argv)
         CHECK(uf.open(QIODevice::ReadOnly));
         const QString text = QString::fromUtf8(uf.readAll());
         CHECK(text.contains(QStringLiteral("tessera-config-version = 3")));
-        // Новые плагины и биндинги пришли из системного шаблона.
-        CHECK(text.contains(QStringLiteral("plugins = animate command decoration idle ipc")));
+        // Новые плагины и биндинги пришли из системного шаблона, а
+        // пользовательский плагин добавлен к набору шаблона.
+        CHECK(text.contains(QStringLiteral("plugins = animate command decoration idle ipc my-plugin")));
         CHECK(text.contains(QStringLiteral("binding_glance = <super> KEY_G")));
         // Пользовательские значения управляемых ключей сохранены.
         CHECK(text.contains(QStringLiteral("xkb_layout = de,ru")));
         CHECK(text.contains(QStringLiteral("xkb_options = caps:ctrl_modifier,grp:alt_shift_toggle")));
         CHECK(text.contains(QStringLiteral("ignore_views = all")));
         CHECK(text.contains(QStringLiteral("open_animation = fade")));
-        // Неуправляемые пользовательские ключи не переносятся.
-        CHECK(!text.contains(QStringLiteral("custom_option")));
+        CHECK(text.contains(QStringLiteral("close_animation = fade")));
+        // Реализация анимации пересобрана из режима simple, а не скопирована.
+        CHECK(text.contains(QStringLiteral("duration = 120ms linear")));
+        CHECK(text.contains(QStringLiteral("fire_enabled_for = none")));
+        CHECK(!text.contains(QStringLiteral("999ms")));
+        CHECK(!text.contains(QStringLiteral("enabled_for = all")));
+        // Неуправляемые пользовательские ключи и секции теперь переносятся.
+        CHECK(text.contains(QStringLiteral("custom_option = keep_me")));
+        CHECK(text.contains(QStringLiteral("2_custom = custom-autostart")));
+        CHECK(text.contains(QStringLiteral("binding_custom = <super> KEY_X")));
+        CHECK(text.contains(QStringLiteral("command_custom = my-command")));
+        CHECK(text.contains(QStringLiteral("[custom]")));
+        CHECK(text.contains(QStringLiteral("foo = bar")));
+        // Изменённый ключ, который есть в новом шаблоне, заменяется шаблонным.
+        CHECK(!text.contains(QStringLiteral("KEY_OLD")));
         CHECK(!text.contains(QStringLiteral("old-shell")));
         CHECK(InputSettings::wayfireIniUsable(text));
 

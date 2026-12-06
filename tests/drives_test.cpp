@@ -78,5 +78,49 @@ int main(int argc, char **argv)
     CHECK(Drives::deviceBaseName(QStringLiteral("/dev/disk/by-label/DATA")) == QStringLiteral("DATA"));
     CHECK(Drives::deviceBaseName(QVariant()).isEmpty());
 
+    // Ошибки UDisks2, при которых стоит перечитать MountPoints перед сдачей
+    CHECK(Drives::isMountRetryError(QStringLiteral("org.freedesktop.UDisks2.Error.AlreadyMounted")));
+    CHECK(Drives::isMountRetryError(QStringLiteral("org.freedesktop.UDisks2.Error.NotMounted")));
+    CHECK(!Drives::isMountRetryError(QStringLiteral("org.freedesktop.UDisks2.Error.NotAuthorized")));
+    CHECK(!Drives::isMountRetryError(QString()));
+
+    // PropertiesChanged: точка монтирования и метка/размер обновляются без перезапроса
+    QVariantMap entry = {
+        { QStringLiteral("path"), QStringLiteral("/org/freedesktop/UDisks2/block_devices/sdb1") },
+        { QStringLiteral("label"), QStringLiteral("KINGSTON") },
+        { QStringLiteral("device"), QStringLiteral("sdb1") },
+        { QStringLiteral("mountPoint"), QString() },
+        { QStringLiteral("mountPoints"), QStringList{} },
+        { QStringLiteral("size"), 1000 },
+        { QStringLiteral("id"), QStringLiteral("old-id") }
+    };
+    const QString fsIface = QStringLiteral("org.freedesktop.UDisks2.Filesystem");
+    const QString blockIface = QStringLiteral("org.freedesktop.UDisks2.Block");
+
+    const QVariantMap mounted = Drives::applyPropertiesChange(entry, fsIface, {
+        { QStringLiteral("MountPoints"), QStringList{ QStringLiteral("/run/media/u/USB") } }
+    });
+    CHECK(mounted.value(QStringLiteral("mountPoint")) == QStringLiteral("/run/media/u/USB"));
+    CHECK(mounted.value(QStringLiteral("mountPoints")).toStringList()
+          == QStringList{ QStringLiteral("/run/media/u/USB") });
+
+    const QVariantMap unmounted = Drives::applyPropertiesChange(mounted, fsIface, {
+        { QStringLiteral("MountPoints"), QStringList{} }
+    });
+    CHECK(unmounted.value(QStringLiteral("mountPoint")).toString().isEmpty());
+    CHECK(unmounted.value(QStringLiteral("mountPoints")).toStringList().isEmpty());
+
+    const QVariantMap relabeled = Drives::applyPropertiesChange(unmounted, blockIface, {
+        { QStringLiteral("Size"), 2048 },
+        { QStringLiteral("IdLabel"), QStringLiteral("NEWLABEL") }
+    });
+    CHECK(relabeled.value(QStringLiteral("size")).toInt() == 2048);
+    CHECK(relabeled.value(QStringLiteral("label")) == QStringLiteral("NEWLABEL"));
+
+    const QVariantMap ignored = Drives::applyPropertiesChange(entry, QStringLiteral("org.freedesktop.UDisks2.Drive"), {
+        { QStringLiteral("MountPoints"), QStringList{ QStringLiteral("/tmp/x") } }
+    });
+    CHECK(ignored == entry);
+
     return 0;
 }

@@ -17,6 +17,7 @@
 #include <QStringDecoder>
 #include <QTemporaryFile>
 #include <QtWaylandClient/QWaylandClientExtensionTemplate>
+#include <utility>
 #include <qguiapplication_platform.h>
 #include <csignal>
 #include <sys/socket.h>
@@ -190,6 +191,98 @@ void terminateSessionFallback()
     if (!sid.isEmpty())
         QProcess::startDetached(QStringLiteral("loginctl"),
                                 { QStringLiteral("terminate-session"), sid });
+}
+
+// Общие значения [animate] для выбранного пользователем режима. Используется
+// и при сохранении настроек (updateWayfireIniText), и при миграции старого
+// wayfire.ini: реализация анимации всегда пересобирается из режима, поэтому
+// устаревшие enabled_for/duration из пользовательского файла не переносятся.
+QList<QPair<QString, QString>> wayfireAnimationUpdates(const QString &windowAnimations)
+{
+    const QString tesseraApp = QStringLiteral("io.github.systemdfan.Tessera");
+    const QString normalViews = QStringLiteral(
+        "(type equals \"toplevel\" & !(app_id equals \"%1\")) | (type equals \"x-or\" & focusable equals true)")
+        .arg(tesseraApp);
+    const QString noAnimViews = QStringLiteral(
+        "!((type equals \"toplevel\" & !(app_id equals \"%1\")) | (type equals \"x-or\" & focusable equals true) | (type equals \"overlay\"))")
+        .arg(tesseraApp);
+    const QString animMode = windowAnimations.trimmed().toLower();
+
+    if (animMode == QLatin1String("off")) {
+        return {
+            { QStringLiteral("open_animation"), QStringLiteral("none") },
+            { QStringLiteral("close_animation"), QStringLiteral("none") },
+            { QStringLiteral("minimize_animation"), QStringLiteral("none") },
+            { QStringLiteral("enabled_for"), QStringLiteral("all") },
+            { QStringLiteral("fade_enabled_for"), QStringLiteral("none") },
+            { QStringLiteral("zoom_enabled_for"), QStringLiteral("none") },
+            { QStringLiteral("fire_enabled_for"), QStringLiteral("none") }
+        };
+    }
+    if (animMode == QLatin1String("simple")) {
+        return {
+            { QStringLiteral("open_animation"), QStringLiteral("fade") },
+            { QStringLiteral("close_animation"), QStringLiteral("fade") },
+            { QStringLiteral("minimize_animation"), QStringLiteral("none") },
+            { QStringLiteral("enabled_for"), normalViews },
+            { QStringLiteral("duration"), QStringLiteral("120ms linear") },
+            { QStringLiteral("fade_enabled_for"), QStringLiteral("type equals \"overlay\"") },
+            { QStringLiteral("fade_duration"), QStringLiteral("120ms") },
+            { QStringLiteral("zoom_enabled_for"), noAnimViews },
+            { QStringLiteral("zoom_duration"), QStringLiteral("0ms") },
+            { QStringLiteral("fire_enabled_for"), QStringLiteral("none") }
+        };
+    }
+    return {
+        { QStringLiteral("open_animation"), QStringLiteral("zoom") },
+        { QStringLiteral("close_animation"), QStringLiteral("zoom") },
+        { QStringLiteral("minimize_animation"), QStringLiteral("squeezimize") },
+        { QStringLiteral("enabled_for"), normalViews },
+        { QStringLiteral("duration"), QStringLiteral("180ms circle") },
+        { QStringLiteral("fade_enabled_for"), QStringLiteral("type equals \"overlay\"") },
+        { QStringLiteral("fade_duration"), QStringLiteral("140ms") },
+        { QStringLiteral("zoom_enabled_for"), noAnimViews },
+        { QStringLiteral("zoom_duration"), QStringLiteral("0ms") },
+        { QStringLiteral("fire_enabled_for"), QStringLiteral("none") }
+    };
+}
+
+struct IniValue {
+    QString section;
+    QString key;
+    QString value;
+};
+
+// Последнее значение каждого ключа (Wayfire читает последнюю секцию/ключ).
+// order получает ключи в порядке первого появления — так перенос
+// пользовательских ключей остаётся предсказуемым.
+QHash<QString, IniValue> parseIniValues(const QString &ini, QStringList *order = nullptr)
+{
+    QHash<QString, IniValue> values;
+    QString section;
+    for (const QString &raw : ini.split(QLatin1Char('\n'))) {
+        const QString line = stripIniLineEnding(raw).trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#'))
+            || line.startsWith(QLatin1Char(';')))
+            continue;
+        if (QString parsedSection; parseIniHeaderLine(line, &parsedSection)) {
+            section = parsedSection;
+            continue;
+        }
+        const int eq = line.indexOf(QLatin1Char('='));
+        if (eq <= 0 || section.isEmpty()) continue;
+        const QString key = line.left(eq).trimmed();
+        if (key.isEmpty()) continue;
+        QString value = line.mid(eq + 1);
+        const int comment = iniCommentStart(value);
+        if (comment >= 0) value = value.left(comment);
+        value = value.trimmed();
+
+        const QString fullKey = section + QLatin1Char('\x1f') + key.toLower();
+        if (order && !values.contains(fullKey)) order->append(fullKey);
+        values.insert(fullKey, IniValue{ section, key, value });
+    }
+    return values;
 }
 
 const QString kMinimalRcXml = QStringLiteral(
@@ -1167,49 +1260,8 @@ QString InputSettings::updateWayfireIniText(const QString &existingIni,
     // не совпал, и пишет "Unknown animation type: \"\"". Поэтому для окон, которые
     // намеренно исключены из обычных анимаций (Tessera, layer-shell), задаём
     // zoom-фолбэк длительностью 0 мс: эффект не виден, но лог чистый.
-    const QString noAnimViews = QStringLiteral(
-        "!((type equals \"toplevel\" & !(app_id equals \"%1\")) | (type equals \"x-or\" & focusable equals true) | (type equals \"overlay\"))")
-        .arg(tesseraApp);
-    const QString animMode = windowAnimations.trimmed().toLower();
-    QList<QPair<QString, QString>> animUpdates;
-    if (animMode == QLatin1String("off")) {
-        animUpdates = {
-            { QStringLiteral("open_animation"), QStringLiteral("none") },
-            { QStringLiteral("close_animation"), QStringLiteral("none") },
-            { QStringLiteral("minimize_animation"), QStringLiteral("none") },
-            { QStringLiteral("enabled_for"), QStringLiteral("all") },
-            { QStringLiteral("fade_enabled_for"), QStringLiteral("none") },
-            { QStringLiteral("zoom_enabled_for"), QStringLiteral("none") },
-            { QStringLiteral("fire_enabled_for"), QStringLiteral("none") }
-        };
-    } else if (animMode == QLatin1String("simple")) {
-        animUpdates = {
-            { QStringLiteral("open_animation"), QStringLiteral("fade") },
-            { QStringLiteral("close_animation"), QStringLiteral("fade") },
-            { QStringLiteral("minimize_animation"), QStringLiteral("none") },
-            { QStringLiteral("enabled_for"), normalViews },
-            { QStringLiteral("duration"), QStringLiteral("120ms linear") },
-            { QStringLiteral("fade_enabled_for"), QStringLiteral("type equals \"overlay\"") },
-            { QStringLiteral("fade_duration"), QStringLiteral("120ms") },
-            { QStringLiteral("zoom_enabled_for"), noAnimViews },
-            { QStringLiteral("zoom_duration"), QStringLiteral("0ms") },
-            { QStringLiteral("fire_enabled_for"), QStringLiteral("none") }
-        };
-    } else {
-        animUpdates = {
-            { QStringLiteral("open_animation"), QStringLiteral("zoom") },
-            { QStringLiteral("close_animation"), QStringLiteral("zoom") },
-            { QStringLiteral("minimize_animation"), QStringLiteral("squeezimize") },
-            { QStringLiteral("enabled_for"), normalViews },
-            { QStringLiteral("duration"), QStringLiteral("180ms circle") },
-            { QStringLiteral("fade_enabled_for"), QStringLiteral("type equals \"overlay\"") },
-            { QStringLiteral("fade_duration"), QStringLiteral("140ms") },
-            { QStringLiteral("zoom_enabled_for"), noAnimViews },
-            { QStringLiteral("zoom_duration"), QStringLiteral("0ms") },
-            { QStringLiteral("fire_enabled_for"), QStringLiteral("none") }
-        };
-    }
-    out = updateWayfireIniSection(out, QStringLiteral("animate"), animUpdates);
+    out = updateWayfireIniSection(out, QStringLiteral("animate"),
+                                  wayfireAnimationUpdates(windowAnimations));
 
     // Super+Space: не XKB-опция, а биндинг Wayfire, который через IPC меняет
     // раскладку. Так одиночный <super> (Пуск) не срабатывает на combos.
@@ -1283,13 +1335,6 @@ QList<QPair<QString, QString>> InputSettings::managedWayfireKeys()
         { QStringLiteral("animate"), QStringLiteral("open_animation") },
         { QStringLiteral("animate"), QStringLiteral("close_animation") },
         { QStringLiteral("animate"), QStringLiteral("minimize_animation") },
-        { QStringLiteral("animate"), QStringLiteral("enabled_for") },
-        { QStringLiteral("animate"), QStringLiteral("duration") },
-        { QStringLiteral("animate"), QStringLiteral("fade_enabled_for") },
-        { QStringLiteral("animate"), QStringLiteral("fade_duration") },
-        { QStringLiteral("animate"), QStringLiteral("zoom_enabled_for") },
-        { QStringLiteral("animate"), QStringLiteral("zoom_duration") },
-        { QStringLiteral("animate"), QStringLiteral("fire_enabled_for") },
         { QStringLiteral("command"), QStringLiteral("binding_layout_next") },
         { QStringLiteral("command"), QStringLiteral("command_layout_next") },
     };
@@ -1297,27 +1342,24 @@ QList<QPair<QString, QString>> InputSettings::managedWayfireKeys()
 
 QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &systemIni)
 {
-    // Собираем последние значения управляемых ключей из старого файла
+    // Собираем последние значения ключей из старого файла
     // (Wayfire читает последнюю секцию/ключ, поэтому побеждает последнее значение).
-    QHash<QString, QString> userValues;
-    QString section;
-    for (const QString &raw : userIni.split(QLatin1Char('\n'))) {
-        const QString line = stripIniLineEnding(raw).trimmed();
-        if (line.isEmpty() || line.startsWith(QLatin1Char('#')) || line.startsWith(QLatin1Char(';')))
-            continue;
-        if (QString parsedSection; parseIniHeaderLine(line, &parsedSection)) {
-            section = parsedSection;
-            continue;
-        }
-        const int eq = line.indexOf(QLatin1Char('='));
-        if (eq <= 0) continue;
-        const QString key = line.left(eq).trimmed().toLower();
-        QString value = line.mid(eq + 1);
-        const int comment = iniCommentStart(value);
-        if (comment >= 0) value = value.left(comment);
-        value = value.trimmed();
-        userValues.insert(section + QLatin1Char('\x1f') + key, value);
-    }
+    QStringList userOrder;
+    QHash<QString, IniValue> userValues = parseIniValues(userIni, &userOrder);
+    const QHash<QString, IniValue> systemValues = parseIniValues(systemIni);
+    QSet<QString> systemKeys;
+    systemKeys.reserve(systemValues.size());
+    for (auto it = systemValues.cbegin(); it != systemValues.cend(); ++it)
+        systemKeys.insert(it.key());
+
+    const auto valueOf = [&userValues](const QString &section, const QString &key) {
+        return userValues.value(section + QLatin1Char('\x1f') + key.toLower()).value;
+    };
+    const auto setValue = [&userValues](const QString &section, const QString &key,
+                                        const QString &value) {
+        userValues.insert(section + QLatin1Char('\x1f') + key.toLower(),
+                          IniValue{ section, key, value });
+    };
 
     // Раскладка: файлы до версии 3 могли держать grp:win_space_toggle в xkb_options.
     // Теперь Super+Space — это биндинг [command] (IPC), и вместе с XKB-опцией
@@ -1325,7 +1367,7 @@ QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &s
     // пользователем сочетания так же, как это делает InputSettings при записи.
     const QString xkbKey = QStringLiteral("input") + QLatin1Char('\x1f') + QStringLiteral("xkb_options");
     if (userValues.contains(xkbKey)) {
-        const QString oldOptions = userValues.value(xkbKey);
+        const QString oldOptions = valueOf(QStringLiteral("input"), QStringLiteral("xkb_options"));
         const QString shortcutId = shortcutFromGrpOptions(oldOptions);
         QStringList kept;
         for (const QString &part : oldOptions.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
@@ -1334,28 +1376,87 @@ QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &s
         }
         const QString grp = wayfireXkbGrpOptions(shortcutId);
         if (!grp.isEmpty()) kept.append(grp);
-        userValues.insert(xkbKey, kept.join(QLatin1Char(',')));
-        userValues.insert(QStringLiteral("command") + QLatin1Char('\x1f') + QStringLiteral("binding_layout_next"),
-                          shortcutUsesWinSpace(shortcutId) ? QStringLiteral("<super> KEY_SPACE")
-                                                           : QStringLiteral("none"));
+        setValue(QStringLiteral("input"), QStringLiteral("xkb_options"), kept.join(QLatin1Char(',')));
+        setValue(QStringLiteral("command"), QStringLiteral("binding_layout_next"),
+                 shortcutUsesWinSpace(shortcutId) ? QStringLiteral("<super> KEY_SPACE")
+                                                  : QStringLiteral("none"));
     }
 
-    // Переносим только управляемые ключи, сохраняя новый системный шаблон.
+    // Управляемые ключи берём у пользователя. Всё остальное — из нового шаблона.
     const auto managed = managedWayfireKeys();
-    QHash<QString, QList<QPair<QString, QString>>> updatesBySection;
+    QSet<QString> managedKeys;
+    QMap<QString, QList<QPair<QString, QString>>> updatesBySection;
     for (const auto &entry : managed) {
         const QString sectionLower = entry.first.toLower();
         const QString fullKey = sectionLower + QLatin1Char('\x1f') + entry.second.toLower();
-        if (userValues.contains(fullKey))
-            updatesBySection[sectionLower].append({ entry.second, userValues.value(fullKey) });
+        managedKeys.insert(fullKey);
+        if (userValues.contains(fullKey)) {
+            updatesBySection[sectionLower].append(
+                { entry.second, userValues.value(fullKey).value });
+        }
     }
 
     QString out = systemIni;
-    for (const auto &entry : managed) {
-        const QString sectionLower = entry.first.toLower();
-        if (!updatesBySection.contains(sectionLower)) continue;
-        out = updateWayfireIniSection(out, entry.first, updatesBySection.take(sectionLower));
+    for (auto it = updatesBySection.cbegin(); it != updatesBySection.cend(); ++it)
+        out = updateWayfireIniSection(out, it.key(), it.value());
+
+    // Особый случай [core] plugins: новый набор плагинов объединяем с теми,
+    // которые пользователь добавил сам, чтобы сторонние плагины не пропали.
+    const QString pluginsKey = QStringLiteral("core") + QLatin1Char('\x1f') + QStringLiteral("plugins");
+    QStringList plugins = systemValues.value(pluginsKey).value.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    const QStringList userPlugins = userValues.value(pluginsKey).value.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    for (const QString &plugin : userPlugins) {
+        if (!plugins.contains(plugin, Qt::CaseInsensitive)) plugins.append(plugin);
     }
+    if (!plugins.isEmpty() || userValues.contains(pluginsKey)) {
+        out = updateWayfireIniSection(out, QStringLiteral("core"), {
+            { QStringLiteral("plugins"), plugins.join(QLatin1Char(' ')) }
+        });
+    }
+
+    // Реализация [animate] выводится из выбранного пользователем режима, а не
+    // копируется из старого файла: иначе новые matcher/duration не применялись бы.
+    const QString animationMode = parseWayfireIniText(userIni).windowAnimations;
+    out = updateWayfireIniSection(out, QStringLiteral("animate"),
+                                  wayfireAnimationUpdates(animationMode));
+
+    // Всё, чего нет в новом шаблоне, считаем пользовательским: незнакомые
+    // секции, дополнительные биндинги [command], записи [autostart] и т. п.
+    // Ключи, которые есть в шаблоне, остаются шаблонными (кроме управляемых).
+    const QSet<QString> implementationAnimateKeys = {
+        QStringLiteral("enabled_for"),
+        QStringLiteral("duration"),
+        QStringLiteral("fade_enabled_for"),
+        QStringLiteral("fade_duration"),
+        QStringLiteral("zoom_enabled_for"),
+        QStringLiteral("zoom_duration"),
+        QStringLiteral("fire_enabled_for"),
+    };
+    QMap<QString, QList<QPair<QString, QString>>> carries;
+    for (const QString &fullKey : std::as_const(userOrder)) {
+        if (systemKeys.contains(fullKey) || managedKeys.contains(fullKey)
+            || fullKey == pluginsKey)
+            continue;
+        const IniValue value = userValues.value(fullKey);
+        if (value.section.isEmpty() || value.key.isEmpty()) continue;
+        if (value.section == QLatin1String("animate")
+            && implementationAnimateKeys.contains(value.key.toLower()))
+            continue;
+        carries[value.section].append({ value.key, value.value });
+    }
+    for (auto it = carries.cbegin(); it != carries.cend(); ++it)
+        out = updateWayfireIniSection(out, it.key(), it.value());
+
+    // Диагностика: какие ключи остались шаблонными (пользователь их не задавал
+    // или это управляемые ключи, которых у него не было).
+    QStringList fromTemplate;
+    for (const QString &fullKey : systemKeys) {
+        if (managedKeys.contains(fullKey) && userValues.contains(fullKey)) continue;
+        fromTemplate.append(QString(fullKey).replace(QLatin1Char('\x1f'), QLatin1Char('/')));
+    }
+    fromTemplate.sort();
+    qInfo().noquote() << "tessera: wayfire.ini migration: keys taken from template:"
+                      << fromTemplate.join(QStringLiteral(", "));
     return out;
 }
 

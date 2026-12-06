@@ -2,9 +2,12 @@ import QtQuick
 import QtQuick.Window
 import Tessera
 import Tessera.Core
+import "controls"
 
 // Всплывающее уведомление в стиле Windows 8: справа сверху, акцентная полоса,
-// иконка, заголовок, текст, автоскрытие через 6 с, клик — действие по умолчанию.
+// иконка, заголовок, текст, кнопки действий, автоскрытие через 6 с.
+// Клик по тосту выполняет действие по умолчанию; если его нет, но есть
+// действие «open» (съёмный диск), выполняется оно.
 Window {
     id: toastWin
     property real uiScale: 1
@@ -13,6 +16,15 @@ Window {
 
     readonly property var toast: previewToast !== null ? previewToast : Notifications.currentToast
     readonly property bool hasToast: !!toast && (toast.id || 0) > 0
+    readonly property var actionItems: (toast && toast.actions) ? toast.actions : []
+    readonly property string clickActionKey: {
+        if (!toast) return "default"
+        if (toast.hasDefaultAction) return "default"
+        for (let i = 0; i < actionItems.length; ++i) {
+            if (String(actionItems[i].key || "") === "open") return "open"
+        }
+        return "default"
+    }
     readonly property string iconSource: {
         if (!toast || !toast.appIcon) return ""
         const ic = String(toast.appIcon)
@@ -87,7 +99,7 @@ Window {
             cursorShape: Qt.PointingHandCursor
             onClicked: {
                 if (toastWin.hasToast && toastWin.previewToast === null)
-                    Notifications.invokeAction(toastWin.toast.id, "default")
+                    Notifications.invokeAction(toastWin.toast.id, toastWin.clickActionKey)
             }
         }
 
@@ -163,6 +175,30 @@ Window {
                     font.family: Theme.font
                     font.pixelSize: Math.round(13 * toastWin.uiScale)
                     elide: Text.ElideRight
+                }
+
+                // Действия уведомления (Desktop Notifications actions). Кнопки
+                // универсальны: работают для дисков, мессенджеров и любых
+                // приложений, которые передали actions в Notify().
+                Flow {
+                    width: parent.width
+                    spacing: Math.round(8 * toastWin.uiScale)
+                    visible: toastWin.actionItems.length > 0
+
+                    Repeater {
+                        model: toastWin.actionItems
+
+                        delegate: MetroButton {
+                            required property var modelData
+                            uiScale: toastWin.uiScale
+                            text: String(modelData.label || modelData.key || "")
+                            onClicked: {
+                                if (toastWin.previewToast === null && toastWin.hasToast && toastWin.toast)
+                                    Notifications.invokeAction(toastWin.toast.id,
+                                                               String(modelData.key || ""))
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -44,6 +44,15 @@ public:
                               const QString &objectPath = QString());
     static QString notificationSummary(const QString &label);
     static QString deviceBaseName(const QVariant &device);
+    // UDisks2.Error.AlreadyMounted / NotMounted: перед ошибкой стоит
+    // перечитать MountPoints — диск мог смонтироваться/размонтироваться
+    // параллельно (например, из другого приложения).
+    static bool isMountRetryError(const QString &errorName);
+    // Чистое обновление записи диска по PropertiesChanged для
+    // org.freedesktop.UDisks2.Filesystem/Block.
+    static QVariantMap applyPropertiesChange(const QVariantMap &entry,
+                                             const QString &interfaceName,
+                                             const QVariantMap &changedProperties);
 
 signals:
     void changed();
@@ -51,10 +60,14 @@ signals:
 private slots:
     void onInterfacesAdded(const QDBusMessage &message);
     void onInterfacesRemoved(const QDBusMessage &message);
+    void onPropertiesChanged(const QDBusMessage &message);
 
 private:
     void subscribe();
     void refresh();
+    void subscribeProperties(const QString &objectPath);
+    void unsubscribeProperties(const QString &objectPath);
+    void clearPropertySubscriptions();
     void handleObject(const QString &objectPath, const QVariantMap &interfaces, bool notifyInsert);
     void queryDrive(const QString &objectPath,
                     const QVariantMap &blockProperties,
@@ -67,6 +80,8 @@ private:
                    const QVariantMap &driveProperties,
                    bool notifyInsert);
     void notifyInserted(const QString &objectPath, const QString &label);
+    void retryMountWithCurrentMountPoint(const QString &objectPath,
+                                         const QString &originalError);
     void rebuildDevices();
     void showError(const QString &summary, const QString &body);
 
@@ -78,6 +93,7 @@ private:
     QMap<QString, QVariantMap> m_entries; // object path -> данные диска
     QSet<QString> m_notified;
     QSet<QString> m_querying;
+    QSet<QString> m_propertySubscriptions; // object path -> PropertiesChanged
     QMap<uint, QString> m_pendingActions; // id уведомления -> object path
     QVariantList m_devices;
 };
