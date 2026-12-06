@@ -341,7 +341,9 @@ void QuickSettings::setBluetooth(bool on)
 void QuickSettings::stepVolume(double delta)
 {
     if (!have(QStringLiteral("wpctl")) || !std::isfinite(delta)) return;
-    if (m_hasVolume) {
+    const bool burst = m_volStepClock.isValid() && m_volStepClock.elapsed() < 1500;
+    m_volStepClock.restart();
+    if (m_hasVolume && burst) {
         m_volumeRaw = clampVolumeStep(m_volumeRaw, delta);
         emit changed();
         m_volWanted = m_volumeRaw;
@@ -418,7 +420,9 @@ void QuickSettings::toggleMicMuteCommand()
 void QuickSettings::stepBrightness(double delta)
 {
     if (!have(QStringLiteral("brightnessctl")) || !std::isfinite(delta)) return;
-    if (m_hasBrightness) {
+    const bool burst = m_briStepClock.isValid() && m_briStepClock.elapsed() < 1500;
+    m_briStepClock.restart();
+    if (m_hasBrightness && burst) {
         m_brightness = clampBrightnessStep(m_brightness, delta);
         emit changed();
         m_briWanted = m_brightness;

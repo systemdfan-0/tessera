@@ -2,6 +2,7 @@
 #include <QObject>
 #include <QString>
 #include <QTimer>
+#include <QElapsedTimer>
 #include <QtQml/qqmlregistration.h>
 #include <functional>
 #include "singleton.h"
@@ -109,6 +110,10 @@ private:
     // а повторы за время чтения складываем в один шаг.
     bool m_volStepReading = false;
     double m_volStepPending = 0;
+    // Кэш значения годится только внутри серии нажатий: громкость и яркость
+    // могли поменять в другом месте, пока панель быстрых настроек закрыта.
+    QElapsedTimer m_volStepClock;
+    QElapsedTimer m_briStepClock;
     bool m_briBusy = false, m_briPending = false;
     double m_briWanted = 0;
     bool m_briStepReading = false;
