@@ -98,6 +98,32 @@ int main(int argc, char **argv)
     CHECK(n->unreadCount() == 0);
     CHECK(n->items().size() == Notifications::MaxHistory);
 
+    // Модель действий: уведомление диска отдаёт кнопки open/ignore, а вызов
+    // действия из QML помечает уведомление прочитанным и закрывает тост.
+    const uint driveId = n->receiveNotification(
+        QStringLiteral("Tessera"), 0, QStringLiteral("drive-removable-media"),
+        QStringLiteral("Подключён диск USB"), QStringLiteral("Открыть или игнорировать"),
+        { QStringLiteral("open"), QStringLiteral("Открыть"),
+          QStringLiteral("ignore"), QStringLiteral("Игнорировать") }, {}, 0);
+    CHECK(driveId > 0);
+    CHECK(n->unreadCount() == 1);
+    CHECK(n->currentToast().value(QStringLiteral("id")).toUInt() == driveId);
+    const QVariantList driveActions = n->currentToast().value(QStringLiteral("actions")).toList();
+    CHECK(driveActions.size() == 2);
+    CHECK(driveActions.at(0).toMap().value(QStringLiteral("key")) == QStringLiteral("open"));
+    CHECK(driveActions.at(0).toMap().value(QStringLiteral("label")) == QStringLiteral("Открыть"));
+    CHECK(driveActions.at(1).toMap().value(QStringLiteral("key")) == QStringLiteral("ignore"));
+    CHECK(driveActions.at(1).toMap().value(QStringLiteral("label")) == QStringLiteral("Игнорировать"));
+
+    invokedId = 0;
+    invokedKey.clear();
+    n->invokeAction(driveId, QStringLiteral("open"));
+    CHECK(invokedId == driveId);
+    CHECK(invokedKey == QStringLiteral("open"));
+    CHECK(n->unreadCount() == 0);
+    CHECK(n->currentToast().isEmpty());
+    n->dismiss(driveId);
+
     // Истечение и удаление
     const uint id2 = n->receiveNotification(QStringLiteral("System"), 0, QString(),
                                             QStringLiteral("Диск"), QStringLiteral("Смонтирован"), {}, {}, -1);

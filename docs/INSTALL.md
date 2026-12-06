@@ -16,13 +16,15 @@ sudo pacman -S --needed base-devel git wayfire labwc layer-shell-qt
 Необязательно, но с ними работает больше плиток и клавиш:
 
 ```bash
-sudo pacman -S --needed pacman-contrib brightnessctl playerctl swaybg
+sudo pacman -S --needed pacman-contrib brightnessctl playerctl swaybg \
+  sway-audio-idle-inhibit
 ```
 
 - `pacman-contrib` — плитка «Обновления системы»;
 - `brightnessctl` — яркость в быстрых настройках и клавишах;
 - `playerctl` — клавиша «пауза»;
-- `swaybg` — запасные обои рабочего стола.
+- `swaybg` — запасные обои рабочего стола;
+- `sway-audio-idle-inhibit` — не гасить экран, пока через MPRIS играет музыка или видео.
 
 Интеграция с сеансом (порталы, polkit, блокировка, съёмные диски) тоже
 необязательна, но без неё часть системных диалогов и горячих сценариев
@@ -38,6 +40,19 @@ sudo pacman -S --needed xdg-desktop-portal xdg-desktop-portal-gtk \
 - `lxqt-policykit` — запрос пароля для действий через polkit (первым запускается `tessera-session-services`, если агент ещё не работает);
 - `swayidle`, `swaylock` — блокировка экрана через 10 минут бездействия и перед сном; экран гаснет через 5 минут силами Wayfire;
 - `udisks2` — уведомление «Подключён диск …» с действиями «Открыть» и «Игнорировать».
+
+#### Бездействие и видео
+
+Полноэкранное видео не гасит экран благодаря `disable_on_fullscreen` в
+`[idle]` Wayfire. Оконные приложения (браузер, видеоплеер, звонок) продлевают
+сеанс через Wayland-протокол `zwp_idle_inhibit_manager_v1`: его учитывает и
+idle-плагин Wayfire (гашение через 5 минут), и `swayidle` (блокировка через
+10 минут). `xdg-desktop-portal-gtk` в Tessera выбран как backend `Inhibit`:
+вне GNOME он вызывает `org.freedesktop.ScreenSaver`, а `tessera-shell`
+превращает такие запросы в Wayland-idle-ингибиторы. Для старых приложений,
+которые звонят в `org.freedesktop.ScreenSaver` напрямую, работает тот же
+сервис. Если установлен `sway-audio-idle-inhibit`, экран не гаснет и во время
+воспроизведения звука.
 
 ## 2. Сборка и установка
 
@@ -86,16 +101,20 @@ makepkg -si
 
 #### Версии пользовательского wayfire.ini (для разработчиков)
 
-Системный шаблон `wayfire.ini` начинается с маркера `# tessera-config-version = 3`.
+Системный шаблон `wayfire.ini` начинается с маркера `# tessera-config-version = 6`.
 Перед запуском Wayfire `tessera-session` вызывает
 `tessera-shell --migrate-wayfire-config <user-ini> <system-ini>`:
 
 - пользовательского файла нет — он копируется из системного шаблона;
 - версия пользовательского файла меньше системной (маркера нет — считается 0) —
-  старый файл сохраняется в `wayfire.ini.bak-<старая версия>`, из шаблона
-  собирается новый, а значения пользовательских ключей (`[input]`,
-  `[decoration] ignore_views`, `[animate]`, `[command] layout-next`) переносятся
-  из старого файла;
+  старый файл сохраняется в `wayfire.ini.bak-<старая версия>`, за основу
+  берётся новый шаблон, а затем переносятся пользовательские настройки:
+  управляемые ключи (`[input]`, `[decoration] ignore_views`, режим `[animate]`,
+  биндинги раскладки) и **все ключи/секции, которых нет в новом шаблоне**
+  (свои `[command]`, записи `[autostart]`, сторонние секции). Для `[core]`
+  `plugins` наборы объединяются, поэтому добавленные плагины не пропадают.
+  Служебные matcher/duration в `[animate]` пересобираются из выбранного режима
+  анимаций, а не копируются из старого файла;
 - версии равны — файл не трогается; нерабочий файл сохраняется в `.broken`.
 
 Поэтому **при любом изменении `data/session/wayfire/wayfire.ini` увеличивайте

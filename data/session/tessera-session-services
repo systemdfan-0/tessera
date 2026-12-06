@@ -84,6 +84,10 @@ fi
 #    idle самого Wayfire ([idle] dpms_timeout в wayfire.ini). swayidle держит
 #    блокировку через 10 минут и перед засыпанием. Для labwc, если есть wlopm,
 #    дополнительно гасим экран через 5 минут.
+#    Приложения останавливают таймеры через zwp_idle_inhibit_manager_v1:
+#    Wayfire учитывает ингибиторы в idle-плагине, swayidle — через
+#    ext-idle-notify. Полноэкранное видео дополнительно страхует
+#    disable_on_fullscreen в [idle].
 IDLE_ENABLED="${TESSERA_IDLE_ENABLED:-1}"
 case "$IDLE_ENABLED" in
     0|false|no|off) IDLE_ENABLED=0 ;;
@@ -121,6 +125,20 @@ if [ "$IDLE_ENABLED" -eq 1 ] && command -v swayidle >/dev/null 2>&1 &&
                 timeout "$((LOCK_MINUTES * 60))" "$LOCK_CMD" \
                 lock "$LOCK_CMD" \
                 before-sleep "$LOCK_CMD" >/dev/null 2>&1 &
+        fi
+    fi
+fi
+
+# 5. Необязательно: не гасить экран, пока играет звук. Утилита создаёт
+#    idle-ингибитор через zwp_idle_inhibit_manager_v1, поэтому работает и с
+#    Wayfire, и с labwc. Ограничение — MPRIS от плееров (браузер, mpv и т. п.);
+#    при её отсутствии всё работает как раньше.
+if [ "$IDLE_ENABLED" -eq 1 ] && command -v sway-audio-idle-inhibit >/dev/null 2>&1; then
+    if ! process_running "sway-audio-idle-inhibit"; then
+        if command -v setsid >/dev/null 2>&1; then
+            setsid sway-audio-idle-inhibit >/dev/null 2>&1 &
+        else
+            sway-audio-idle-inhibit >/dev/null 2>&1 &
         fi
     fi
 fi

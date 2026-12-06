@@ -315,7 +315,7 @@ void Notifications::expireToast(uint id)
 
 void Notifications::invokeAction(uint id, const QString &actionKey)
 {
-    const int idx = indexOfId(id);
+    int idx = indexOfId(id);
     if (idx < 0) return;
 
     const QString key = actionKey.isEmpty() ? QStringLiteral("default") : actionKey;
@@ -330,6 +330,11 @@ void Notifications::invokeAction(uint id, const QString &actionKey)
     if (hasKey) {
         if (m_adaptor) emit m_adaptor->ActionInvoked(id, key);
         emit actionInvoked(id, key);
+
+        // Обработчик действия (например, Drives для «Игнорировать») мог
+        // закрыть уведомление. Не обращаемся к устаревшему индексу.
+        idx = indexOfId(id);
+        if (idx < 0) return;
     }
 
     m_entries[idx].read = true;

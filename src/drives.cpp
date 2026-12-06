@@ -10,6 +10,7 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusServiceWatcher>
+#include <QDBusVariant>
 #include <QDir>
 #include <QFileInfo>
 #include <algorithm>
@@ -61,6 +62,29 @@ QVariantMap readInterfaces(const QVariant &value)
     return readInterfacesArgument(value.value<QDBusArgument>());
 }
 
+QVariantMap readChangedProperties(const QVariant &value)
+{
+    if (value.metaType() == QMetaType::fromType<QVariantMap>())
+        return value.toMap();
+
+    if (value.metaType() == QMetaType::fromType<QDBusArgument>()) {
+        QVariantMap properties;
+        const QDBusArgument argument = value.value<QDBusArgument>();
+        argument.beginMap();
+        while (!argument.atEnd()) {
+            argument.beginMapEntry();
+            QString key;
+            QVariant property;
+            argument >> key >> property;
+            argument.endMapEntry();
+            properties.insert(key, property);
+        }
+        argument.endMap();
+        return properties;
+    }
+    return {};
+}
+
 } // namespace
 
 Drives::Drives(QObject *parent)
@@ -71,6 +95,8 @@ Drives::Drives(QObject *parent)
         if (!m_pendingActions.contains(id)) return;
         const QString objectPath = m_pendingActions.take(id);
         if (key == QLatin1String("open")) open(objectPath);
+        else if (key == QLatin1String("ignore"))
+            Notifications::instance()->dismiss(id);
     });
     connect(notifications, &Notifications::notificationClosed, this, [this](uint id, uint) {
         m_pendingActions.remove(id);
@@ -94,6 +120,7 @@ bool Drives::start()
                 if (newOwner.isEmpty()) {
                     m_subscribed = false;
                     m_querying.clear();
+                    clearPropertySubscriptions();
                     m_available = false;
                     emit changed();
                     return;
@@ -126,6 +153,35 @@ void Drives::subscribe()
     m_available = true;
     emit changed();
     refresh();
+}
+
+void Drives::subscribeProperties(const QString &objectPath)
+{
+    if (objectPath.isEmpty() || m_propertySubscriptions.contains(objectPath)) return;
+
+    const bool connected = QDBusConnection::systemBus().connect(
+        QString::fromLatin1(kUdisksService), objectPath, QString::fromLatin1(kPropertiesIface),
+        QStringLiteral("PropertiesChanged"), this, SLOT(onPropertiesChanged(QDBusMessage)));
+    if (connected) m_propertySubscriptions.insert(objectPath);
+}
+
+void Drives::unsubscribeProperties(const QString &objectPath)
+{
+    if (!m_propertySubscriptions.remove(objectPath)) return;
+    QDBusConnection::systemBus().disconnect(
+        QString::fromLatin1(kUdisksService), objectPath, QString::fromLatin1(kPropertiesIface),
+        QStringLiteral("PropertiesChanged"), this, SLOT(onPropertiesChanged(QDBusMessage)));
+}
+
+void Drives::clearPropertySubscriptions()
+{
+    const QSet<QString> paths = m_propertySubscriptions;
+    m_propertySubscriptions.clear();
+    for (const QString &path : paths) {
+        QDBusConnection::systemBus().disconnect(
+            QString::fromLatin1(kUdisksService), path, QString::fromLatin1(kPropertiesIface),
+            QStringLiteral("PropertiesChanged"), this, SLOT(onPropertiesChanged(QDBusMessage)));
+    }
 }
 
 void Drives::refresh()
@@ -220,6 +276,7 @@ void Drives::addDevice(const QString &objectPath,
     entry.insert(QStringLiteral("size"), blockProperties.value(QStringLiteral("Size")));
     entry.insert(QStringLiteral("id"), stringValue(blockProperties.value(QStringLiteral("Id"))));
     m_entries.insert(objectPath, entry);
+    subscribeProperties(objectPath);
     rebuildDevices();
 
     if (!m_notified.contains(objectPath)) {
@@ -262,6 +319,10 @@ void Drives::open(const QString &objectPath)
         QDBusPendingReply<QString> reply = *watcher;
         watcher->deleteLater();
         if (reply.isError()) {
+            if (isMountRetryError(reply.error().name())) {
+                retryMountWithCurrentMountPoint(objectPath, reply.error().message());
+                return;
+            }
             showError(QStringLiteral("Не удалось подключить диск"), reply.error().message());
             return;
         }
@@ -276,6 +337,39 @@ void Drives::open(const QString &objectPath)
         }
         if (!mountPoint.isEmpty()) Launcher::instance()->openPath(mountPoint);
     });
+}
+
+void Drives::retryMountWithCurrentMountPoint(const QString &objectPath,
+                                             const QString &originalError)
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(
+        QString::fromLatin1(kUdisksService), objectPath,
+        QString::fromLatin1(kPropertiesIface), QStringLiteral("Get"));
+    message << QString::fromLatin1(kFilesystemIface) << QStringLiteral("MountPoints");
+
+    auto *watcher = new QDBusPendingCallWatcher(
+        QDBusConnection::systemBus().asyncCall(message, 5000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this,
+            [this, watcher, objectPath, originalError]() {
+                const QDBusPendingReply<QDBusVariant> reply = *watcher;
+                watcher->deleteLater();
+
+                const QString mountPoint = reply.isError()
+                    ? QString() : firstMountPoint(reply.value().variant());
+                if (mountPoint.isEmpty()) {
+                    showError(QStringLiteral("Не удалось подключить диск"), originalError);
+                    return;
+                }
+
+                if (m_entries.contains(objectPath)) {
+                    QVariantMap entry = m_entries.value(objectPath);
+                    entry.insert(QStringLiteral("mountPoint"), mountPoint);
+                    entry.insert(QStringLiteral("mountPoints"), QStringList{ mountPoint });
+                    m_entries.insert(objectPath, entry);
+                    rebuildDevices();
+                }
+                Launcher::instance()->openPath(mountPoint);
+            });
 }
 
 void Drives::unmount(const QString &objectPath)
@@ -331,6 +425,7 @@ void Drives::eject(const QString &objectPath)
             showError(QStringLiteral("Не удалось извлечь диск"), reply.error().message());
             return;
         }
+        unsubscribeProperties(objectPath);
         m_entries.remove(objectPath);
         m_notified.remove(objectPath);
         rebuildDevices();
@@ -352,8 +447,32 @@ void Drives::onInterfacesRemoved(const QDBusMessage &message)
     const QStringList interfaces = message.arguments().at(1).toStringList();
     if (!interfaces.contains(QString::fromLatin1(kFilesystemIface))) return;
 
+    unsubscribeProperties(objectPath);
     m_entries.remove(objectPath);
     m_notified.remove(objectPath);
+    rebuildDevices();
+}
+
+void Drives::onPropertiesChanged(const QDBusMessage &message)
+{
+    if (message.arguments().size() < 2) return;
+
+    const QString interfaceName = message.arguments().at(0).toString();
+    if (interfaceName != QLatin1String(kFilesystemIface)
+        && interfaceName != QLatin1String(kBlockIface))
+        return;
+
+    const QString objectPath = message.path();
+    if (!m_entries.contains(objectPath)) return;
+
+    const QVariantMap changed = readChangedProperties(message.arguments().at(1));
+    if (changed.isEmpty()) return;
+
+    const QVariantMap before = m_entries.value(objectPath);
+    const QVariantMap after = applyPropertiesChange(before, interfaceName, changed);
+    if (after == before) return;
+
+    m_entries.insert(objectPath, after);
     rebuildDevices();
 }
 
@@ -464,4 +583,44 @@ QString Drives::deviceBaseName(const QVariant &device)
 {
     const QString path = stringValue(device).trimmed();
     return path.isEmpty() ? QString() : QFileInfo(path).fileName();
+}
+
+bool Drives::isMountRetryError(const QString &errorName)
+{
+    const QString name = errorName.trimmed().toLower();
+    return name.endsWith(QLatin1String("alreadymounted"))
+        || name.endsWith(QLatin1String("notmounted"));
+}
+
+QVariantMap Drives::applyPropertiesChange(const QVariantMap &entry,
+                                          const QString &interfaceName,
+                                          const QVariantMap &changedProperties)
+{
+    QVariantMap updated = entry;
+
+    if (interfaceName == QLatin1String(kFilesystemIface)) {
+        if (changedProperties.contains(QStringLiteral("MountPoints"))) {
+            const QString mountPoint =
+                firstMountPoint(changedProperties.value(QStringLiteral("MountPoints")));
+            updated.insert(QStringLiteral("mountPoint"), mountPoint);
+            updated.insert(QStringLiteral("mountPoints"),
+                           mountPoint.isEmpty() ? QStringList{} : QStringList{ mountPoint });
+        }
+    } else if (interfaceName == QLatin1String(kBlockIface)) {
+        if (changedProperties.contains(QStringLiteral("Size")))
+            updated.insert(QStringLiteral("size"), changedProperties.value(QStringLiteral("Size")));
+        if (changedProperties.contains(QStringLiteral("Id")))
+            updated.insert(QStringLiteral("id"),
+                           stringValue(changedProperties.value(QStringLiteral("Id"))));
+        if (changedProperties.contains(QStringLiteral("IdLabel"))) {
+            QVariantMap block;
+            block.insert(QStringLiteral("IdLabel"),
+                         changedProperties.value(QStringLiteral("IdLabel")));
+            block.insert(QStringLiteral("Device"), entry.value(QStringLiteral("device")));
+            updated.insert(QStringLiteral("label"),
+                           driveLabel(block, entry.value(QStringLiteral("path")).toString()));
+        }
+    }
+
+    return updated;
 }
