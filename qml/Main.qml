@@ -25,7 +25,9 @@ Window {
     property string pcSettingsCategory: "personalization"
     property string pcSettingsReveal: ""
     property var groups: []
-    readonly property real scale: Math.max(0.7, Math.min(1.6, height / 1080))
+    // Масштаб интерфейса: логическая плотность экрана (масштаб вывода уже учтён
+    // Qt) и высота окна; Store.settings.uiScale — ручной выбор в «Экране».
+    readonly property real scale: Shell.uiScale(Screen.pixelDensity * 25.4, height, Store.settings.uiScale || "auto")
 
     Behavior on color { ColorAnimation { duration: 400 } }
     onViewChanged: if (view === "apps") sounds.play("apps")

@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QtQml/qqmlregistration.h>
 #include "singleton.h"
+#include "uiscale.h"
 
 // Один экземпляр оболочки. Повторный запуск `tessera-shell` (например, по клавише Super) показывает или прячет Пуск.
 class Shell : public QObject
@@ -30,6 +31,12 @@ public:
     Q_INVOKABLE void openPcSettings() { emit pcSettingsRequested(QString()); }
     Q_INVOKABLE void openCharms() { emit charmsRequested(); }
     Q_INVOKABLE void quit();
+    // Масштаб интерфейса для экрана: logicalDpi = Screen.pixelDensity * 25.4,
+    // logicalHeight — высота окна; setting — Store.settings.uiScale ("auto"/"110").
+    Q_INVOKABLE qreal uiScale(qreal logicalDpi, qreal logicalHeight, const QString &setting) const
+    { return UiScale::resolve(setting, logicalDpi, logicalHeight); }
+    Q_INVOKABLE qreal autoUiScale(qreal logicalDpi, qreal logicalHeight) const
+    { return UiScale::automatic(logicalDpi, logicalHeight); }
 
 signals:
     void toggleRequested();

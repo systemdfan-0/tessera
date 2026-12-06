@@ -44,7 +44,7 @@ qt_add_executable(tessera
     src/store.cpp src/store.h
     src/sysinfo.cpp src/sysinfo.h
     src/media.cpp src/media.h
-    src/shell.cpp src/shell.h
+    src/shell.cpp src/shell.h src/uiscale.h
     src/livedata.cpp src/livedata.h
     src/pixelart.cpp src/pixelart.h
     src/updates.cpp src/updates.h
@@ -260,6 +260,10 @@ if(BUILD_TESTING)
     add_executable(snap-logic-test tests/snap_logic_test.cpp)
     target_include_directories(snap-logic-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/plugins/tessera-snap)
     add_test(NAME snap-logic COMMAND snap-logic-test)
+    add_executable(uiscale-test tests/uiscale_test.cpp src/uiscale.h)
+    target_include_directories(uiscale-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(uiscale-test PRIVATE Qt6::Core)
+    add_test(NAME uiscale COMMAND uiscale-test)
     add_test(NAME tessera-screenshot COMMAND tessera --screenshot ${CMAKE_CURRENT_BINARY_DIR}/smoke.png --size 1280x720 --delay 800)
     add_test(NAME tessera-pcsettings COMMAND tessera --screenshot ${CMAKE_CURRENT_BINARY_DIR}/pcsettings.png --view pcsettings --size 1280x720 --delay 800)
     add_executable(pixelart-test tests/pixelart_test.cpp src/pixelart.cpp src/pixelart.h)
