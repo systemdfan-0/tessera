@@ -12,6 +12,7 @@
 #include <QWindow>
 #include <QTimer>
 #include <QMouseEvent>
+#include <QWheelEvent>
 #include <QKeyEvent>
 
 #include "appmodel.h"
@@ -124,7 +125,7 @@ int main(int argc, char *argv[])
     QCommandLineOption delay("delay", "Пауза перед снимком, мс", "ms", "1800");
     QCommandLineOption view("view", "Экран при запуске: start, apps, settings, pcsettings[:категория], edit, glance, switcher, clipboard, quick, popover:<audio|wifi|bluetooth|calendar>", "name", "start");
     QCommandLineOption dry("dry-run", "Не запускать приложения, только писать в журнал");
-    QCommandLineOption actions("actions", "Для --screenshot: действия до снимка, например \"click:300,400;wait:400;rclick:300,400;drag:300,400,900,400;type:fir;key:esc\"", "list");
+    QCommandLineOption actions("actions", "Для --screenshot: действия до снимка, например \"click:300,400;wait:400;rclick:300,400;drag:300,400,900,400;wheel:800,400,0,-300;type:fir;key:esc\"", "list");
     cli.addOptions({ windowed, taskbarOpt, screenshot, size, delay, view, dry, actions });
     cli.process(app);
 
@@ -243,6 +244,11 @@ int main(int argc, char *argv[])
                     mouse(QEvent::MouseButtonRelease, p, b, Qt::NoButton);
                 } else if (kind == "move") {
                     mouse(QEvent::MouseMove, QPointF(n.value(0).toDouble(), n.value(1).toDouble()), Qt::NoButton, Qt::NoButton);
+                } else if (kind == "wheel") {
+                    const QPointF p(n.value(0).toDouble(), n.value(1).toDouble());
+                    QWheelEvent e(p, win->mapToGlobal(p), QPoint(), QPoint(n.value(2).toInt(), n.value(3).toInt()),
+                                  Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+                    QCoreApplication::sendEvent(win, &e);
                 } else if (kind == "press") {
                     const QPointF p(n.value(0).toDouble(), n.value(1).toDouble());
                     mouse(QEvent::MouseMove, p, Qt::NoButton, Qt::NoButton);
