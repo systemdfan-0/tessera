@@ -308,42 +308,7 @@ int main(int argc, char **argv)
     CHECK(mouseSaved.contains(QStringLiteral("touchpad_cursor_speed = -0.40")));
     CHECK(mouseSaved.contains(QStringLiteral("natural_scroll = false")));
 
-    // INI-редактор: хвостовой комментарий, заголовок с комментарием, последняя дублирующая секция
-    const QString commentIni = QStringLiteral(
-        "[input] # header comment\n"
-        "kb_repeat_delay = 400 # keep this comment\n");
-    const QString commentUpdated = InputSettings::updateWayfireIniSection(
-        commentIni, QStringLiteral("input"),
-        { { QStringLiteral("kb_repeat_delay"), QStringLiteral("250") } });
-    CHECK(commentUpdated.contains(QStringLiteral("[input] # header comment")));
-    CHECK(commentUpdated.contains(QStringLiteral("kb_repeat_delay = 250 # keep this comment")));
-    CHECK(commentUpdated.count(QStringLiteral("[input]")) == 1);
-
-    const QString duplicateIni = QStringLiteral(
-        "[input]\n"
-        "kb_repeat_delay = 400\n"
-        "[core]\n"
-        "plugins = animate\n"
-        "[input]\n"
-        "kb_repeat_delay = 500\n");
-    const QString duplicateUpdated = InputSettings::updateWayfireIniSection(
-        duplicateIni, QStringLiteral("input"),
-        { { QStringLiteral("kb_repeat_delay"), QStringLiteral("250") } });
-    CHECK(duplicateUpdated.contains(QStringLiteral("kb_repeat_delay = 400")));
-    CHECK(duplicateUpdated.contains(QStringLiteral("kb_repeat_delay = 250")));
-    CHECK(!duplicateUpdated.contains(QStringLiteral("kb_repeat_delay = 500")));
-
-    // CRLF и BOM сохраняются
-    const QString crlfIni = QStringLiteral("[input]\r\nkb_repeat_delay = 400\r\n");
-    const QString crlfUpdated = InputSettings::updateWayfireIniSection(
-        crlfIni, QStringLiteral("input"),
-        { { QStringLiteral("kb_repeat_delay"), QStringLiteral("250") } });
-    CHECK(crlfUpdated.contains(QStringLiteral("kb_repeat_delay = 250\r\n")));
-    const QString bomIni = QString(QChar(0xFEFF)) + QStringLiteral("[input]\nkb_repeat_delay = 400\n");
-    const QString bomUpdated = InputSettings::updateWayfireIniSection(
-        bomIni, QStringLiteral("input"),
-        { { QStringLiteral("kb_repeat_delay"), QStringLiteral("250") } });
-    CHECK(bomUpdated.startsWith(QChar(0xFEFF)));
+    // INI-редактор проверяется в tests/inifile_test.cpp
 
     // Восстановление пользовательского wayfire.ini только из системного шаблона
     QTemporaryDir wfDir;

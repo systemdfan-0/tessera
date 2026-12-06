@@ -1,4 +1,5 @@
 #include "inputsettings.h"
+#include "inifile.h"
 #include "toplevels.h"
 #include "wayfireipc.h"
 
@@ -55,138 +56,6 @@ bool defaultFileExists(const QString &path)
     return QFileInfo::exists(path);
 }
 
-QString readTextFile(const QString &path)
-{
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) return {};
-    return QString::fromUtf8(f.readAll());
-}
-
-// Читает файл как UTF-8 и сообщает, была ли кодировка корректной.
-// Повреждённый UTF-8 нельзя молча переписывать: байты превратятся в U+FFFD.
-bool readTextFileChecked(const QString &path, QString *text, bool *validUtf8 = nullptr)
-{
-    if (text) text->clear();
-    if (validUtf8) *validUtf8 = true;
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) return false;
-    const QByteArray bytes = f.readAll();
-    QStringDecoder decoder(QStringDecoder::Utf8);
-    const QString decoded = decoder.decode(bytes);
-    if (text) *text = decoded;
-    if (validUtf8) *validUtf8 = !decoder.hasError();
-    return true;
-}
-
-// QSaveFile пишет во временный файл в том же каталоге и переименовывает его.
-// Это атомарно и всё равно попадает под inotify Wayfire (IN_CREATE/IN_MOVED_TO в каталоге).
-bool writeTextFileAtomic(const QString &path, const QString &content, QString *error = nullptr)
-{
-    auto fail = [&](const QString &reason) {
-        if (error) *error = reason;
-        return false;
-    };
-    QFileInfo fi(path);
-    if (!fi.dir().mkpath(QStringLiteral(".")))
-        return fail(QStringLiteral("cannot create directory %1").arg(fi.dir().absolutePath()));
-
-    QSaveFile f(path);
-    if (!f.open(QIODevice::WriteOnly))
-        return fail(QStringLiteral("cannot open %1 for writing: %2").arg(path, f.errorString()));
-    const QByteArray bytes = content.toUtf8();
-    if (f.write(bytes) != bytes.size()) {
-        f.cancelWriting();
-        return fail(QStringLiteral("short write to %1: %2").arg(path, f.errorString()));
-    }
-    if (!f.commit())
-        return fail(QStringLiteral("cannot commit %1: %2").arg(path, f.errorString()));
-    return true;
-}
-
-// Старое имя используется в существующем коде; оставляем его как обёртку.
-bool writeTextFile(const QString &path, const QString &content)
-{
-    return writeTextFileAtomic(path, content);
-}
-
-bool parseBoolIni(const QString &raw, bool fallback)
-{
-    const QString v = raw.trimmed().toLower();
-    if (v == QLatin1String("true") || v == QLatin1String("yes") || v == QLatin1String("1"))
-        return true;
-    if (v == QLatin1String("false") || v == QLatin1String("no") || v == QLatin1String("0"))
-        return false;
-    return fallback;
-}
-
-// Разбирает заголовок вида "[section]" и "[section] # comment".
-// Возвращает имя секции в нижнем регистре.
-bool parseIniHeaderLine(const QString &line, QString *section)
-{
-    QString trimmed = line.trimmed();
-    if (trimmed.startsWith(QChar(0xFEFF)))
-        trimmed.remove(0, 1);
-    if (!trimmed.startsWith(QLatin1Char('[')))
-        return false;
-    const int close = trimmed.indexOf(QLatin1Char(']'));
-    if (close <= 1)
-        return false;
-    const QString rest = trimmed.mid(close + 1).trimmed();
-    if (!rest.isEmpty() && !rest.startsWith(QLatin1Char('#')) && !rest.startsWith(QLatin1Char(';')))
-        return false;
-    if (section) *section = trimmed.mid(1, close - 1).trimmed().toLower();
-    return true;
-}
-
-// Позиция начала комментария в строке INI с учётом кавычек и экранирования.
-// Комментарием считаются # или ; в начале строки или после пробела.
-int iniCommentStart(const QString &line)
-{
-    bool escaped = false;
-    bool inSingle = false;
-    bool inDouble = false;
-    for (int i = 0; i < line.size(); ++i) {
-        const QChar c = line.at(i);
-        if (escaped) {
-            escaped = false;
-            continue;
-        }
-        if (c == QLatin1Char('\\')) {
-            escaped = true;
-            continue;
-        }
-        if (c == QLatin1Char('\'') && !inDouble) {
-            inSingle = !inSingle;
-            continue;
-        }
-        if (c == QLatin1Char('"') && !inSingle) {
-            inDouble = !inDouble;
-            continue;
-        }
-        if (!inSingle && !inDouble && (c == QLatin1Char('#') || c == QLatin1Char(';'))
-            && (i == 0 || line.at(i - 1).isSpace())) {
-            return i;
-        }
-    }
-    return -1;
-}
-
-// Сохраняет «хвост» заменяемой строки: пробелы и комментарий после значения.
-QString iniLineSuffix(const QString &line)
-{
-    const int comment = iniCommentStart(line);
-    if (comment < 0) return {};
-    int start = comment;
-    while (start > 0 && (line.at(start - 1) == QLatin1Char(' ') || line.at(start - 1) == QLatin1Char('\t')))
-        --start;
-    return line.mid(start);
-}
-
-QString stripIniLineEnding(const QString &line)
-{
-    if (line.endsWith(QLatin1Char('\r'))) return line.chopped(1);
-    return line;
-}
 
 // PID композитора — владельца нашего Wayland-сокета (SO_PEERCRED).
 pid_t waylandCompositorPid()
@@ -273,60 +142,6 @@ QList<QPair<QString, QString>> wayfireAnimationUpdates(const QString &windowAnim
     };
 }
 
-struct IniValue {
-    QString section;         // имя в нижнем регистре — для поиска/сравнения
-    QString sectionOriginal; // как записано в файле, например output:eDP-1
-    QString key;
-    QString value;
-};
-
-// Последнее значение каждого ключа (Wayfire читает последнюю секцию/ключ).
-// order получает ключи в порядке первого появления — так перенос
-// пользовательских ключей остаётся предсказуемым.
-QHash<QString, IniValue> parseIniValues(const QString &ini, QStringList *order = nullptr)
-{
-    QHash<QString, IniValue> values;
-    QString section;
-    QString sectionOriginal;
-    for (const QString &raw : ini.split(QLatin1Char('\n'))) {
-        const QString line = stripIniLineEnding(raw).trimmed();
-        if (line.isEmpty() || line.startsWith(QLatin1Char('#'))
-            || line.startsWith(QLatin1Char(';')))
-            continue;
-        if (QString parsedSection; parseIniHeaderLine(line, &parsedSection)) {
-            section = parsedSection;
-            const int open = line.indexOf(QLatin1Char('['));
-            const int close = open >= 0 ? line.indexOf(QLatin1Char(']'), open + 1) : -1;
-            sectionOriginal = (open >= 0 && close > open)
-                ? line.mid(open + 1, close - open - 1).trimmed()
-                : line;
-            continue;
-        }
-        const int eq = line.indexOf(QLatin1Char('='));
-        if (eq <= 0 || section.isEmpty()) continue;
-        const QString key = line.left(eq).trimmed();
-        if (key.isEmpty()) continue;
-        QString value = line.mid(eq + 1);
-        const int comment = iniCommentStart(value);
-        if (comment >= 0) value = value.left(comment);
-        value = value.trimmed();
-
-        const QString fullKey = section + QLatin1Char('\x1f') + key.toLower();
-        if (order && !values.contains(fullKey)) order->append(fullKey);
-        values.insert(fullKey, IniValue{ section, sectionOriginal, key, value });
-    }
-    return values;
-}
-
-bool iniHasSection(const QString &ini, const QString &name)
-{
-    for (const QString &raw : ini.split(QLatin1Char('\n'))) {
-        QString section;
-        if (parseIniHeaderLine(stripIniLineEnding(raw), &section) && section == name)
-            return true;
-    }
-    return false;
-}
 
 // Переименовывает заголовки [tessera-decor] в [decoration], сохраняя
 // окончания строк и хвостовые комментарии.
@@ -991,13 +806,13 @@ bool InputSettings::migrateUserRcXml(const QString &userDir, const QString &syst
     if (!QFileInfo::exists(userRc) || !QFileInfo::exists(sysRc))
         return false;
 
-    const QString existing = readTextFile(userRc);
-    const QString sysText = readTextFile(sysRc);
+    const QString existing = IniFile::readText(userRc);
+    const QString sysText = IniFile::readText(sysRc);
     QString migrated = migrateMissingKeybinds(existing, sysText);
     migrated = migrateMissingSections(migrated, sysText);
     if (migrated == existing)
         return true;
-    return writeTextFile(userRc, migrated);
+    return IniFile::writeText(userRc, migrated);
 }
 
 bool InputSettings::ensureUserConfigDir(const QString &userDir, const QString &systemDir)
@@ -1021,7 +836,7 @@ bool InputSettings::ensureUserConfigDir(const QString &userDir, const QString &s
     }
 
     if (!QFileInfo::exists(ud.filePath(QStringLiteral("rc.xml")))) {
-        if (!writeTextFile(ud.filePath(QStringLiteral("rc.xml")), kMinimalRcXml))
+        if (!IniFile::writeText(ud.filePath(QStringLiteral("rc.xml")), kMinimalRcXml))
             return false;
     }
     return true;
@@ -1044,7 +859,7 @@ InputSettings::WayfireConfig InputSettings::parseWayfireIniText(const QString &i
     for (const QString &rawLine : ini.split('\n')) {
         const QString line = rawLine.trimmed();
         if (line.isEmpty() || line.startsWith('#') || line.startsWith(';')) continue;
-        if (QString parsedSection; parseIniHeaderLine(line, &parsedSection)) {
+        if (QString parsedSection; IniFile::parseHeaderLine(line, &parsedSection)) {
             section = parsedSection;
             continue;
         }
@@ -1087,13 +902,13 @@ InputSettings::WayfireConfig InputSettings::parseWayfireIniText(const QString &i
                     cfg.hasTouchpadPointerSpeed = true;
                 }
             } else if (key == QLatin1String("natural_scroll")) {
-                cfg.touchpadNaturalScroll = parseBoolIni(val, cfg.touchpadNaturalScroll);
+                cfg.touchpadNaturalScroll = IniFile::parseBool(val, cfg.touchpadNaturalScroll);
                 cfg.hasTouchpadNaturalScroll = true;
             } else if (key == QLatin1String("mouse_natural_scroll")) {
-                cfg.mouseNaturalScroll = parseBoolIni(val, cfg.mouseNaturalScroll);
+                cfg.mouseNaturalScroll = IniFile::parseBool(val, cfg.mouseNaturalScroll);
                 cfg.hasMouseNaturalScroll = true;
             } else if (key == QLatin1String("tap_to_click")) {
-                cfg.rc.tapToClick = parseBoolIni(val, cfg.rc.tapToClick);
+                cfg.rc.tapToClick = IniFile::parseBool(val, cfg.rc.tapToClick);
             } else if (key == QLatin1String("cursor_theme")) {
                 if (val != QLatin1String("default")) cfg.env.cursorTheme = val;
             } else if (key == QLatin1String("cursor_size")) {
@@ -1150,78 +965,7 @@ QString InputSettings::updateWayfireIniSection(const QString &existingIni,
                                                 const QString &section,
                                                 const QList<QPair<QString, QString>> &updates)
 {
-    if (updates.isEmpty()) return existingIni;
-
-    const bool hasCrLf = existingIni.contains(QLatin1String("\r\n"));
-    QString text = hasCrLf ? QString(existingIni).replace(QLatin1String("\r\n"), QLatin1String("\n"))
-                           : existingIni;
-    const bool hadBom = text.startsWith(QChar(0xFEFF));
-    if (hadBom) text.remove(0, 1);
-
-    QStringList lines = text.isEmpty() ? QStringList{} : text.split('\n');
-    if (!lines.isEmpty() && lines.last().isEmpty()) lines.removeLast();
-
-    const QString secLower = section.trimmed().toLower();
-    int secStart = -1;
-    int secEnd = lines.size();
-
-    // Wayfire читает последнюю секцию с таким именем, поэтому правим последнюю,
-    // а не первую: иначе изменение может быть затенено дубликатом.
-    for (int i = 0; i < lines.size(); ++i) {
-        QString curSec;
-        if (!parseIniHeaderLine(stripIniLineEnding(lines.at(i)), &curSec)) continue;
-        if (curSec == secLower) {
-            secStart = i;
-            secEnd = lines.size();
-        } else if (secStart >= 0 && secEnd == lines.size()) {
-            secEnd = i;
-        }
-    }
-
-    if (secStart < 0) {
-        if (!lines.isEmpty() && !lines.last().trimmed().isEmpty())
-            lines.append(QString());
-        lines.append(QStringLiteral("[%1]").arg(section));
-        for (const auto &kv : updates)
-            lines.append(QStringLiteral("%1 = %2").arg(kv.first, kv.second));
-        QString out = lines.join(QLatin1Char('\n')) + QLatin1Char('\n');
-        if (hasCrLf) out.replace(QLatin1String("\n"), QLatin1String("\r\n"));
-        if (hadBom) out.prepend(QChar(0xFEFF));
-        return out;
-    }
-
-    QSet<QString> handled;
-    for (int i = secStart + 1; i < secEnd; ++i) {
-        const QString raw = stripIniLineEnding(lines.at(i));
-        const QString t = raw.trimmed();
-        if (t.isEmpty() || t.startsWith('#') || t.startsWith(';')) continue;
-        const int eq = t.indexOf('=');
-        if (eq <= 0) continue;
-        const QString keyLower = t.left(eq).trimmed().toLower();
-        for (const auto &kv : updates) {
-            if (kv.first.toLower() == keyLower) {
-                lines[i] = QStringLiteral("%1 = %2").arg(kv.first, kv.second) + iniLineSuffix(raw);
-                handled.insert(keyLower);
-                break;
-            }
-        }
-    }
-
-    int insertPos = secEnd;
-    while (insertPos > secStart + 1 && lines.at(insertPos - 1).trimmed().isEmpty())
-        --insertPos;
-
-    for (const auto &kv : updates) {
-        if (!handled.contains(kv.first.toLower())) {
-            lines.insert(insertPos, QStringLiteral("%1 = %2").arg(kv.first, kv.second));
-            ++insertPos;
-        }
-    }
-
-    QString out = lines.join(QLatin1Char('\n')) + QLatin1Char('\n');
-    if (hasCrLf) out.replace(QLatin1String("\n"), QLatin1String("\r\n"));
-    if (hadBom) out.prepend(QChar(0xFEFF));
-    return out;
+    return IniFile::updateSection(existingIni, section, updates);
 }
 
 QString InputSettings::updateWayfireIniText(const QString &existingIni,
@@ -1250,7 +994,7 @@ QString InputSettings::updateWayfireIniText(const QString &existingIni,
     bool inInput = false;
     for (const QString &raw : existingIni.split('\n')) {
         const QString t = raw.trimmed();
-        if (QString parsedSection; parseIniHeaderLine(t, &parsedSection)) {
+        if (QString parsedSection; IniFile::parseHeaderLine(t, &parsedSection)) {
             inInput = parsedSection == QLatin1String("input");
             continue;
         }
@@ -1338,7 +1082,7 @@ bool InputSettings::wayfireIniUsable(const QString &ini)
     bool hasPlugins = false;
     for (const QString &raw : ini.split('\n')) {
         const QString line = raw.trimmed();
-        if (QString parsed; parseIniHeaderLine(line, &parsed)) {
+        if (QString parsed; IniFile::parseHeaderLine(line, &parsed)) {
             section = parsed;
             if (section == QLatin1String("autostart")) hasAutostart = true;
             else if (section == QLatin1String("core")) hasCore = true;
@@ -1360,7 +1104,7 @@ int InputSettings::wayfireConfigVersion(const QString &ini)
     static const QRegularExpression re(
         QStringLiteral("^\\s*#\\s*tessera-config-version\\s*=\\s*(\\d+)"));
     for (const QString &raw : ini.split(QLatin1Char('\n'))) {
-        const auto m = re.match(stripIniLineEnding(raw));
+        const auto m = re.match(IniFile::stripLineEnding(raw));
         if (!m.hasMatch()) continue;
         bool ok = false;
         const int version = m.captured(1).toInt(&ok);
@@ -1379,7 +1123,7 @@ bool InputSettings::tesseraDecorPluginInstalled(const FileExistsFn &exists)
 
 QString InputSettings::wayfireDecorSection(const QString &ini)
 {
-    const QHash<QString, IniValue> values = parseIniValues(ini);
+    const QHash<QString, IniFile::Value> values = IniFile::parseValues(ini);
     const QString plugins = values.value(QStringLiteral("core") + QLatin1Char('\x1f')
                                          + QStringLiteral("plugins")).value;
     const QStringList tokens = plugins.split(QLatin1Char(' '), Qt::SkipEmptyParts);
@@ -1388,7 +1132,7 @@ QString InputSettings::wayfireDecorSection(const QString &ini)
             return QString::fromLatin1(kDecorPluginName);
     }
     // Плагин ещё не в plugins, но секция уже есть (например, после ручной правки).
-    if (iniHasSection(ini, QString::fromLatin1(kDecorPluginName)))
+    if (IniFile::hasSection(ini, QString::fromLatin1(kDecorPluginName)))
         return QString::fromLatin1(kDecorPluginName);
     return QString::fromLatin1(kBuiltinDecorPluginName);
 }
@@ -1406,7 +1150,7 @@ QString InputSettings::applySnapFallback(const QString &ini, const FileExistsFn 
     if (tesseraSnapPluginInstalled(exists))
         return ini;
 
-    const QHash<QString, IniValue> values = parseIniValues(ini);
+    const QHash<QString, IniFile::Value> values = IniFile::parseValues(ini);
     const QString plugins = values.value(QStringLiteral("core") + QLatin1Char('\x1f')
                                          + QStringLiteral("plugins")).value;
     QStringList tokens = plugins.split(QLatin1Char(' '), Qt::SkipEmptyParts);
@@ -1445,8 +1189,8 @@ QString InputSettings::applyDecorFallback(const QString &iniIn, const FileExists
         return ini;
 
     const QString decorSection = QString::fromLatin1(kDecorPluginName);
-    const bool hasSection = iniHasSection(ini, decorSection);
-    const QHash<QString, IniValue> values = parseIniValues(ini);
+    const bool hasSection = IniFile::hasSection(ini, decorSection);
+    const QHash<QString, IniFile::Value> values = IniFile::parseValues(ini);
     const QString plugins = values.value(QStringLiteral("core") + QLatin1Char('\x1f')
                                          + QStringLiteral("plugins")).value;
     QStringList tokens = plugins.split(QLatin1Char(' '), Qt::SkipEmptyParts);
@@ -1495,7 +1239,7 @@ bool InputSettings::syncWayfireDecorIni(const QString &iniPath, const QColor &ac
 
     QString text;
     bool validUtf8 = true;
-    if (!readTextFileChecked(iniPath, &text, &validUtf8) || !validUtf8)
+    if (!IniFile::readTextChecked(iniPath, &text, &validUtf8) || !validUtf8)
         return false;
     if (wayfireDecorSection(text) != QLatin1String(kDecorPluginName))
         return false;
@@ -1516,7 +1260,7 @@ bool InputSettings::syncWayfireDecorIni(const QString &iniPath, const QColor &ac
     });
     if (updated == text)
         return true;
-    return writeTextFileAtomic(iniPath, updated);
+    return IniFile::writeAtomic(iniPath, updated);
 }
 
 void InputSettings::syncWayfireDecor(const QColor &accent)
@@ -1560,8 +1304,8 @@ QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &s
     // Собираем последние значения ключей из старого файла
     // (Wayfire читает последнюю секцию/ключ, поэтому побеждает последнее значение).
     QStringList userOrder;
-    QHash<QString, IniValue> userValues = parseIniValues(userIni, &userOrder);
-    const QHash<QString, IniValue> systemValues = parseIniValues(systemIni);
+    QHash<QString, IniFile::Value> userValues = IniFile::parseValues(userIni, &userOrder);
+    const QHash<QString, IniFile::Value> systemValues = IniFile::parseValues(systemIni);
     QSet<QString> systemKeys;
     systemKeys.reserve(systemValues.size());
     for (auto it = systemValues.cbegin(); it != systemValues.cend(); ++it)
@@ -1573,7 +1317,7 @@ QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &s
     const auto setValue = [&userValues](const QString &section, const QString &key,
                                         const QString &value) {
         userValues.insert(section + QLatin1Char('\x1f') + key.toLower(),
-                          IniValue{ section, section, key, value });
+                          IniFile::Value{ section, section, key, value });
     };
 
     // Раскладка: файлы до версии 3 могли держать grp:win_space_toggle в xkb_options.
@@ -1678,7 +1422,7 @@ QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &s
         if (systemKeys.contains(fullKey) || managedKeys.contains(fullKey)
             || fullKey == pluginsKey)
             continue;
-        const IniValue value = userValues.value(fullKey);
+        const IniFile::Value value = userValues.value(fullKey);
         if (value.section.isEmpty() || value.key.isEmpty()) continue;
         if (usesTesseraDecor && value.section == QLatin1String("decoration"))
             continue;
@@ -1712,7 +1456,7 @@ InputSettings::WayfireMigrationResult InputSettings::migrateUserWayfireIni(
 
     QString systemText;
     bool systemUtf8 = true;
-    if (!readTextFileChecked(systemIniPath, &systemText, &systemUtf8)) {
+    if (!IniFile::readTextChecked(systemIniPath, &systemText, &systemUtf8)) {
         result.error = QStringLiteral("system Wayfire config not found: %1").arg(systemIniPath);
         qWarning() << "tessera:" << result.error;
         return result;
@@ -1733,7 +1477,7 @@ InputSettings::WayfireMigrationResult InputSettings::migrateUserWayfireIni(
             return result;
         }
         QString error;
-        if (!writeTextFileAtomic(userIniPath, applyDecorFallback(systemText, exists), &error)) {
+        if (!IniFile::writeAtomic(userIniPath, applyDecorFallback(systemText, exists), &error)) {
             result.error = error;
             qWarning() << "tessera: cannot seed Wayfire config:" << error;
             return result;
@@ -1744,7 +1488,7 @@ InputSettings::WayfireMigrationResult InputSettings::migrateUserWayfireIni(
 
     QString userText;
     bool userUtf8 = true;
-    if (!readTextFileChecked(userIniPath, &userText, &userUtf8)) {
+    if (!IniFile::readTextChecked(userIniPath, &userText, &userUtf8)) {
         result.error = QStringLiteral("cannot read user Wayfire config: %1").arg(userIniPath);
         qWarning() << "tessera:" << result.error;
         return result;
@@ -1768,12 +1512,12 @@ InputSettings::WayfireMigrationResult InputSettings::migrateUserWayfireIni(
     if (!wayfireIniUsable(userText)) {
         const QString brokenBackup = userIniPath + QStringLiteral(".broken");
         QString error;
-        if (!writeTextFileAtomic(brokenBackup, userText, &error)) {
+        if (!IniFile::writeAtomic(brokenBackup, userText, &error)) {
             result.error = error;
             qWarning() << "tessera: cannot back up broken Wayfire config:" << error;
             return result;
         }
-        if (!writeTextFileAtomic(userIniPath, applyDecorFallback(systemText, exists), &error)) {
+        if (!IniFile::writeAtomic(userIniPath, applyDecorFallback(systemText, exists), &error)) {
             result.error = error;
             qWarning() << "tessera: cannot repair Wayfire config:" << error;
             return result;
@@ -1794,8 +1538,8 @@ InputSettings::WayfireMigrationResult InputSettings::migrateUserWayfireIni(
         const QString backup = userIniPath + QStringLiteral(".bak-")
             + QString::number(result.oldVersion);
         QString error;
-        if (!writeTextFileAtomic(backup, userText, &error)
-            || !writeTextFileAtomic(userIniPath, fallback, &error)) {
+        if (!IniFile::writeAtomic(backup, userText, &error)
+            || !IniFile::writeAtomic(userIniPath, fallback, &error)) {
             result.error = error;
             qWarning() << "tessera: cannot apply decoration fallback:" << error;
             return result;
@@ -1816,12 +1560,12 @@ InputSettings::WayfireMigrationResult InputSettings::migrateUserWayfireIni(
     const QString backup = userIniPath + QStringLiteral(".bak-")
         + QString::number(result.oldVersion);
     QString error;
-    if (!writeTextFileAtomic(backup, userText, &error)) {
+    if (!IniFile::writeAtomic(backup, userText, &error)) {
         result.error = error;
         qWarning() << "tessera: cannot back up Wayfire config:" << error;
         return result;
     }
-    if (!writeTextFileAtomic(userIniPath, migrated, &error)) {
+    if (!IniFile::writeAtomic(userIniPath, migrated, &error)) {
         result.error = error;
         qWarning() << "tessera: cannot write migrated Wayfire config:" << error;
         return result;
@@ -1839,7 +1583,7 @@ bool InputSettings::ensureUserWayfireIni(const QString &userIniPath, const QStri
 
 void InputSettings::reload()
 {
-    const QString compText = readTextFile(userCompositorFile()).trimmed().toLower();
+    const QString compText = IniFile::readText(userCompositorFile()).trimmed().toLower();
     if (compText.startsWith(QLatin1String("labwc")))
         m_preferredCompositor = QStringLiteral("labwc");
     else
@@ -1853,13 +1597,13 @@ void InputSettings::reload()
         const QString sWf = systemWayfireIniPath();
         QString iniText;
         bool validUtf8 = true;
-        const bool userRead = readTextFileChecked(uWf, &iniText, &validUtf8);
+        const bool userRead = IniFile::readTextChecked(uWf, &iniText, &validUtf8);
         if (!userRead || !validUtf8 || !wayfireIniUsable(iniText)) {
             // Пользовательский файл пуст, обрезан или без [autostart] —
             // сеанс всё равно запустится с системного шаблона.
             QString systemText;
             bool systemUtf8 = true;
-            if (readTextFileChecked(sWf, &systemText, &systemUtf8) && systemUtf8)
+            if (IniFile::readTextChecked(sWf, &systemText, &systemUtf8) && systemUtf8)
                 iniText = systemText;
             else
                 iniText.clear();
@@ -1905,12 +1649,12 @@ void InputSettings::reload()
 
     const QString userEnv = ud + QStringLiteral("/environment");
     const QString sysEnv = sd + QStringLiteral("/environment");
-    const QString envText = QFileInfo::exists(userEnv) ? readTextFile(userEnv) : readTextFile(sysEnv);
+    const QString envText = QFileInfo::exists(userEnv) ? IniFile::readText(userEnv) : IniFile::readText(sysEnv);
     const EnvConfig ec = parseEnvironmentText(envText);
 
     const QString userRc = ud + QStringLiteral("/rc.xml");
     const QString sysRc = sd + QStringLiteral("/rc.xml");
-    const QString rcText = QFileInfo::exists(userRc) ? readTextFile(userRc) : readTextFile(sysRc);
+    const QString rcText = QFileInfo::exists(userRc) ? IniFile::readText(userRc) : IniFile::readText(sysRc);
     const RcConfig rc = parseRcXmlText(rcText);
 
     m_layouts = ec.layouts;
@@ -2064,7 +1808,7 @@ void InputSettings::setPreferredCompositor(const QString &comp)
     if (clean == m_preferredCompositor) return;
     m_preferredCompositor = clean;
     emit changed();
-    if (!writeTextFileAtomic(userCompositorFile(), clean + QLatin1Char('\n')))
+    if (!IniFile::writeAtomic(userCompositorFile(), clean + QLatin1Char('\n')))
         qWarning() << "tessera: cannot save compositor preference:" << userCompositorFile();
 }
 
@@ -2178,7 +1922,7 @@ void InputSettings::applyAndSave()
 
         QString iniText;
         bool validUtf8 = true;
-        if (!readTextFileChecked(uWf, &iniText, &validUtf8)) {
+        if (!IniFile::readTextChecked(uWf, &iniText, &validUtf8)) {
             qWarning() << "tessera: cannot read Wayfire config:" << uWf;
             return;
         }
@@ -2195,7 +1939,7 @@ void InputSettings::applyAndSave()
             m_windowDecorations, m_cursorTheme, m_cursorSize,
             m_windowAnimations, m_pointerDevice);
         QString error;
-        if (!writeTextFileAtomic(uWf, updatedIni, &error))
+        if (!IniFile::writeAtomic(uWf, updatedIni, &error))
             qWarning() << "tessera: cannot save Wayfire config:" << error;
         return;
     }
@@ -2209,7 +1953,7 @@ void InputSettings::applyAndSave()
     const QString envPath = ud + QStringLiteral("/environment");
     QString envText;
     bool envUtf8 = true;
-    if (!readTextFileChecked(envPath, &envText, &envUtf8)) {
+    if (!IniFile::readTextChecked(envPath, &envText, &envUtf8)) {
         qWarning() << "tessera: cannot read labwc environment:" << envPath;
         return;
     }
@@ -2219,13 +1963,13 @@ void InputSettings::applyAndSave()
     }
     const QString updatedEnv = updateEnvironmentText(envText, m_layouts, m_toggleShortcut,
                                                      m_cursorTheme, m_cursorSize);
-    if (!writeTextFileAtomic(envPath, updatedEnv))
+    if (!IniFile::writeAtomic(envPath, updatedEnv))
         qWarning() << "tessera: cannot save labwc environment:" << envPath;
 
     const QString rcPath = ud + QStringLiteral("/rc.xml");
     QString rcText;
     bool rcUtf8 = true;
-    if (!readTextFileChecked(rcPath, &rcText, &rcUtf8)) {
+    if (!IniFile::readTextChecked(rcPath, &rcText, &rcUtf8)) {
         qWarning() << "tessera: cannot read labwc rc.xml:" << rcPath;
         return;
     }
@@ -2233,14 +1977,14 @@ void InputSettings::applyAndSave()
         qWarning() << "tessera: refusing to rewrite invalid UTF-8 labwc rc.xml:" << rcPath;
         return;
     }
-    const QString sysRcText = readTextFile(systemConfigDir() + QStringLiteral("/rc.xml"));
+    const QString sysRcText = IniFile::readText(systemConfigDir() + QStringLiteral("/rc.xml"));
     QString updatedRc = updateRcXmlText(rcText,
                                         m_repeatDelay, m_repeatRate,
                                         m_pointerSpeed, m_naturalScroll, m_tapToClick,
                                         m_windowDecorations);
     updatedRc = migrateMissingKeybinds(updatedRc, sysRcText);
     updatedRc = migrateMissingSections(updatedRc, sysRcText);
-    if (!writeTextFileAtomic(rcPath, updatedRc))
+    if (!IniFile::writeAtomic(rcPath, updatedRc))
         qWarning() << "tessera: cannot save labwc rc.xml:" << rcPath;
 
     if (m_reconfigureEnabled && Toplevels::isTesseraSession(qEnvironmentVariable("XDG_CURRENT_DESKTOP"))) {
