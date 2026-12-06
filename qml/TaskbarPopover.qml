@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import Tessera
 import Tessera.Core
+import "controls"
 
 // Всплывающая Metro-панель от правого края панели задач:
 // звук (устройства + микшер приложений), Wi-Fi, Bluetooth и календарь с DND/уведомлениями.
@@ -16,7 +17,7 @@ Window {
     property int calMonth: now.getMonth()
 
     width: Math.round(380 * uiScale)
-    height: Math.min(Math.round(540 * uiScale), Math.max(Math.round(220 * uiScale), headerBar.height + contentCol.implicitHeight + Math.round(32 * uiScale)))
+    height: Math.min(Math.round(760 * uiScale), Math.max(Math.round(220 * uiScale), headerBar.height + contentCol.implicitHeight + Math.round(32 * uiScale)))
     visible: false
     color: Theme.surface
     flags: Qt.FramelessWindowHint | Qt.Tool
@@ -196,76 +197,148 @@ Window {
         return out
     }
 
-    component MetroSlider: Item {
-        id: ms
-        property real value: 0
-        property real maxVal: 1.0
-        property bool muted: false
-        signal moved(real v)
-        width: parent ? parent.width : 200
-        height: Math.round(28 * popover.uiScale)
+    // Карточка пустого/недоступного состояния: одна фраза и, если есть, действие.
+    component EmptyCard: SettingsCard {
+        id: ec
+        property string message
+        property string actionText: ""
+        signal actionClicked()
 
-        readonly property real ratio: Math.max(0, Math.min(1, value / Math.max(0.01, maxVal)))
-
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
+        Item {
             width: parent.width
-            height: Math.round(5 * popover.uiScale)
-            color: Qt.rgba(1, 1, 1, 0.16)
-        }
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: ms.ratio * parent.width
-            height: Math.round(5 * popover.uiScale)
-            color: ms.muted ? Theme.dim : Theme.accent
-        }
-        Rectangle {
-            x: ms.ratio * (parent.width - width)
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.round(10 * popover.uiScale)
-            height: Math.round(22 * popover.uiScale)
-            color: Theme.fg
-        }
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            function pick(mx) {
-                const r = Math.max(0, Math.min(1, mx / Math.max(1, width)))
-                ms.moved(r * ms.maxVal)
+            height: Math.max(Math.round(68 * ec.uiScale), msg.implicitHeight + Math.round(32 * ec.uiScale))
+            Text {
+                id: msg
+                anchors.left: parent.left
+                anchors.leftMargin: Math.round(16 * ec.uiScale)
+                anchors.right: ec.actionText !== "" ? actionBtn.left : parent.right
+                anchors.rightMargin: Math.round(16 * ec.uiScale)
+                anchors.verticalCenter: parent.verticalCenter
+                wrapMode: Text.WordWrap
+                text: ec.message
+                color: Theme.dim
+                font.family: Theme.font
+                font.pixelSize: Math.round(14 * ec.uiScale)
             }
-            onPressed: (m) => pick(m.x)
-            onPositionChanged: (m) => { if (pressed) pick(m.x) }
+            MetroButton {
+                id: actionBtn
+                visible: ec.actionText !== ""
+                anchors.right: parent.right
+                anchors.rightMargin: Math.round(16 * ec.uiScale)
+                anchors.verticalCenter: parent.verticalCenter
+                uiScale: ec.uiScale
+                text: ec.actionText
+                onClicked: ec.actionClicked()
+            }
         }
     }
 
-    component FlatBtn: Rectangle {
-        id: fb
-        property string label
-        property bool active: false
-        property bool accentBorder: false
-        signal clicked()
-        implicitWidth: fbTxt.implicitWidth + Math.round(20 * popover.uiScale)
-        height: Math.round(30 * popover.uiScale)
-        color: active ? Theme.accent : (fbMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.08))
-        border.width: accentBorder ? 1 : 0
-        border.color: Theme.accent
-        Text {
-            id: fbTxt
-            anchors.centerIn: parent
-            text: fb.label
-            color: Theme.fg
-            font.family: Theme.font
-            font.pixelSize: Math.round(14 * popover.uiScale)
-        }
+    // Строка звука: название, ползунок с кнопкой mute и проценты справа.
+    component VolumeRow: Item {
+        id: vr
+        property real uiScale: popover.uiScale
+        property string label: ""
+        property real volume: 0
+        property bool muted: false
+        property bool current: false
+        property bool isDevice: false
+        property real maxVal: 1.0
+        signal moved(real v)
+        signal muteToggled()
+        signal activated()
+
+        width: parent ? parent.width : 300
+        height: Math.round(94 * uiScale)
+
         MouseArea {
-            id: fbMouse
+            id: rowMa
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: fb.clicked()
+            cursorShape: vr.isDevice && !vr.current ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: if (vr.isDevice && !vr.current) vr.activated()
         }
-        Accessible.role: Accessible.Button
-        Accessible.name: fb.label
+        Rectangle {
+            visible: vr.y > 0
+            width: parent.width; height: 1
+            color: Theme.line
+        }
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: vr.y > 0 ? 1 : 0
+            color: rowMa.containsMouse ? Theme.surfaceHover : (vr.current ? Theme.surfaceRaised : "transparent")
+        }
+        Rectangle {
+            visible: vr.current
+            width: Math.round(3 * vr.uiScale); height: parent.height
+            color: Theme.accent
+        }
+        Text {
+            id: labelText
+            x: Math.round(16 * vr.uiScale); y: Math.round(12 * vr.uiScale)
+            width: parent.width - x - (vr.isDevice && !vr.current ? useBtn.width + Math.round(28 * vr.uiScale) : Math.round(28 * vr.uiScale))
+            text: vr.label
+            elide: Text.ElideRight
+            color: Theme.fg
+            font.family: Theme.font
+            font.weight: vr.current ? Font.Medium : Font.Normal
+            font.pixelSize: Math.round(15 * vr.uiScale)
+        }
+        Text {
+            visible: vr.current
+            x: labelText.x
+            y: labelText.y + labelText.implicitHeight + Math.round(1 * vr.uiScale)
+            width: labelText.width
+            text: "По умолчанию"
+            elide: Text.ElideRight
+            color: Theme.accent
+            font.family: Theme.font
+            font.pixelSize: Math.round(13 * vr.uiScale)
+        }
+        MetroButton {
+            id: useBtn
+            visible: vr.isDevice && !vr.current
+            anchors.right: parent.right
+            anchors.rightMargin: Math.round(16 * vr.uiScale)
+            y: Math.round(8 * vr.uiScale)
+            height: Math.round(30 * vr.uiScale)
+            uiScale: vr.uiScale
+            text: "Основное"
+            onClicked: vr.activated()
+        }
+        Row {
+            x: Math.round(16 * vr.uiScale)
+            width: parent.width - Math.round(32 * vr.uiScale)
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Math.round(12 * vr.uiScale)
+            spacing: Math.round(8 * vr.uiScale)
+            MuteButton {
+                id: muteBtn
+                anchors.verticalCenter: parent.verticalCenter
+                uiScale: vr.uiScale
+                muted: vr.muted
+                volume: vr.volume
+                onClicked: vr.muteToggled()
+            }
+            Slider {
+                anchors.verticalCenter: parent.verticalCenter
+                uiScale: vr.uiScale
+                width: parent.width - muteBtn.width - pct.width - 2 * parent.spacing
+                value: vr.volume
+                maxVal: vr.maxVal
+                muted: vr.muted
+                onMoved: (v) => vr.moved(v)
+            }
+            Text {
+                id: pct
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.round(64 * vr.uiScale)
+                horizontalAlignment: Text.AlignRight
+                text: vr.muted ? "Без звука" : Math.round(vr.volume * 100) + "%"
+                color: Theme.dim
+                font.family: Theme.font
+                font.pixelSize: Math.round(13 * vr.uiScale)
+            }
+        }
     }
 
     NumberAnimation { id: slideIn; target: sheet; property: "y"; to: 0; duration: Theme.motionBase; easing.type: Easing.OutCubic }
@@ -308,30 +381,21 @@ Window {
                 font.weight: Font.Light
                 font.pixelSize: Math.round(20 * popover.uiScale)
             }
-
-            Rectangle {
+            GlyphButton {
                 anchors.right: parent.right
                 anchors.rightMargin: Math.round(10 * popover.uiScale)
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.round(30 * popover.uiScale)
-                height: width
-                color: xMouse.containsMouse ? Theme.surfaceHover : "transparent"
-                Text {
-                    anchors.centerIn: parent
-                    text: "✕"
-                    color: Theme.fg
-                    font.family: Theme.font
-                    font.pixelSize: Math.round(16 * popover.uiScale)
-                }
-                MouseArea {
-                    id: xMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: popover.close()
-                }
-                Accessible.role: Accessible.Button
-                Accessible.name: "Закрыть панель"
+                uiScale: popover.uiScale
+                glyph: "✕"
+                accessibleName: "Закрыть панель"
+                onClicked: popover.close()
+            }
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 1
+                color: Theme.line
             }
         }
 
@@ -341,7 +405,8 @@ Window {
             anchors.bottom: parent.bottom
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.margins: Math.round(14 * popover.uiScale)
+            anchors.margins: Math.round(16 * popover.uiScale)
+            anchors.topMargin: Math.round(12 * popover.uiScale)
             contentWidth: width
             contentHeight: contentCol.implicitHeight
             clip: true
@@ -350,211 +415,124 @@ Window {
             Column {
                 id: contentCol
                 width: bodyFlick.width
-                spacing: Math.round(12 * popover.uiScale)
+                spacing: 0
 
                 // ==================== ЗВУК ====================
                 Column {
                     visible: popover.mode === "audio"
                     width: parent.width
-                    spacing: Math.round(10 * popover.uiScale)
+                    spacing: 0
 
-                    // Основная громкость
-                    Row {
-                        width: parent.width
-                        spacing: Math.round(8 * popover.uiScale)
-                        Text {
-                            width: parent.width - muteAllBtn.width - Math.round(8 * popover.uiScale)
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "Основной вывод · " + Math.round(QuickSettings.volume * 100) + "%"
-                            color: Theme.fg
-                            font.family: Theme.font
-                            font.weight: Font.DemiBold
-                            font.pixelSize: Math.round(15 * popover.uiScale)
-                        }
-                        FlatBtn {
-                            id: muteAllBtn
-                            label: QuickSettings.muted ? "Вкл. звук" : "Выкл."
-                            active: QuickSettings.muted
-                            onClicked: {
+                    Heading { uiScale: popover.uiScale; text: "Основной вывод" }
+                    SettingsCard {
+                        visible: QuickSettings.hasVolume
+                        uiScale: popover.uiScale
+                        VolumeRow {
+                            label: "Основной вывод"
+                            current: true
+                            volume: QuickSettings.volume
+                            muted: QuickSettings.muted
+                            onMoved: (v) => QuickSettings.setVolume(v)
+                            onMuteToggled: {
                                 // Один переключатель: QuickSettings и AudioMixer управляют одним и тем же sink.
                                 QuickSettings.toggleMute()
                                 AudioMixer.refresh()
                             }
                         }
                     }
-
-                    MetroSlider {
-                        width: parent.width
-                        value: QuickSettings.volume
-                        maxVal: 1.0
-                        muted: QuickSettings.muted
-                        onMoved: (v) => QuickSettings.setVolume(v)
+                    EmptyCard {
+                        visible: !QuickSettings.hasVolume
+                        uiScale: popover.uiScale
+                        message: "Звук недоступен: нет активного устройства вывода."
+                        actionText: "Обновить"
+                        onActionClicked: { QuickSettings.refresh(); AudioMixer.refresh() }
                     }
 
-                    // Устройства вывода
-                    Text {
-                        visible: AudioMixer.sinks.length > 0
-                        text: "Устройство вывода"
-                        color: Theme.dim
-                        font.family: Theme.font
-                        font.pixelSize: Math.round(14 * popover.uiScale)
-                    }
-                    Repeater {
-                        model: popover.mode === "audio" ? popover.sinkKeys : []
-                        delegate: Rectangle {
-                            required property var modelData
-                            readonly property var entry: popover.findBy(AudioMixer.sinks, "id", modelData) || ({})
-                            width: contentCol.width
-                            height: Math.round(34 * popover.uiScale)
-                            color: entry.isDefault ? Qt.rgba(1, 1, 1, 0.12) : (sinkMa.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
-                            border.width: entry.isDefault ? 1 : 0
-                            border.color: Theme.accent
-                            Row {
-                                anchors.fill: parent
-                                anchors.leftMargin: Math.round(10 * popover.uiScale)
-                                anchors.rightMargin: Math.round(10 * popover.uiScale)
-                                spacing: Math.round(8 * popover.uiScale)
-                                Rectangle {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Math.round(6 * popover.uiScale)
-                                    height: width
-                                    color: entry.isDefault ? Theme.accent : Theme.faint
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width - Math.round(56 * popover.uiScale)
-                                    text: entry.description
-                                    color: Theme.fg
-                                    font.family: Theme.font
-                                    font.pixelSize: Math.round(15 * popover.uiScale)
-                                    elide: Text.ElideRight
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: Math.round(entry.volume * 100) + "%"
-                                    color: Theme.dim
-                                    font.family: Theme.font
-                                    font.pixelSize: Math.round(14 * popover.uiScale)
-                                }
-                            }
-                            MouseArea {
-                                id: sinkMa
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: AudioMixer.setDefaultSink(entry.id)
-                            }
-                        }
-                    }
-
-                    // Микрофон / ввод
-                    Text {
-                        visible: AudioMixer.sources.length > 0
-                        text: "Устройство ввода (микрофон)"
-                        color: Theme.dim
-                        font.family: Theme.font
-                        font.pixelSize: Math.round(14 * popover.uiScale)
-                        topPadding: Math.round(4 * popover.uiScale)
-                    }
-                    Repeater {
-                        model: popover.mode === "audio" ? popover.sourceKeys : []
-                        delegate: Column {
-                            required property var modelData
-                            readonly property var entry: popover.findBy(AudioMixer.sources, "id", modelData) || ({})
-                            width: contentCol.width
-                            spacing: Math.round(4 * popover.uiScale)
-                            Rectangle {
-                                width: parent.width
-                                height: Math.round(32 * popover.uiScale)
-                                color: entry.isDefault ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.04)
-                                border.width: entry.isDefault ? 1 : 0
-                                border.color: Theme.accent
-                                Row {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Math.round(10 * popover.uiScale)
-                                    anchors.rightMargin: Math.round(6 * popover.uiScale)
-                                    spacing: Math.round(6 * popover.uiScale)
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: parent.width - micMuteBtn.width - Math.round(8 * popover.uiScale)
-                                        text: entry.description
-                                        color: Theme.fg
-                                        font.family: Theme.font
-                                        font.pixelSize: Math.round(14 * popover.uiScale)
-                                        elide: Text.ElideRight
-                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: AudioMixer.setDefaultSource(entry.id) }
-                                    }
-                                    FlatBtn {
-                                        id: micMuteBtn
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        height: Math.round(24 * popover.uiScale)
-                                        label: entry.muted ? "Выкл." : Math.round(entry.volume * 100) + "%"
-                                        active: entry.muted
-                                        onClicked: AudioMixer.toggleNodeMute(entry.id)
-                                    }
-                                }
-                            }
-                            MetroSlider {
-                                visible: entry.isDefault
-                                width: parent.width
-                                value: entry.volume
-                                maxVal: 1.0
+                    Heading { uiScale: popover.uiScale; text: "Устройства вывода" }
+                    SettingsCard {
+                        visible: AudioMixer.available && AudioMixer.sinks.length > 0
+                        uiScale: popover.uiScale
+                        Repeater {
+                            model: popover.mode === "audio" ? popover.sinkKeys : []
+                            delegate: VolumeRow {
+                                required property var modelData
+                                readonly property var entry: popover.findBy(AudioMixer.sinks, "id", modelData) || ({})
+                                isDevice: true
+                                label: entry.description
+                                current: !!entry.isDefault
+                                volume: entry.volume
                                 muted: entry.muted
                                 onMoved: (v) => AudioMixer.setNodeVolume(entry.id, v)
+                                onMuteToggled: AudioMixer.toggleNodeMute(entry.id)
+                                onActivated: AudioMixer.setDefaultSink(entry.id)
                             }
                         }
                     }
+                    EmptyCard {
+                        visible: !AudioMixer.available
+                        uiScale: popover.uiScale
+                        message: "PipeWire (pw-dump / wpctl) недоступен на этой системе."
+                        actionText: "Обновить"
+                        onActionClicked: AudioMixer.refresh()
+                    }
+                    EmptyCard {
+                        visible: AudioMixer.available && AudioMixer.sinks.length === 0
+                        uiScale: popover.uiScale
+                        message: "Устройства вывода не найдены."
+                        actionText: "Обновить"
+                        onActionClicked: AudioMixer.refresh()
+                    }
 
-                    // Микшер приложений
-                    Text {
-                        text: "Громкость приложений"
-                        color: Theme.dim
-                        font.family: Theme.font
-                        font.pixelSize: Math.round(14 * popover.uiScale)
-                        topPadding: Math.round(4 * popover.uiScale)
-                    }
-                    Text {
-                        visible: AudioMixer.streams.length === 0
-                        text: AudioMixer.available ? "Нет активных аудиопотоков" : "PipeWire (pw-dump / wpctl) недоступен"
-                        color: Theme.dim
-                        font.family: Theme.font
-                        font.pixelSize: Math.round(14 * popover.uiScale)
-                    }
-                    Repeater {
-                        model: popover.mode === "audio" ? popover.streamKeys : []
-                        delegate: Column {
-                            required property var modelData
-                            readonly property var entry: popover.findBy(AudioMixer.streams, "id", modelData) || ({})
-                            width: contentCol.width
-                            spacing: Math.round(3 * popover.uiScale)
-                            Row {
-                                width: parent.width
-                                spacing: Math.round(8 * popover.uiScale)
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width - stMute.width - Math.round(8 * popover.uiScale)
-                                    text: entry.name + (entry.mediaName ? " · " + entry.mediaName : "")
-                                    color: Theme.fg
-                                    font.family: Theme.font
-                                    font.pixelSize: Math.round(14 * popover.uiScale)
-                                    elide: Text.ElideRight
-                                }
-                                FlatBtn {
-                                    id: stMute
-                                    height: Math.round(24 * popover.uiScale)
-                                    label: entry.muted ? "Выкл." : Math.round(entry.volume * 100) + "%"
-                                    active: entry.muted
-                                    onClicked: AudioMixer.toggleNodeMute(entry.id)
-                                }
+                    Heading { visible: AudioMixer.available; uiScale: popover.uiScale; text: "Устройства ввода" }
+                    SettingsCard {
+                        visible: AudioMixer.available && AudioMixer.sources.length > 0
+                        uiScale: popover.uiScale
+                        Repeater {
+                            model: popover.mode === "audio" ? popover.sourceKeys : []
+                            delegate: VolumeRow {
+                                required property var modelData
+                                readonly property var entry: popover.findBy(AudioMixer.sources, "id", modelData) || ({})
+                                isDevice: true
+                                label: entry.description
+                                current: !!entry.isDefault
+                                volume: entry.volume
+                                muted: entry.muted
+                                onMoved: (v) => AudioMixer.setNodeVolume(entry.id, v)
+                                onMuteToggled: AudioMixer.toggleNodeMute(entry.id)
+                                onActivated: AudioMixer.setDefaultSource(entry.id)
                             }
-                            MetroSlider {
-                                width: parent.width
-                                value: entry.volume
+                        }
+                    }
+                    EmptyCard {
+                        visible: AudioMixer.available && AudioMixer.sources.length === 0
+                        uiScale: popover.uiScale
+                        message: "Микрофоны не найдены."
+                        actionText: "Обновить"
+                        onActionClicked: AudioMixer.refresh()
+                    }
+
+                    Heading { visible: AudioMixer.available; uiScale: popover.uiScale; text: "Громкость приложений" }
+                    SettingsCard {
+                        visible: AudioMixer.available && AudioMixer.streams.length > 0
+                        uiScale: popover.uiScale
+                        Repeater {
+                            model: popover.mode === "audio" ? popover.streamKeys : []
+                            delegate: VolumeRow {
+                                required property var modelData
+                                readonly property var entry: popover.findBy(AudioMixer.streams, "id", modelData) || ({})
+                                label: entry.name + (entry.mediaName ? " · " + entry.mediaName : "")
+                                volume: entry.volume
+                                muted: entry.muted
                                 maxVal: 1.5
-                                muted: entry.muted
                                 onMoved: (v) => AudioMixer.setNodeVolume(entry.id, v)
+                                onMuteToggled: AudioMixer.toggleNodeMute(entry.id)
                             }
                         }
+                    }
+                    EmptyCard {
+                        visible: AudioMixer.available && AudioMixer.streams.length === 0
+                        uiScale: popover.uiScale
+                        message: "Нет активных аудиопотоков."
                     }
                 }
 
@@ -562,59 +540,89 @@ Window {
                 Column {
                     visible: popover.mode === "wifi"
                     width: parent.width
-                    spacing: Math.round(8 * popover.uiScale)
+                    spacing: 0
 
-                    Row {
-                        width: parent.width
-                        spacing: Math.round(8 * popover.uiScale)
-                        FlatBtn {
-                            label: NetworkControl.wifiEnabled ? "Wi-Fi: Вкл." : "Wi-Fi: Выкл."
-                            active: NetworkControl.wifiEnabled
-                            onClicked: NetworkControl.setWifiEnabled(!NetworkControl.wifiEnabled)
+                    Heading { uiScale: popover.uiScale; text: "Сеть" }
+                    SettingsCard {
+                        visible: NetworkControl.available
+                        uiScale: popover.uiScale
+                        enabled: NetworkControl.available
+                        SettingRow {
+                            uiScale: popover.uiScale
+                            title: "Wi-Fi"
+                            description: NetworkControl.wifiEnabled ? "Беспроводная сеть включена" : "Беспроводная сеть выключена"
+                            Toggle {
+                                uiScale: popover.uiScale
+                                checked: NetworkControl.wifiEnabled
+                                onToggled: (v) => NetworkControl.setWifiEnabled(v)
+                            }
                         }
-                        FlatBtn {
-                            label: NetworkControl.scanning ? "Поиск…" : "Обновить"
-                            onClicked: NetworkControl.scan()
+                        SettingRow {
+                            uiScale: popover.uiScale
+                            title: "Поиск сетей"
+                            description: NetworkControl.scanning ? "Идёт поиск…" : "Обновить список доступных сетей"
+                            MetroButton {
+                                uiScale: popover.uiScale
+                                text: NetworkControl.scanning ? "Поиск…" : "Найти"
+                                enabled: !NetworkControl.scanning
+                                onClicked: NetworkControl.scan()
+                            }
                         }
-                        FlatBtn {
+                        SettingRow {
                             visible: NetworkControl.activeSsid !== ""
-                            label: "Отключить"
-                            onClicked: NetworkControl.disconnectWifi()
+                            uiScale: popover.uiScale
+                            title: "Подключено"
+                            description: NetworkControl.activeSsid
+                            MetroButton {
+                                uiScale: popover.uiScale
+                                text: "Отключить"
+                                onClicked: NetworkControl.disconnectWifi()
+                            }
                         }
                     }
-
+                    EmptyCard {
+                        visible: !NetworkControl.available
+                        uiScale: popover.uiScale
+                        message: "NetworkManager недоступен на системной шине."
+                        actionText: "Обновить"
+                        onActionClicked: NetworkControl.refresh()
+                    }
                     Text {
                         visible: NetworkControl.ethernetConnected
+                        width: parent.width
+                        topPadding: Math.round(10 * popover.uiScale)
                         text: "Проводное подключение (Ethernet) активно"
                         color: Theme.accent
                         font.family: Theme.font
                         font.pixelSize: Math.round(14 * popover.uiScale)
                     }
-
                     Text {
                         visible: NetworkControl.lastError !== ""
                         width: parent.width
+                        topPadding: Math.round(10 * popover.uiScale)
                         wrapMode: Text.WordWrap
                         text: NetworkControl.lastError
-                        color: "#FF7B7B"
+                        color: Theme.danger
                         font.family: Theme.font
                         font.pixelSize: Math.round(14 * popover.uiScale)
                     }
 
                     // Запрос пароля через SecretAgent
-                    Rectangle {
+                    Heading {
                         visible: NetworkControl.pendingSecretSsid !== ""
-                        width: parent.width
-                        height: secretCol.implicitHeight + Math.round(16 * popover.uiScale)
-                        color: Qt.rgba(1, 1, 1, 0.08)
-                        border.width: 1
-                        border.color: Theme.accent
+                        uiScale: popover.uiScale
+                        text: "Запрос пароля"
+                    }
+                    SettingsCard {
+                        visible: NetworkControl.pendingSecretSsid !== ""
+                        uiScale: popover.uiScale
                         Column {
-                            id: secretCol
-                            anchors.fill: parent
-                            anchors.margins: Math.round(8 * popover.uiScale)
-                            spacing: Math.round(6 * popover.uiScale)
+                            width: parent.width
+                            padding: Math.round(16 * popover.uiScale)
+                            spacing: Math.round(10 * popover.uiScale)
                             Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
                                 text: "Пароль для «" + NetworkControl.pendingSecretSsid + "»:"
                                 color: Theme.fg
                                 font.family: Theme.font
@@ -622,129 +630,139 @@ Window {
                             }
                             Rectangle {
                                 width: parent.width
-                                height: Math.round(30 * popover.uiScale)
+                                height: Math.round(36 * popover.uiScale)
                                 color: Theme.well
                                 border.width: 1
-                                border.color: Theme.lineStrong
+                                border.color: NetworkControl.pendingSecretSsid !== "" && agentInput.activeFocus ? Theme.accent : Theme.lineStrong
                                 TextInput {
                                     id: agentInput
                                     anchors.fill: parent
-                                    anchors.margins: Math.round(6 * popover.uiScale)
+                                    anchors.leftMargin: Math.round(10 * popover.uiScale)
+                                    anchors.rightMargin: Math.round(10 * popover.uiScale)
+                                    verticalAlignment: TextInput.AlignVCenter
                                     color: Theme.fg
                                     font.family: Theme.font
                                     font.pixelSize: Math.round(15 * popover.uiScale)
                                     echoMode: TextInput.Password
                                     onAccepted: { NetworkControl.provideSecret(text); text = "" }
                                 }
+                                Rectangle {
+                                    visible: agentInput.activeFocus
+                                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                                    height: Math.round(2 * popover.uiScale)
+                                    color: Theme.accent
+                                }
                             }
                             Row {
                                 spacing: Math.round(8 * popover.uiScale)
-                                FlatBtn { label: "Отправить"; active: true; onClicked: { NetworkControl.provideSecret(agentInput.text); agentInput.text = "" } }
-                                FlatBtn { label: "Отмена"; onClicked: { agentInput.text = ""; NetworkControl.cancelSecret() } }
+                                MetroButton {
+                                    uiScale: popover.uiScale
+                                    primary: true
+                                    text: "Подключить"
+                                    onClicked: { NetworkControl.provideSecret(agentInput.text); agentInput.text = "" }
+                                }
+                                MetroButton {
+                                    uiScale: popover.uiScale
+                                    text: "Отмена"
+                                    onClicked: { agentInput.text = ""; NetworkControl.cancelSecret() }
+                                }
                             }
                         }
                     }
 
-                    Text {
-                        visible: !NetworkControl.available
-                        text: "NetworkManager недоступен на системной шине"
-                        color: Theme.dim
-                        font.family: Theme.font
-                        font.pixelSize: Math.round(14 * popover.uiScale)
+                    Heading {
+                        visible: NetworkControl.available && NetworkControl.wifiEnabled
+                        uiScale: popover.uiScale
+                        text: "Доступные сети"
                     }
-
-                    Text {
-                        visible: NetworkControl.available && NetworkControl.wifiEnabled && NetworkControl.accessPoints.length === 0
-                        text: NetworkControl.scanning ? "Идёт поиск сетей…" : "Сети Wi-Fi не найдены"
-                        color: Theme.dim
-                        font.family: Theme.font
-                        font.pixelSize: Math.round(14 * popover.uiScale)
-                    }
-
-                    Repeater {
-                        model: popover.mode === "wifi" && NetworkControl.wifiEnabled ? popover.apKeys : []
-                        delegate: Column {
-                            required property var modelData
-                            readonly property var entry: popover.findBy(NetworkControl.accessPoints, "ssid", modelData) || ({})
-                            readonly property bool expanded: popover.expandedSsid === entry.ssid
-                            width: contentCol.width
-                            spacing: Math.round(4 * popover.uiScale)
-
-                            Rectangle {
+                    SettingsCard {
+                        visible: NetworkControl.available && NetworkControl.wifiEnabled && NetworkControl.accessPoints.length > 0
+                        uiScale: popover.uiScale
+                        Repeater {
+                            model: popover.mode === "wifi" && NetworkControl.wifiEnabled ? popover.apKeys : []
+                            delegate: Column {
+                                id: apItem
+                                required property var modelData
+                                required property int index
+                                readonly property var entry: popover.findBy(NetworkControl.accessPoints, "ssid", modelData) || ({})
+                                readonly property bool expanded: popover.expandedSsid === entry.ssid
                                 width: parent.width
-                                height: Math.round(40 * popover.uiScale)
-                                color: entry.active ? Qt.rgba(1, 1, 1, 0.12) : (apMa.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.04))
-                                border.width: entry.active ? 1 : 0
-                                border.color: Theme.accent
+                                spacing: 0
 
-                                Row {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Math.round(10 * popover.uiScale)
-                                    anchors.rightMargin: Math.round(10 * popover.uiScale)
-                                    spacing: Math.round(8 * popover.uiScale)
+                                Rectangle {
+                                    width: parent.width
+                                    height: Math.round(52 * popover.uiScale)
+                                    color: apMa.containsMouse ? Theme.surfaceHover : (entry.active ? Theme.surfaceRaised : "transparent")
+                                    Rectangle {
+                                        visible: !!entry.active
+                                        width: Math.round(3 * popover.uiScale); height: parent.height
+                                        color: Theme.accent
+                                    }
+                                    Rectangle {
+                                        visible: apItem.index > 0
+                                        anchors.top: parent.top
+                                        width: parent.width; height: 1
+                                        color: Theme.line
+                                    }
                                     Text {
+                                        x: Math.round(16 * popover.uiScale)
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: parent.width - Math.round(92 * popover.uiScale)
+                                        width: parent.width - Math.round(112 * popover.uiScale)
                                         text: entry.ssid + (entry.secured ? " 🔒" : "")
                                         color: Theme.fg
                                         font.family: Theme.font
-                                        font.weight: entry.active ? Font.DemiBold : Font.Normal
+                                        font.weight: entry.active ? Font.Medium : Font.Normal
                                         font.pixelSize: Math.round(15 * popover.uiScale)
                                         elide: Text.ElideRight
                                     }
                                     Text {
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: Math.round(16 * popover.uiScale)
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: entry.active ? "Подключено" : (entry.strength + "%")
                                         color: entry.active ? Theme.accent : Theme.dim
                                         font.family: Theme.font
                                         font.pixelSize: Math.round(13 * popover.uiScale)
                                     }
-                                }
-
-                                MouseArea {
-                                    id: apMa
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (entry.active) return
-                                        if (!entry.secured || entry.saved) {
-                                            popover.expandedSsid = ""
-                                            NetworkControl.connectToNetwork(entry.ssid, entry.apPath, "", entry.secured)
-                                        } else {
-                                            popover.expandedSsid = expanded ? "" : entry.ssid
-                                            if (popover.expandedSsid === entry.ssid) passField.forceActiveFocus()
+                                    MouseArea {
+                                        id: apMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (entry.active) return
+                                            if (!entry.secured || entry.saved) {
+                                                popover.expandedSsid = ""
+                                                NetworkControl.connectToNetwork(entry.ssid, entry.apPath, "", entry.secured)
+                                            } else {
+                                                popover.expandedSsid = expanded ? "" : entry.ssid
+                                                if (popover.expandedSsid === entry.ssid) passField.forceActiveFocus()
+                                            }
                                         }
                                     }
                                 }
-                            }
 
-                            // Встроенное поле пароля для новой защищённой сети
-                            Rectangle {
-                                visible: expanded
-                                width: parent.width
-                                height: Math.round(76 * popover.uiScale)
-                                color: Theme.surfaceRaised
-                                border.width: 1
-                                border.color: Theme.line
-
+                                // Встроенное поле пароля для новой защищённой сети
                                 Column {
-                                    anchors.fill: parent
-                                    anchors.margins: Math.round(8 * popover.uiScale)
-                                    spacing: Math.round(6 * popover.uiScale)
+                                    visible: apItem.expanded
+                                    width: parent.width
+                                    padding: Math.round(16 * popover.uiScale)
+                                    spacing: Math.round(8 * popover.uiScale)
                                     Rectangle {
                                         width: parent.width
-                                        height: Math.round(28 * popover.uiScale)
+                                        height: Math.round(36 * popover.uiScale)
                                         color: Theme.well
                                         border.width: 1
-                                        border.color: Theme.accent
+                                        border.color: passField.activeFocus ? Theme.accent : Theme.lineStrong
                                         TextInput {
                                             id: passField
                                             anchors.fill: parent
-                                            anchors.margins: Math.round(5 * popover.uiScale)
+                                            anchors.leftMargin: Math.round(10 * popover.uiScale)
+                                            anchors.rightMargin: Math.round(10 * popover.uiScale)
+                                            verticalAlignment: TextInput.AlignVCenter
                                             color: Theme.fg
                                             font.family: Theme.font
-                                            font.pixelSize: Math.round(14 * popover.uiScale)
+                                            font.pixelSize: Math.round(15 * popover.uiScale)
                                             echoMode: TextInput.Password
                                             onAccepted: {
                                                 NetworkControl.connectToNetwork(entry.ssid, entry.apPath, text, true)
@@ -752,22 +770,28 @@ Window {
                                                 popover.expandedSsid = ""
                                             }
                                         }
+                                        Rectangle {
+                                            visible: passField.activeFocus
+                                            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                                            height: Math.round(2 * popover.uiScale)
+                                            color: Theme.accent
+                                        }
                                     }
                                     Row {
-                                        spacing: Math.round(6 * popover.uiScale)
-                                        FlatBtn {
-                                            height: Math.round(24 * popover.uiScale)
-                                            label: "Подключить"
-                                            active: true
+                                        spacing: Math.round(8 * popover.uiScale)
+                                        MetroButton {
+                                            uiScale: popover.uiScale
+                                            primary: true
+                                            text: "Подключить"
                                             onClicked: {
                                                 NetworkControl.connectToNetwork(entry.ssid, entry.apPath, passField.text, true)
                                                 passField.text = ""
                                                 popover.expandedSsid = ""
                                             }
                                         }
-                                        FlatBtn {
-                                            height: Math.round(24 * popover.uiScale)
-                                            label: "Отмена"
+                                        MetroButton {
+                                            uiScale: popover.uiScale
+                                            text: "Отмена"
                                             onClicked: { passField.text = ""; popover.expandedSsid = "" }
                                         }
                                     }
@@ -775,53 +799,85 @@ Window {
                             }
                         }
                     }
+                    EmptyCard {
+                        visible: NetworkControl.available && NetworkControl.wifiEnabled && NetworkControl.accessPoints.length === 0
+                        uiScale: popover.uiScale
+                        message: NetworkControl.scanning ? "Идёт поиск сетей…" : "Сети Wi-Fi не найдены."
+                        actionText: NetworkControl.scanning ? "" : "Найти"
+                        onActionClicked: NetworkControl.scan()
+                    }
+                    EmptyCard {
+                        visible: NetworkControl.available && !NetworkControl.wifiEnabled
+                        uiScale: popover.uiScale
+                        message: "Wi-Fi выключен."
+                        actionText: "Включить"
+                        onActionClicked: NetworkControl.setWifiEnabled(true)
+                    }
                 }
 
                 // ==================== BLUETOOTH ====================
                 Column {
                     visible: popover.mode === "bluetooth"
                     width: parent.width
-                    spacing: Math.round(8 * popover.uiScale)
+                    spacing: 0
 
-                    Row {
-                        width: parent.width
-                        spacing: Math.round(8 * popover.uiScale)
-                        FlatBtn {
-                            label: BluetoothControl.powered ? "Bluetooth: Вкл." : "Bluetooth: Выкл."
-                            active: BluetoothControl.powered
-                            onClicked: BluetoothControl.setPowered(!BluetoothControl.powered)
+                    Heading { uiScale: popover.uiScale; text: "Bluetooth" }
+                    SettingsCard {
+                        visible: BluetoothControl.available
+                        uiScale: popover.uiScale
+                        SettingRow {
+                            uiScale: popover.uiScale
+                            title: "Bluetooth"
+                            description: BluetoothControl.powered ? "Адаптер включён" : "Адаптер выключен"
+                            Toggle {
+                                uiScale: popover.uiScale
+                                checked: BluetoothControl.powered
+                                onToggled: (v) => BluetoothControl.setPowered(v)
+                            }
                         }
-                        FlatBtn {
+                        SettingRow {
                             visible: BluetoothControl.powered
-                            label: BluetoothControl.discovering ? "Остановить поиск" : "Поиск устройств"
-                            active: BluetoothControl.discovering
-                            onClicked: BluetoothControl.setDiscovering(!BluetoothControl.discovering)
+                            uiScale: popover.uiScale
+                            title: "Поиск устройств"
+                            description: BluetoothControl.discovering ? "Идёт поиск Bluetooth-устройств" : "Найти новые устройства рядом"
+                            MetroButton {
+                                uiScale: popover.uiScale
+                                text: BluetoothControl.discovering ? "Остановить" : "Найти"
+                                onClicked: BluetoothControl.setDiscovering(!BluetoothControl.discovering)
+                            }
                         }
                     }
-
+                    EmptyCard {
+                        visible: !BluetoothControl.available
+                        uiScale: popover.uiScale
+                        message: "Адаптер Bluetooth (BlueZ) не найден."
+                        actionText: "Обновить"
+                        onActionClicked: BluetoothControl.refresh()
+                    }
                     Text {
                         visible: BluetoothControl.lastError !== ""
                         width: parent.width
+                        topPadding: Math.round(10 * popover.uiScale)
                         wrapMode: Text.WordWrap
                         text: BluetoothControl.lastError
-                        color: "#FF7B7B"
+                        color: Theme.danger
                         font.family: Theme.font
                         font.pixelSize: Math.round(14 * popover.uiScale)
                     }
 
                     // Подтверждение ПИН-кода при сопряжении
-                    Rectangle {
+                    Heading {
                         visible: BluetoothControl.confirmPasskey !== ""
-                        width: parent.width
-                        height: confirmCol.implicitHeight + Math.round(14 * popover.uiScale)
-                        color: Qt.rgba(1, 1, 1, 0.08)
-                        border.width: 1
-                        border.color: Theme.accent
+                        uiScale: popover.uiScale
+                        text: "Подтверждение сопряжения"
+                    }
+                    SettingsCard {
+                        visible: BluetoothControl.confirmPasskey !== ""
+                        uiScale: popover.uiScale
                         Column {
-                            id: confirmCol
-                            anchors.fill: parent
-                            anchors.margins: Math.round(8 * popover.uiScale)
-                            spacing: Math.round(6 * popover.uiScale)
+                            width: parent.width
+                            padding: Math.round(16 * popover.uiScale)
+                            spacing: Math.round(10 * popover.uiScale)
                             Text {
                                 width: parent.width
                                 wrapMode: Text.WordWrap
@@ -832,84 +888,119 @@ Window {
                             }
                             Row {
                                 spacing: Math.round(8 * popover.uiScale)
-                                FlatBtn { label: "Подтвердить"; active: true; onClicked: BluetoothControl.respondConfirmation(true) }
-                                FlatBtn { label: "Отмена"; onClicked: BluetoothControl.respondConfirmation(false) }
+                                MetroButton {
+                                    uiScale: popover.uiScale
+                                    primary: true
+                                    text: "Подтвердить"
+                                    onClicked: BluetoothControl.respondConfirmation(true)
+                                }
+                                MetroButton {
+                                    uiScale: popover.uiScale
+                                    text: "Отмена"
+                                    onClicked: BluetoothControl.respondConfirmation(false)
+                                }
                             }
                         }
                     }
 
-                    Text {
-                        visible: !BluetoothControl.available
-                        text: "Адаптер Bluetooth (BlueZ) не найден"
-                        color: Theme.dim
-                        font.family: Theme.font
-                        font.pixelSize: Math.round(14 * popover.uiScale)
+                    Heading {
+                        visible: BluetoothControl.available && BluetoothControl.powered
+                        uiScale: popover.uiScale
+                        text: "Устройства"
                     }
-
-                    Text {
-                        visible: BluetoothControl.available && BluetoothControl.powered && BluetoothControl.devices.length === 0
-                        text: BluetoothControl.discovering ? "Поиск устройств Bluetooth…" : "Нет устройств — нажмите «Поиск устройств»"
-                        color: Theme.dim
-                        font.family: Theme.font
-                        font.pixelSize: Math.round(14 * popover.uiScale)
-                    }
-
-                    Repeater {
-                        model: popover.mode === "bluetooth" && BluetoothControl.powered ? popover.btKeys : []
-                        delegate: Rectangle {
-                            required property var modelData
-                            readonly property var entry: popover.findBy(BluetoothControl.devices, "path", modelData) || ({})
-                            width: contentCol.width
-                            height: Math.round(46 * popover.uiScale)
-                            color: entry.connected ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.04)
-                            border.width: entry.connected ? 1 : 0
-                            border.color: Theme.accent
-
-                            Row {
-                                anchors.fill: parent
-                                anchors.leftMargin: Math.round(10 * popover.uiScale)
-                                anchors.rightMargin: Math.round(8 * popover.uiScale)
-                                spacing: Math.round(6 * popover.uiScale)
-
+                    SettingsCard {
+                        visible: BluetoothControl.available && BluetoothControl.powered && BluetoothControl.devices.length > 0
+                        uiScale: popover.uiScale
+                        Repeater {
+                            model: popover.mode === "bluetooth" && BluetoothControl.powered ? popover.btKeys : []
+                            delegate: Rectangle {
+                                id: btRow
+                                required property var modelData
+                                required property int index
+                                readonly property var entry: popover.findBy(BluetoothControl.devices, "path", modelData) || ({})
+                                width: parent.width
+                                height: Math.round(58 * popover.uiScale)
+                                color: btRow.entry.connected ? Theme.surfaceRaised : (btMa.containsMouse ? Theme.surfaceHover : "transparent")
+                                MouseArea {
+                                    id: btMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    acceptedButtons: Qt.NoButton
+                                }
+                                Rectangle {
+                                    visible: !!btRow.entry.connected
+                                    width: Math.round(3 * popover.uiScale); height: parent.height
+                                    color: Theme.accent
+                                }
+                                Rectangle {
+                                    visible: btRow.index > 0
+                                    anchors.top: parent.top
+                                    width: parent.width; height: 1
+                                    color: Theme.line
+                                }
                                 Column {
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: Math.round(16 * popover.uiScale)
+                                    anchors.right: actions.left
+                                    anchors.rightMargin: Math.round(8 * popover.uiScale)
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: Math.max(0, parent.width - btActBtn.width - (btRmBtn.visible ? btRmBtn.width + Math.round(6 * popover.uiScale) : 0) - Math.round(12 * popover.uiScale))
+                                    spacing: Math.round(2 * popover.uiScale)
                                     Text {
                                         width: parent.width
-                                        text: entry.name
+                                        text: btRow.entry.name
                                         color: Theme.fg
                                         font.family: Theme.font
-                                        font.weight: entry.connected ? Font.DemiBold : Font.Normal
+                                        font.weight: btRow.entry.connected ? Font.Medium : Font.Normal
                                         font.pixelSize: Math.round(15 * popover.uiScale)
                                         elide: Text.ElideRight
                                     }
                                     Text {
-                                        text: entry.connected ? "Подключено" : (entry.paired ? "Сопряжено" : "Доступно")
-                                        color: entry.connected ? Theme.accent : Theme.dim
+                                        text: btRow.entry.connected ? "Подключено" : (btRow.entry.paired ? "Сопряжено" : "Доступно")
+                                        color: btRow.entry.connected ? Theme.accent : Theme.dim
                                         font.family: Theme.font
                                         font.pixelSize: Math.round(13 * popover.uiScale)
                                     }
                                 }
-
-                                FlatBtn {
-                                    id: btActBtn
+                                Row {
+                                    id: actions
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Math.round(12 * popover.uiScale)
                                     anchors.verticalCenter: parent.verticalCenter
-                                    height: Math.round(26 * popover.uiScale)
-                                    label: entry.connected ? "Откл." : (entry.paired ? "Подкл." : "Связать")
-                                    active: entry.connected
-                                    onClicked: entry.connected ? BluetoothControl.disconnectDevice(entry.path)
-                                                                   : BluetoothControl.connectDevice(entry.path)
-                                }
-                                FlatBtn {
-                                    id: btRmBtn
-                                    visible: entry.paired
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    height: Math.round(26 * popover.uiScale)
-                                    label: "✕"
-                                    onClicked: BluetoothControl.removeDevice(entry.path)
+                                    spacing: Math.round(6 * popover.uiScale)
+                                    MetroButton {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        height: Math.round(30 * popover.uiScale)
+                                        uiScale: popover.uiScale
+                                        text: btRow.entry.connected ? "Откл." : (btRow.entry.paired ? "Подкл." : "Связать")
+                                        onClicked: btRow.entry.connected ? BluetoothControl.disconnectDevice(btRow.entry.path)
+                                                                           : BluetoothControl.connectDevice(btRow.entry.path)
+                                    }
+                                    GlyphButton {
+                                        visible: !!btRow.entry.paired
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        uiScale: popover.uiScale
+                                        size: Math.round(28 * popover.uiScale)
+                                        glyph: "✕"
+                                        accessibleName: "Забыть устройство"
+                                        onClicked: BluetoothControl.removeDevice(btRow.entry.path)
+                                    }
                                 }
                             }
                         }
+                    }
+                    EmptyCard {
+                        visible: BluetoothControl.available && !BluetoothControl.powered
+                        uiScale: popover.uiScale
+                        message: "Bluetooth выключен."
+                        actionText: "Включить"
+                        onActionClicked: BluetoothControl.setPowered(true)
+                    }
+                    EmptyCard {
+                        visible: BluetoothControl.available && BluetoothControl.powered && BluetoothControl.devices.length === 0
+                        uiScale: popover.uiScale
+                        message: BluetoothControl.discovering ? "Поиск устройств Bluetooth…" : "Нет устройств — начните поиск."
+                        actionText: BluetoothControl.discovering ? "Остановить" : "Найти"
+                        onActionClicked: BluetoothControl.setDiscovering(!BluetoothControl.discovering)
                     }
                 }
 
@@ -917,165 +1008,221 @@ Window {
                 Column {
                     visible: popover.mode === "calendar"
                     width: parent.width
-                    spacing: Math.round(10 * popover.uiScale)
+                    spacing: 0
 
-                    Row {
-                        width: parent.width
-                        spacing: Math.round(8 * popover.uiScale)
-                        Column {
-                            width: parent.width - dndBtn.width - Math.round(8 * popover.uiScale)
-                            Text {
-                                text: popover.two(popover.now.getHours()) + ":" + popover.two(popover.now.getMinutes()) + ":" + popover.two(popover.now.getSeconds())
-                                color: Theme.fg
-                                font.family: Theme.font
-                                font.weight: Font.Light
-                                font.pixelSize: Math.round(30 * popover.uiScale)
-                                lineHeight: 1.0
-                            }
-                            Text {
-                                text: popover.fullDateRu(popover.now)
-                                color: Theme.dim
-                                font.family: Theme.font
-                                font.pixelSize: Math.round(14 * popover.uiScale)
-                            }
-                        }
-                        FlatBtn {
-                            id: dndBtn
-                            anchors.verticalCenter: parent.verticalCenter
-                            label: Notifications.dnd ? "Не беспокоить: Вкл." : "Не беспокоить"
-                            active: Notifications.dnd
-                            onClicked: {
-                                const next = !Notifications.dnd
-                                Notifications.dnd = next
-                                Store.set("dnd", next)
-                            }
-                        }
-                    }
-
-                    // Навигация месяца
-                    Row {
-                        width: parent.width
-                        spacing: Math.round(6 * popover.uiScale)
-                        FlatBtn { label: "‹"; onClicked: popover.shiftMonth(-1) }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - Math.round(156 * popover.uiScale)
-                            horizontalAlignment: Text.AlignHCenter
-                            text: popover.monthNameRu(popover.calMonth) + " " + popover.calYear
-                            color: Theme.fg
-                            font.family: Theme.font
-                            font.weight: Font.DemiBold
-                            font.pixelSize: Math.round(16 * popover.uiScale)
-                        }
-                        FlatBtn { label: "›"; onClicked: popover.shiftMonth(1) }
-                        FlatBtn {
-                            label: "Сегодня"
-                            onClicked: {
-                                const t = new Date()
-                                popover.calYear = t.getFullYear()
-                                popover.calMonth = t.getMonth()
-                            }
-                        }
-                    }
-
-                    // Дни недели
-                    Row {
-                        width: parent.width
-                        Repeater {
-                            model: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
-                            delegate: Text {
-                                required property string modelData
-                                width: contentCol.width / 7
-                                horizontalAlignment: Text.AlignHCenter
-                                text: modelData
-                                color: Theme.dim
-                                font.family: Theme.font
-                                font.pixelSize: Math.round(13 * popover.uiScale)
-                            }
-                        }
-                    }
-
-                    // Сетка 6x7
-                    Grid {
-                        width: parent.width
-                        columns: 7
-                        Repeater {
-                            model: popover.mode === "calendar" ? popover.calendarCells(popover.calYear, popover.calMonth) : []
-                            delegate: Rectangle {
-                                required property var modelData
-                                width: contentCol.width / 7
-                                height: Math.round(30 * popover.uiScale)
-                                color: modelData.isToday ? Theme.accent : "transparent"
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: modelData.day
-                                    color: modelData.isToday ? Theme.fg : (modelData.inMonth ? Theme.fg : Qt.rgba(1, 1, 1, 0.30))
-                                    font.family: Theme.font
-                                    font.weight: modelData.isToday ? Font.DemiBold : Font.Normal
-                                    font.pixelSize: Math.round(14 * popover.uiScale)
-                                }
-                            }
-                        }
-                    }
-
-                    // Короткий список уведомлений
-                    Rectangle { width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.12) }
-                    Row {
-                        width: parent.width
-                        Text {
-                            width: parent.width - clrBtn.width - Math.round(8 * popover.uiScale)
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "Уведомления (" + Notifications.items.length + ")"
-                            color: Theme.dim
-                            font.family: Theme.font
-                            font.pixelSize: Math.round(14 * popover.uiScale)
-                        }
-                        FlatBtn {
-                            id: clrBtn
-                            visible: Notifications.items.length > 0
-                            height: Math.round(24 * popover.uiScale)
-                            label: "Очистить"
-                            onClicked: Notifications.clearAll()
-                        }
-                    }
-                    Text {
-                        visible: Notifications.items.length === 0
-                        text: "Нет уведомлений"
-                        color: Theme.dim
-                        font.family: Theme.font
-                        font.pixelSize: Math.round(14 * popover.uiScale)
-                    }
-                    Repeater {
-                        model: popover.mode === "calendar" ? Notifications.items.slice(0, 4) : []
-                        delegate: Rectangle {
-                            required property var modelData
-                            width: contentCol.width
-                            height: notifCol.implicitHeight + Math.round(10 * popover.uiScale)
-                            color: Qt.rgba(1, 1, 1, 0.05)
+                    Heading { uiScale: popover.uiScale; text: "Сейчас" }
+                    SettingsCard {
+                        uiScale: popover.uiScale
+                        Item {
+                            width: parent.width
+                            height: Math.round(88 * popover.uiScale)
                             Column {
-                                id: notifCol
-                                anchors.fill: parent
-                                anchors.margins: Math.round(5 * popover.uiScale)
+                                anchors.left: parent.left
+                                anchors.leftMargin: Math.round(16 * popover.uiScale)
+                                anchors.right: parent.right
+                                anchors.rightMargin: Math.round(16 * popover.uiScale)
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: Math.round(2 * popover.uiScale)
                                 Text {
                                     width: parent.width
-                                    text: modelData.summary || modelData.appName || "Уведомление"
+                                    elide: Text.ElideRight
+                                    text: popover.two(popover.now.getHours()) + ":" + popover.two(popover.now.getMinutes()) + ":" + popover.two(popover.now.getSeconds())
                                     color: Theme.fg
                                     font.family: Theme.font
-                                    font.weight: Font.DemiBold
-                                    font.pixelSize: Math.round(14 * popover.uiScale)
-                                    elide: Text.ElideRight
+                                    font.weight: Font.Light
+                                    font.pixelSize: Math.round(30 * popover.uiScale)
+                                    lineHeight: 1.0
                                 }
                                 Text {
-                                    visible: (modelData.body || "") !== ""
                                     width: parent.width
-                                    text: modelData.body || ""
+                                    elide: Text.ElideRight
+                                    text: popover.fullDateRu(popover.now)
                                     color: Theme.dim
                                     font.family: Theme.font
-                                    font.pixelSize: Math.round(13 * popover.uiScale)
-                                    elide: Text.ElideRight
+                                    font.pixelSize: Math.round(14 * popover.uiScale)
                                 }
                             }
                         }
+                        SettingRow {
+                            uiScale: popover.uiScale
+                            title: "Не беспокоить"
+                            description: Notifications.dnd ? "Уведомления скрыты" : "Показывать уведомления"
+                            Toggle {
+                                uiScale: popover.uiScale
+                                checked: Notifications.dnd
+                                onToggled: (v) => { Notifications.dnd = v; Store.set("dnd", v) }
+                            }
+                        }
+                    }
+
+                    Heading { uiScale: popover.uiScale; text: "Календарь" }
+                    SettingsCard {
+                        uiScale: popover.uiScale
+                        Item {
+                            width: parent.width
+                            height: calInner.height + Math.round(32 * popover.uiScale)
+                            Item {
+                                id: calInner
+                                x: Math.round(16 * popover.uiScale)
+                                y: Math.round(16 * popover.uiScale)
+                                width: parent.width - Math.round(32 * popover.uiScale)
+                                height: monthRow.height + Math.round(6 * popover.uiScale) + weekdays.height + Math.round(6 * popover.uiScale) + calGrid.height
+
+                                Row {
+                                    id: monthRow
+                                    width: parent.width
+                                    height: Math.round(30 * popover.uiScale)
+                                    spacing: Math.round(6 * popover.uiScale)
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width - monthPrev.width - monthNext.width - todayBtn.width - 3 * monthRow.spacing
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: popover.monthNameRu(popover.calMonth) + " " + popover.calYear
+                                        color: Theme.fg
+                                        font.family: Theme.font
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: Math.round(15 * popover.uiScale)
+                                        elide: Text.ElideRight
+                                    }
+                                    GlyphButton {
+                                        id: monthPrev
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        uiScale: popover.uiScale
+                                        size: Math.round(30 * popover.uiScale)
+                                        outlined: true
+                                        glyph: "‹"
+                                        accessibleName: "Предыдущий месяц"
+                                        onClicked: popover.shiftMonth(-1)
+                                    }
+                                    GlyphButton {
+                                        id: monthNext
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        uiScale: popover.uiScale
+                                        size: Math.round(30 * popover.uiScale)
+                                        outlined: true
+                                        glyph: "›"
+                                        accessibleName: "Следующий месяц"
+                                        onClicked: popover.shiftMonth(1)
+                                    }
+                                    MetroButton {
+                                        id: todayBtn
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        uiScale: popover.uiScale
+                                        height: Math.round(30 * popover.uiScale)
+                                        text: "Сегодня"
+                                        onClicked: {
+                                            const t = new Date()
+                                            popover.calYear = t.getFullYear()
+                                            popover.calMonth = t.getMonth()
+                                        }
+                                    }
+                                }
+
+                                Row {
+                                    id: weekdays
+                                    anchors.top: monthRow.bottom
+                                    anchors.topMargin: Math.round(6 * popover.uiScale)
+                                    width: parent.width
+                                    Repeater {
+                                        model: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+                                        delegate: Text {
+                                            required property string modelData
+                                            width: calInner.width / 7
+                                            horizontalAlignment: Text.AlignHCenter
+                                            text: modelData
+                                            color: Theme.dim
+                                            font.family: Theme.font
+                                            font.pixelSize: Math.round(13 * popover.uiScale)
+                                        }
+                                    }
+                                }
+
+                                Grid {
+                                    id: calGrid
+                                    anchors.top: weekdays.bottom
+                                    anchors.topMargin: Math.round(6 * popover.uiScale)
+                                    width: parent.width
+                                    columns: 7
+                                    Repeater {
+                                        model: popover.mode === "calendar" ? popover.calendarCells(popover.calYear, popover.calMonth) : []
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            width: calInner.width / 7
+                                            height: Math.round(30 * popover.uiScale)
+                                            color: modelData.isToday ? Theme.accent : "transparent"
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: modelData.day
+                                                color: modelData.isToday ? Theme.fg : (modelData.inMonth ? Theme.fg : Theme.muted)
+                                                font.family: Theme.font
+                                                font.weight: modelData.isToday ? Font.DemiBold : Font.Normal
+                                                font.pixelSize: Math.round(14 * popover.uiScale)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Heading { uiScale: popover.uiScale; text: "Уведомления" }
+                    SettingsCard {
+                        visible: Notifications.items.length > 0
+                        uiScale: popover.uiScale
+                        SettingRow {
+                            uiScale: popover.uiScale
+                            title: "Уведомления (" + Notifications.items.length + ")"
+                            description: "Показаны последние"
+                            MetroButton {
+                                uiScale: popover.uiScale
+                                text: "Очистить"
+                                onClicked: Notifications.clearAll()
+                            }
+                        }
+                        Repeater {
+                            model: popover.mode === "calendar" ? Notifications.items.slice(0, 4) : []
+                            delegate: Item {
+                                required property var modelData
+                                required property int index
+                                width: parent.width
+                                height: notifCol.implicitHeight + Math.round(20 * popover.uiScale)
+                                Rectangle {
+                                    visible: index > 0
+                                    width: parent.width; height: 1
+                                    color: Theme.line
+                                }
+                                Column {
+                                    id: notifCol
+                                    x: Math.round(16 * popover.uiScale)
+                                    y: Math.round(10 * popover.uiScale)
+                                    width: parent.width - Math.round(32 * popover.uiScale)
+                                    spacing: Math.round(2 * popover.uiScale)
+                                    Text {
+                                        width: parent.width
+                                        text: modelData.summary || modelData.appName || "Уведомление"
+                                        color: Theme.fg
+                                        font.family: Theme.font
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: Math.round(14 * popover.uiScale)
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        visible: (modelData.body || "") !== ""
+                                        width: parent.width
+                                        text: modelData.body || ""
+                                        color: Theme.dim
+                                        font.family: Theme.font
+                                        font.pixelSize: Math.round(13 * popover.uiScale)
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    EmptyCard {
+                        visible: Notifications.items.length === 0
+                        uiScale: popover.uiScale
+                        message: "Нет уведомлений."
                     }
                 }
             }
