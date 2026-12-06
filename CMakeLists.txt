@@ -56,6 +56,7 @@ qt_add_executable(tessera
     src/inifile.cpp src/inifile.h
     src/keyboardlayouts.cpp src/keyboardlayouts.h
     src/labwcconfig.cpp src/labwcconfig.h
+    src/wayfireconfig.cpp src/wayfireconfig.h
     src/displays.cpp src/displays.h
     src/wayfireipc.cpp src/wayfireipc.h
     src/audiomixer.cpp src/audiomixer.h
@@ -287,6 +288,16 @@ if(BUILD_TESTING)
     target_include_directories(labwcconfig-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(labwcconfig-test PRIVATE Qt6::Core Qt6::Gui)
     add_test(NAME labwcconfig COMMAND labwcconfig-test)
+    add_executable(wayfireconfig-test tests/wayfireconfig_test.cpp
+        src/wayfireconfig.cpp src/wayfireconfig.h
+        src/labwcconfig.cpp src/labwcconfig.h
+        src/inifile.cpp src/inifile.h
+        src/keyboardlayouts.cpp src/keyboardlayouts.h)
+    target_include_directories(wayfireconfig-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_definitions(wayfireconfig-test PRIVATE TESSERA_DECOR_PLUGIN_PATH="${TESSERA_DECOR_PLUGIN_PATH}"
+    TESSERA_SNAP_PLUGIN_PATH="${TESSERA_SNAP_PLUGIN_PATH}")
+    target_link_libraries(wayfireconfig-test PRIVATE Qt6::Core Qt6::Gui)
+    add_test(NAME wayfireconfig COMMAND wayfireconfig-test)
     add_executable(sysinfo-test tests/sysinfo_test.cpp src/sysinfo.cpp src/sysinfo.h)
     target_include_directories(sysinfo-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(sysinfo-test PRIVATE Qt6::Core Qt6::Qml)
@@ -322,7 +333,7 @@ if(BUILD_TESTING)
         target_link_libraries(toplevels-test PRIVATE LayerShellQt::Interface)
     endif()
     add_test(NAME toplevels COMMAND toplevels-test)
-    add_executable(inputsettings-test tests/inputsettings_test.cpp src/inputsettings.cpp src/inputsettings.h src/inifile.cpp src/inifile.h src/keyboardlayouts.cpp src/keyboardlayouts.h src/labwcconfig.cpp src/labwcconfig.h src/wayfireipc.cpp src/wayfireipc.h src/toplevels.cpp src/toplevels.h src/appmodel.cpp src/appmodel.h)
+    add_executable(inputsettings-test tests/inputsettings_test.cpp src/inputsettings.cpp src/inputsettings.h src/inifile.cpp src/inifile.h src/keyboardlayouts.cpp src/keyboardlayouts.h src/labwcconfig.cpp src/labwcconfig.h src/wayfireconfig.cpp src/wayfireconfig.h src/wayfireipc.cpp src/wayfireipc.h src/toplevels.cpp src/toplevels.h src/appmodel.cpp src/appmodel.h)
     target_include_directories(inputsettings-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_definitions(inputsettings-test PRIVATE TESSERA_DECOR_PLUGIN_PATH="${TESSERA_DECOR_PLUGIN_PATH}"
     TESSERA_SNAP_PLUGIN_PATH="${TESSERA_SNAP_PLUGIN_PATH}")
@@ -338,6 +349,7 @@ if(BUILD_TESTING)
         src/inifile.cpp src/inifile.h
         src/keyboardlayouts.cpp src/keyboardlayouts.h
         src/labwcconfig.cpp src/labwcconfig.h
+        src/wayfireconfig.cpp src/wayfireconfig.h
         src/wayfireipc.cpp src/wayfireipc.h
         src/toplevels.cpp src/toplevels.h
         src/appmodel.cpp src/appmodel.h)

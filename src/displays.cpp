@@ -1,5 +1,7 @@
 #include "displays.h"
+#include "inifile.h"
 #include "inputsettings.h"
+#include "wayfireconfig.h"
 
 #include <QDebug>
 #include <QDir>
@@ -333,9 +335,9 @@ QString Displays::updateWayfireOutputSection(const QString &existingIni,
     const QString mode = QStringLiteral("%1x%2@%3").arg(width).arg(height).arg(mhz);
     QString scaleText = QString::number(scale > 0.0 ? scale : 1.0, 'g', 6);
 
-    // Переиспользуем общий INI-редактор InputSettings: он сохраняет
-    // комментарии, дубликаты секций и переводы строк.
-    return InputSettings::updateWayfireIniSection(
+    // Переиспользуем общий INI-редактор: он сохраняет комментарии,
+    // дубликаты секций и переводы строк.
+    return IniFile::updateSection(
         existingIni,
         QStringLiteral("output:%1").arg(outputName),
         {
@@ -593,7 +595,7 @@ void Displays::keep()
 
     if (!m_appliedState.isEmpty()) {
         if (InputSettings::instance()->activeCompositor() == QLatin1String("wayfire")) {
-            const QString path = InputSettings::userWayfireIniPath();
+            const QString path = WayfireConfig::userIniPath();
             QString existing;
             QFile file(path);
             if (file.exists()) {

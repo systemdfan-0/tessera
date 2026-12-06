@@ -7,8 +7,6 @@
 #include <QString>
 #include <QStringList>
 #include <QTimer>
-#include <functional>
-#include "labwcconfig.h"
 #include "singleton.h"
 
 class VirtualKeyboardManager;
@@ -42,40 +40,6 @@ class InputSettings : public QObject
     Q_PROPERTY(QString currentLayoutName READ currentLayoutName NOTIFY layoutChanged)
 
 public:
-    struct WayfireConfig {
-        LabwcConfig::EnvConfig env;
-        LabwcConfig::RcConfig rc;
-        QString windowAnimations = QStringLiteral("normal");
-        // Мышь и тачпад в Wayfire настраиваются отдельными ключами; храним их порознь,
-        // чтобы сохранение одного устройства не затирало настройки другого.
-        bool hasMousePointerSpeed = false;
-        double mousePointerSpeed = 0.0;
-        bool hasTouchpadPointerSpeed = false;
-        double touchpadPointerSpeed = 0.0;
-        bool hasMouseNaturalScroll = false;
-        bool mouseNaturalScroll = false;
-        bool hasTouchpadNaturalScroll = false;
-        bool touchpadNaturalScroll = false;
-    };
-
-    // Результат версионированной миграции пользовательского wayfire.ini.
-    enum class WayfireMigrationAction {
-        Unchanged, // версия пользовательского файла не меньше системной
-        Seeded,    // пользовательского файла не было — скопирован шаблон
-        Migrated,  // старый файл сохранён в .bak-<версия>, ключи перенесены
-        Repaired,  // файл был нерабочим — сохранён в .broken, взят шаблон
-        Failed     // миграция невозможна (системный шаблон/запись и т. п.)
-    };
-
-    struct WayfireMigrationResult {
-        WayfireMigrationAction action = WayfireMigrationAction::Failed;
-        int oldVersion = 0;
-        int newVersion = 0;
-        QString backupPath;
-        QString error;
-        bool ok() const { return action != WayfireMigrationAction::Failed; }
-    };
-
     TESSERA_SINGLETON(InputSettings)
     explicit InputSettings(QObject *parent = nullptr);
     ~InputSettings() override;
@@ -124,63 +88,7 @@ public:
                                           const QString &wayfireCfgEnv,
                                           const QString &wayfireSocketEnv,
                                           const QString &labwcPidEnv);
-    static QString layoutShortLabel(const QString &code);
-    static QString grpOptionForShortcut(const QString &shortcutId);
-    // Набор grp:*-опций для Wayfire: win_space переезжает в биндинг [command],
-    // иначе XKB и одиночный <super> конфликтуют.
-    static QString wayfireXkbGrpOptions(const QString &shortcutId);
-    static bool shortcutUsesWinSpace(const QString &shortcutId);
-    static QString shortcutFromGrpOptions(const QString &options);
-    static WayfireConfig parseWayfireIniText(const QString &ini);
-    static QString updateWayfireIniSection(const QString &existingIni,
-                                           const QString &section,
-                                           const QList<QPair<QString, QString>> &updates);
-    static QString updateWayfireIniText(const QString &existingIni,
-                                        const QStringList &layouts,
-                                        const QString &shortcutId,
-                                        int repeatDelay,
-                                        int repeatRate,
-                                        double pointerSpeed,
-                                        bool naturalScroll,
-                                        bool tapToClick,
-                                        bool windowDecorations,
-                                        const QString &cursorTheme,
-                                        int cursorSize,
-                                        const QString &windowAnimations,
-                                        const QString &pointerDevice = QString());
-    static bool ensureUserWayfireIni(const QString &userIniPath, const QString &systemIniPath);
-    static bool wayfireIniUsable(const QString &ini);
 
-    // Откат на встроенный decoration, если libtessera-decor.so не установлен.
-    // exists() внедряется в тестах, чтобы не зависеть от машины.
-    using FileExistsFn = std::function<bool(const QString &)>;
-    static bool tesseraDecorPluginInstalled(const FileExistsFn &exists = {});
-    // Откат на штатные плагины: и tessera-decor → decoration, и без
-    // tessera-snap — Super+стрелки обратно в [grid]/[wm-actions].
-    static QString applyDecorFallback(const QString &ini, const FileExistsFn &exists = {});
-    static bool tesseraSnapPluginInstalled(const FileExistsFn &exists = {});
-    static QString applySnapFallback(const QString &ini, const FileExistsFn &exists = {});
-    // Секция, в которую пишется ignore_views: tessera-decor или decoration.
-    static QString wayfireDecorSection(const QString &ini);
-    // Синхронизация accent_color/active_color в [tessera-decor] пользователя.
-    static bool syncWayfireDecorIni(const QString &iniPath, const QColor &accent);
-
-    // Версионированная миграция пользовательского wayfire.ini.
-    // Единственный список пользовательских ключей: ровно то, что пишет
-    // updateWayfireIniText (InputSettings). Системный шаблон обновляется,
-    // пользовательские значения этих ключей переносятся на новую версию.
-    static int wayfireConfigVersion(const QString &ini);
-    static QList<QPair<QString, QString>> managedWayfireKeys();
-    static QString rebaseWayfireIni(const QString &userIni, const QString &systemIni,
-                                    const FileExistsFn &exists = {});
-    static WayfireMigrationResult migrateUserWayfireIni(const QString &userIniPath,
-                                                        const QString &systemIniPath,
-                                                        const FileExistsFn &exists = {});
-
-    static QString userConfigDir();
-    static QString systemConfigDir();
-    static QString userWayfireIniPath();
-    static QString systemWayfireIniPath();
     static QString userCompositorFile();
 
     // Вызывается из C-коллбэка wl_keyboard
