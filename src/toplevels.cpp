@@ -362,6 +362,33 @@ void Toplevels::configurePopoverWindow(QObject *window, int rightMargin, int bot
 #endif
 }
 
+void Toplevels::configureOsdWindow(QObject *window, int leftMargin, int bottomMargin)
+{
+    auto *w = qobject_cast<QWindow *>(window);
+    if (!w) return;
+
+#ifdef TESSERA_HAS_LAYER_SHELL
+    if (QGuiApplication::platformName().contains(QLatin1String("wayland"), Qt::CaseInsensitive)) {
+        if (auto *ls = LayerShellQt::Window::get(w)) {
+            // OSD поверх всего, по центру снизу: заголовок «Пуска» живёт слева
+            // сверху, и индикатор не перекрывает его. Без клавиатурного фокуса
+            // и без места в панели задач.
+            ls->setLayer(LayerShellQt::Window::LayerOverlay);
+            ls->setAnchors(LayerShellQt::Window::Anchors(
+                LayerShellQt::Window::AnchorBottom | LayerShellQt::Window::AnchorLeft));
+            ls->setExclusiveZone(-1);
+            ls->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
+            ls->setMargins(QMargins(qMax(0, leftMargin), 0, 0, qMax(0, bottomMargin)));
+            ls->setScope(QStringLiteral("tessera-osd"));
+        }
+    }
+#else
+    Q_UNUSED(w);
+    Q_UNUSED(leftMargin);
+    Q_UNUSED(bottomMargin);
+#endif
+}
+
 int Toplevels::indexOfId(quint64 id) const
 {
     for (int i = 0; i < m_entries.size(); ++i) {

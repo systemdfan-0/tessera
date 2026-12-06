@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QEventLoop>
 #include <QTimer>
+#include <cmath>
 #include <cstdio>
 
 #define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); return 1; } } while (0)
@@ -42,6 +43,18 @@ int main(int argc, char **argv)
     CHECK(QS::parseBluetoothctl("Controller AA:BB (public)\n\tPowered: no\n") == 0);
     CHECK(QS::parseBluetoothctl("No default controller available\n") == -1);
     CHECK(QS::parseBluetoothctl("") == -1);
+
+    // Клавиши мультимедиа: шаг 5 %, громкость не выше 100 %, яркость не ниже 5 %.
+    CHECK(qAbs(QS::clampVolumeStep(0.50, 0.05) - 0.55) < 1e-9);
+    CHECK(qAbs(QS::clampVolumeStep(0.55, -0.05) - 0.50) < 1e-9);
+    CHECK(qAbs(QS::clampVolumeStep(0.98, 0.05) - 1.00) < 1e-9);
+    CHECK(qAbs(QS::clampVolumeStep(0.02, -0.05) - 0.00) < 1e-9);
+    CHECK(qAbs(QS::clampBrightnessStep(0.50, 0.05) - 0.55) < 1e-9);
+    CHECK(qAbs(QS::clampBrightnessStep(0.99, 0.05) - 1.00) < 1e-9);
+    CHECK(qAbs(QS::clampBrightnessStep(0.06, -0.05) - 0.05) < 1e-9);
+    CHECK(qAbs(QS::clampBrightnessStep(0.05, -0.05) - 0.05) < 1e-9);
+    CHECK(qAbs(QS::clampVolumeStep(0.5, NAN) - 0.5) < 1e-9);
+    CHECK(qAbs(QS::clampBrightnessStep(0.5, NAN) - 0.5) < 1e-9);
 
     // Только чтение: refresh() не блокирует и не падает, даже если утилит нет
     QS qs;

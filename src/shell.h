@@ -51,6 +51,13 @@ signals:
     void clipboardRequested();
     void wallpaperRequested(const QString &path);
     void layoutNextRequested();
+    // Клавиши мультимедиа в сеансе: значение меняет QuickSettings, OSD — Main.qml.
+    void volumeUpRequested();
+    void volumeDownRequested();
+    void muteRequested();
+    void micMuteRequested();
+    void brightnessUpRequested();
+    void brightnessDownRequested();
 
 private:
     QLocalServer m_server;

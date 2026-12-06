@@ -117,13 +117,13 @@ int main(int argc, char *argv[])
                                   "Повторный запуск показывает или прячет Пуск: привяжите `tessera-shell` к клавише Super.");
     cli.addHelpOption();
     cli.addVersionOption();
-    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, pcsettings[:категория], charms, glance, switcher, search, layout-next, clipboard или wallpaper <картинка>", "[command] [file]");
+    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, pcsettings[:категория], charms, glance, switcher, search, layout-next, clipboard, volume-up, volume-down, mute, mic-mute, brightness-up, brightness-down или wallpaper <картинка>", "[command] [file]");
     QCommandLineOption windowed("windowed", "Открыть в окне, а не на весь экран");
     QCommandLineOption taskbarOpt("taskbar", "Включить панель задач даже вне сеанса Tessera");
     QCommandLineOption screenshot("screenshot", "Сохранить снимок интерфейса в файл и выйти", "file");
     QCommandLineOption size("size", "Размер окна для --screenshot, например 1920x1080", "WxH", "1920x1080");
     QCommandLineOption delay("delay", "Пауза перед снимком, мс", "ms", "1800");
-    QCommandLineOption view("view", "Экран при запуске: start, apps, settings, pcsettings[:категория], edit, glance, switcher, clipboard, quick, popover:<audio|wifi|bluetooth|calendar>", "name", "start");
+    QCommandLineOption view("view", "Экран при запуске: start, apps, settings, pcsettings[:категория], edit, glance, switcher, clipboard, quick, popover:<audio|wifi|bluetooth|calendar>, osd:<volume|mute|brightness>", "name", "start");
     QCommandLineOption dry("dry-run", "Не запускать приложения, только писать в журнал");
     QCommandLineOption actions("actions", "Для --screenshot: действия до снимка, например \"click:300,400;wait:400;rclick:300,400;drag:300,400,900,400;wheel:800,400,0,-300;type:fir;key:esc\"", "list");
     cli.addOptions({ windowed, taskbarOpt, screenshot, size, delay, view, dry, actions });
@@ -149,12 +149,24 @@ int main(int argc, char *argv[])
         // «hide» без запущенной оболочки: поднимаем рабочий стол и панель задач,
         // но экран «Пуск» не показываем.
         if (cmd == "hide") shell->setStartView("hidden");
+        // Клавиши мультимедиа не должны открывать Пуск: OSD — отдельное окно.
+        const bool mediaCommand = cmd == "volume-up" || cmd == "volume-down" || cmd == "mute"
+            || cmd == "mic-mute" || cmd == "brightness-up" || cmd == "brightness-down";
+        if (mediaCommand && !cli.isSet(view)) shell->setStartView("hidden");
         if (cmd == "settings") shell->setStartView("settings");
         if (cmd.startsWith("pcsettings")) shell->setStartView(cmd);
         if (cmd == "glance") QTimer::singleShot(0, shell, [shell] { emit shell->glanceRequested(); });
         if (cmd == "switcher") QTimer::singleShot(0, shell, [shell] { emit shell->switcherRequested(); });
         if (cmd == "search") QTimer::singleShot(0, shell, [shell] { emit shell->searchRequested(); });
         if (cmd == "clipboard") QTimer::singleShot(0, shell, [shell] { emit shell->clipboardRequested(); });
+        if (mediaCommand) QTimer::singleShot(0, shell, [shell, cmd] {
+            if (cmd == "volume-up") emit shell->volumeUpRequested();
+            else if (cmd == "volume-down") emit shell->volumeDownRequested();
+            else if (cmd == "mute") emit shell->muteRequested();
+            else if (cmd == "mic-mute") emit shell->micMuteRequested();
+            else if (cmd == "brightness-up") emit shell->brightnessUpRequested();
+            else if (cmd == "brightness-down") emit shell->brightnessDownRequested();
+        });
     }
 
     for (const char *f : { ":/qt/qml/Tessera/fonts/FiraSans-Light.ttf", ":/qt/qml/Tessera/fonts/FiraSans-Regular.ttf",
@@ -288,8 +300,19 @@ int main(int argc, char *argv[])
                 if (!qw) continue;
                 const QImage overlay = qw->grabWindow();
                 if (overlay.isNull()) continue;
-                painter.drawImage(img.width() - overlay.width() - 16,
-                                  img.height() - overlay.height() - 64, overlay);
+                // OSD прижат к нижнему центру; панели — справа снизу.
+                int ox = img.width() - overlay.width() - 16;
+                int oy = img.height() - overlay.height() - 64;
+                const QString anchor = w->property("tesseraOverlayAnchor").toString();
+                const int margin = qMax(0, w->property("tesseraOverlayMargin").toInt());
+                if (anchor == QLatin1String("topLeft")) {
+                    ox = margin;
+                    oy = margin;
+                } else if (anchor == QLatin1String("bottomCenter")) {
+                    ox = (img.width() - overlay.width()) / 2;
+                    oy = img.height() - overlay.height() - margin;
+                }
+                painter.drawImage(ox, oy, overlay);
             }
             painter.end();
             const bool ok = img.save(out);

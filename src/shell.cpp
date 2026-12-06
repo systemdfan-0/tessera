@@ -55,6 +55,12 @@ bool Shell::listenOrForward(const QString &command)
                 else if (cmd == "search") emit searchRequested();
                 else if (cmd == "layout-next") emit layoutNextRequested();
                 else if (cmd == "clipboard") emit clipboardRequested();
+                else if (cmd == "volume-up") emit volumeUpRequested();
+                else if (cmd == "volume-down") emit volumeDownRequested();
+                else if (cmd == "mute") emit muteRequested();
+                else if (cmd == "mic-mute") emit micMuteRequested();
+                else if (cmd == "brightness-up") emit brightnessUpRequested();
+                else if (cmd == "brightness-down") emit brightnessDownRequested();
                 else if (cmd == "show") emit showRequested();
                 else if (cmd == "hide") emit hideRequested();
                 else if (cmd == "quit") quit();

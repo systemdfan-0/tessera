@@ -57,6 +57,7 @@ public:
     Q_INVOKABLE void configureTaskbarWindow(QObject *window, int height);
     Q_INVOKABLE void configureWallpaperWindow(QObject *window, QObject *screen = nullptr);
     Q_INVOKABLE void configurePopoverWindow(QObject *window, int rightMargin, int bottomMargin);
+    Q_INVOKABLE void configureOsdWindow(QObject *window, int leftMargin, int bottomMargin);
 
     // Чистые вспомогательные функции и методы для модульных тестов
     static bool isTesseraSession(const QString &xdgCurrentDesktop);

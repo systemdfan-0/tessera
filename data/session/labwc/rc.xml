@@ -149,15 +149,15 @@
       <action name="ToggleShowDesktop" />
     </keybind>
 
-    <!-- Мультимедиа и яркость (без жёстких зависимостей) -->
+    <!-- Мультимедиа и яркость: общий OSD Tessera, как в сеансе Wayfire -->
     <keybind key="XF86AudioRaiseVolume">
-      <action name="Execute" command="sh -c 'command -v wpctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+'" />
+      <action name="Execute" command="tessera-shell volume-up" />
     </keybind>
     <keybind key="XF86AudioLowerVolume">
-      <action name="Execute" command="sh -c 'command -v wpctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-'" />
+      <action name="Execute" command="tessera-shell volume-down" />
     </keybind>
     <keybind key="XF86AudioMute">
-      <action name="Execute" command="sh -c 'command -v wpctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle'" />
+      <action name="Execute" command="tessera-shell mute" />
     </keybind>
     <keybind key="XF86AudioPlay">
       <action name="Execute" command="sh -c 'command -v playerctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; playerctl play-pause'" />
@@ -169,13 +169,13 @@
       <action name="Execute" command="sh -c 'command -v playerctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; playerctl previous'" />
     </keybind>
     <keybind key="XF86AudioMicMute">
-      <action name="Execute" command="sh -c 'command -v wpctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle'" />
+      <action name="Execute" command="tessera-shell mic-mute" />
     </keybind>
     <keybind key="XF86MonBrightnessUp">
-      <action name="Execute" command="sh -c 'command -v brightnessctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; brightnessctl set 5%+'" />
+      <action name="Execute" command="tessera-shell brightness-up" />
     </keybind>
     <keybind key="XF86MonBrightnessDown">
-      <action name="Execute" command="sh -c 'command -v brightnessctl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; brightnessctl set 5%-'" />
+      <action name="Execute" command="tessera-shell brightness-down" />
     </keybind>
 
     <!-- Сеанс -->

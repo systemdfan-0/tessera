@@ -89,6 +89,23 @@ int QuickSettings::parseBluetoothctl(const QString &out)
     return -1;
 }
 
+double QuickSettings::clampVolumeStep(double current, double delta)
+{
+    if (!std::isfinite(current)) current = 0.0;
+    if (!std::isfinite(delta)) delta = 0.0;
+    // Клавиши громкости никогда не выводят выше 100 % (в отличие от ползунка
+    // микшера приложений, где AudioMixer разрешает до 150 %).
+    return qBound(0.0, current + delta, 1.0);
+}
+
+double QuickSettings::clampBrightnessStep(double current, double delta)
+{
+    if (!std::isfinite(current)) current = 0.05;
+    if (!std::isfinite(delta)) delta = 0.0;
+    // Ниже 5 % экран стал бы чёрным — тот же предел, что и у ползунка.
+    return qBound(0.05, current + delta, 1.0);
+}
+
 // ---- процессы ----
 
 bool QuickSettings::have(const QString &tool)
@@ -153,6 +170,21 @@ void QuickSettings::readVolume()
                 m_hasVolume = v.ok;
                 m_volumeRaw = v.ok ? v.raw : 0;
                 m_muted = v.ok && v.muted;
+                emit changed();
+            }
+        });
+}
+
+void QuickSettings::readMic()
+{
+    if (!have(QStringLiteral("wpctl"))) return;
+    run(QStringLiteral("wpctl"), { QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@") },
+        [this](bool ok, const QString &out) {
+            const Volume v = ok ? parseWpctl(out) : Volume();
+            if (!v.ok) return;
+            if (!m_hasMic || v.muted != m_micMuted) {
+                m_hasMic = true;
+                m_micMuted = v.muted;
                 emit changed();
             }
         });
@@ -298,4 +330,123 @@ void QuickSettings::setBluetooth(bool on)
     emit changed();
     run(QStringLiteral("bluetoothctl"), { QStringLiteral("power"), on ? QStringLiteral("on") : QStringLiteral("off") },
         [this](bool, const QString &) { readBluetooth(); });
+}
+
+// ---- команды клавиш мультимедиа ----
+//
+// Это единственные места, где шаг клавиш меняет значение. Если утилиты нет,
+// метод молча выходит: в тестовом окружении и на машинах без PipeWire
+// команды становятся no-op, OSD не появляется и системные значения не трогаются.
+
+void QuickSettings::stepVolume(double delta)
+{
+    if (!have(QStringLiteral("wpctl")) || !std::isfinite(delta)) return;
+    const bool burst = m_volStepClock.isValid() && m_volStepClock.elapsed() < 1500;
+    m_volStepClock.restart();
+    if (m_hasVolume && burst) {
+        m_volumeRaw = clampVolumeStep(m_volumeRaw, delta);
+        emit changed();
+        m_volWanted = m_volumeRaw;
+        m_volPending = true;
+        pumpVolume();
+        emit commandApplied(QStringLiteral("volume"));
+        return;
+    }
+
+    m_volStepPending += delta;
+    if (m_volStepReading) return;
+    m_volStepReading = true;
+    run(QStringLiteral("wpctl"), { QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@") },
+        [this](bool ok, const QString &out) {
+            m_volStepReading = false;
+            const double deltaTotal = m_volStepPending;
+            m_volStepPending = 0;
+            const Volume v = ok ? parseWpctl(out) : Volume();
+            if (!v.ok) return;
+            m_hasVolume = true;
+            m_muted = v.muted;
+            m_volumeRaw = clampVolumeStep(v.raw, deltaTotal);
+            emit changed();
+            m_volWanted = m_volumeRaw;
+            m_volPending = true;
+            pumpVolume();
+            emit commandApplied(QStringLiteral("volume"));
+        });
+}
+
+void QuickSettings::toggleMuteCommand()
+{
+    if (!have(QStringLiteral("wpctl"))) return;
+    if (m_hasVolume) {
+        toggleMute();
+        emit commandApplied(QStringLiteral("mute"));
+        return;
+    }
+
+    run(QStringLiteral("wpctl"), { QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@") },
+        [this](bool ok, const QString &out) {
+            const Volume v = ok ? parseWpctl(out) : Volume();
+            if (!v.ok) return;
+            m_hasVolume = true;
+            m_volumeRaw = v.raw;
+            m_muted = !v.muted;
+            emit changed();
+            run(QStringLiteral("wpctl"),
+                { QStringLiteral("set-mute"), QStringLiteral("@DEFAULT_AUDIO_SINK@"),
+                  v.muted ? QStringLiteral("0") : QStringLiteral("1") },
+                [this](bool, const QString &) { readVolume(); });
+            emit commandApplied(QStringLiteral("mute"));
+        });
+}
+
+void QuickSettings::toggleMicMuteCommand()
+{
+    if (!have(QStringLiteral("wpctl"))) return;
+    run(QStringLiteral("wpctl"), { QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@") },
+        [this](bool ok, const QString &out) {
+            const Volume v = ok ? parseWpctl(out) : Volume();
+            if (!v.ok) return;
+            m_hasMic = true;
+            m_micMuted = !v.muted;
+            emit changed();
+            run(QStringLiteral("wpctl"),
+                { QStringLiteral("set-mute"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@"),
+                  v.muted ? QStringLiteral("0") : QStringLiteral("1") },
+                [this](bool, const QString &) { readMic(); });
+            emit commandApplied(QStringLiteral("mic"));
+        });
+}
+
+void QuickSettings::stepBrightness(double delta)
+{
+    if (!have(QStringLiteral("brightnessctl")) || !std::isfinite(delta)) return;
+    const bool burst = m_briStepClock.isValid() && m_briStepClock.elapsed() < 1500;
+    m_briStepClock.restart();
+    if (m_hasBrightness && burst) {
+        m_brightness = clampBrightnessStep(m_brightness, delta);
+        emit changed();
+        m_briWanted = m_brightness;
+        m_briPending = true;
+        pumpBrightness();
+        emit commandApplied(QStringLiteral("brightness"));
+        return;
+    }
+
+    m_briStepPending += delta;
+    if (m_briStepReading) return;
+    m_briStepReading = true;
+    run(QStringLiteral("brightnessctl"), { QStringLiteral("-m") }, [this](bool ok, const QString &out) {
+        m_briStepReading = false;
+        const double deltaTotal = m_briStepPending;
+        m_briStepPending = 0;
+        const Brightness b = ok ? parseBrightnessctl(out) : Brightness();
+        if (!b.ok) return;
+        m_hasBrightness = true;
+        m_brightness = clampBrightnessStep(b.value, deltaTotal);
+        emit changed();
+        m_briWanted = m_brightness;
+        m_briPending = true;
+        pumpBrightness();
+        emit commandApplied(QStringLiteral("brightness"));
+    });
 }
