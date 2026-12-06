@@ -17,14 +17,15 @@ sudo pacman -S --needed base-devel git wayfire labwc layer-shell-qt
 
 ```bash
 sudo pacman -S --needed pacman-contrib brightnessctl playerctl swaybg \
-  sway-audio-idle-inhibit
+  sway-audio-idle-inhibit wlr-randr
 ```
 
 - `pacman-contrib` — плитка «Обновления системы»;
 - `brightnessctl` — яркость в быстрых настройках и клавишах;
 - `playerctl` — клавиша «пауза»;
 - `swaybg` — запасные обои рабочего стола;
-- `sway-audio-idle-inhibit` — не гасить экран, пока через MPRIS играет музыка или видео.
+- `sway-audio-idle-inhibit` — не гасить экран, пока через MPRIS играет музыка или видео;
+- `wlr-randr` — смена разрешения, частоты обновления и ориентации в «Параметры ПК → Экран».
 
 Интеграция с сеансом (порталы, polkit, блокировка, съёмные диски) тоже
 необязательна, но без неё часть системных диалогов и горячих сценариев

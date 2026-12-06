@@ -23,6 +23,7 @@ optdepends=('xdg-utils: open folders from folder tiles'
             'lxqt-policykit: polkit authentication agent'
             'swayidle: idle lock and lock before sleep'
             'swaylock: screen lock'
+            'wlr-randr: change resolution and refresh rate from display settings'
             'udisks2: removable drive notifications'
             'plymouth: Tessera boot splash')
 provides=('tessera-shell')

@@ -248,7 +248,8 @@ QList<QPair<QString, QString>> wayfireAnimationUpdates(const QString &windowAnim
 }
 
 struct IniValue {
-    QString section;
+    QString section;         // имя в нижнем регистре — для поиска/сравнения
+    QString sectionOriginal; // как записано в файле, например output:eDP-1
     QString key;
     QString value;
 };
@@ -260,6 +261,7 @@ QHash<QString, IniValue> parseIniValues(const QString &ini, QStringList *order =
 {
     QHash<QString, IniValue> values;
     QString section;
+    QString sectionOriginal;
     for (const QString &raw : ini.split(QLatin1Char('\n'))) {
         const QString line = stripIniLineEnding(raw).trimmed();
         if (line.isEmpty() || line.startsWith(QLatin1Char('#'))
@@ -267,6 +269,11 @@ QHash<QString, IniValue> parseIniValues(const QString &ini, QStringList *order =
             continue;
         if (QString parsedSection; parseIniHeaderLine(line, &parsedSection)) {
             section = parsedSection;
+            const int open = line.indexOf(QLatin1Char('['));
+            const int close = open >= 0 ? line.indexOf(QLatin1Char(']'), open + 1) : -1;
+            sectionOriginal = (open >= 0 && close > open)
+                ? line.mid(open + 1, close - open - 1).trimmed()
+                : line;
             continue;
         }
         const int eq = line.indexOf(QLatin1Char('='));
@@ -280,7 +287,7 @@ QHash<QString, IniValue> parseIniValues(const QString &ini, QStringList *order =
 
         const QString fullKey = section + QLatin1Char('\x1f') + key.toLower();
         if (order && !values.contains(fullKey)) order->append(fullKey);
-        values.insert(fullKey, IniValue{ section, key, value });
+        values.insert(fullKey, IniValue{ section, sectionOriginal, key, value });
     }
     return values;
 }
@@ -1358,7 +1365,7 @@ QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &s
     const auto setValue = [&userValues](const QString &section, const QString &key,
                                         const QString &value) {
         userValues.insert(section + QLatin1Char('\x1f') + key.toLower(),
-                          IniValue{ section, key, value });
+                          IniValue{ section, section, key, value });
     };
 
     // Раскладка: файлы до версии 3 могли держать grp:win_space_toggle в xkb_options.
@@ -1442,7 +1449,9 @@ QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &s
         if (value.section == QLatin1String("animate")
             && implementationAnimateKeys.contains(value.key.toLower()))
             continue;
-        carries[value.section].append({ value.key, value.value });
+        const QString sectionName = value.sectionOriginal.isEmpty()
+            ? value.section : value.sectionOriginal;
+        carries[sectionName].append({ value.key, value.value });
     }
     for (auto it = carries.cbegin(); it != carries.cend(); ++it)
         out = updateWayfireIniSection(out, it.key(), it.value());
