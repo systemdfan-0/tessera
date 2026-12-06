@@ -812,18 +812,23 @@ Window {
         onResetLayout: win.resetLayout()
     }
 
+    // Отдельные layer-shell окна не должны быть transient к экрану «Пуск»:
+    // иначе Qt не показывает их, пока «Пуск» скрыт (Super+V и уведомления
+    // на рабочем столе).
     NotificationToast {
         uiScale: win.scale
+        transientParent: null
     }
 
     ClipboardPanel {
         id: clipboardPanel
         uiScale: win.scale
+        transientParent: null
     }
 
     Loader {
         active: Toplevels.hasLayerShell && Theme.taskbar && (Toplevels.inTesseraSession || Shell.taskbarFlag) && !Shell.windowed
-        sourceComponent: Taskbar { uiScale: win.scale }
+        sourceComponent: Taskbar { uiScale: win.scale; transientParent: null }
     }
 
     Instantiator {
