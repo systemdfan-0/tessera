@@ -15,89 +15,85 @@ Flickable {
     Column {
         id: body
         x: 48 * page.uiScale
-        width: Math.min(page.width - 96 * page.uiScale, 980 * page.uiScale)
+        width: Math.min(page.width - 96 * page.uiScale, 880 * page.uiScale)
         spacing: 0
 
-        Heading { text: "Оформление окон" }
-        Toggle {
-            text: "Заголовки окон"
-            checked: InputSettings.windowDecorations
-            onToggled: (v) => InputSettings.setWindowDecorations(v)
-        }
-        Text {
-            visible: !InputSettings.windowDecorations
-            width: body.width
-            wrapMode: Text.WordWrap
-            text: "Окна без серверных заголовков (Metro) · Super+↑ развернуть, Alt+F4 закрыть"
-            color: Theme.dim
-            font.family: Theme.font
-            font.pixelSize: 14 * page.uiScale
-        }
-
-        Heading { text: "Анимации окон" }
-        Item {
-            width: body.width
-            height: animChoice.implicitHeight
-            enabled: InputSettings.activeCompositor === "wayfire"
-            opacity: enabled ? 1.0 : 0.45
-            Choice {
-                id: animChoice
+        Heading { uiScale: page.uiScale; text: "Окна" }
+        SettingsCard {
+            uiScale: page.uiScale
+            SettingRow {
                 uiScale: page.uiScale
-                options: [
-                    { id: "normal", name: "Обычные" },
-                    { id: "simple", name: "Упрощённые" },
-                    { id: "off", name: "Выкл." }
-                ]
-                value: InputSettings.windowAnimations
-                onPicked: (id) => InputSettings.setWindowAnimations(id)
+                title: "Заголовки окон"
+                description: InputSettings.windowDecorations
+                    ? "Полоса с названием и кнопками сверху окна"
+                    : "Окна без заголовков (Metro) · Super+↑ развернуть, Alt+F4 закрыть"
+                Toggle {
+                    uiScale: page.uiScale
+                    checked: InputSettings.windowDecorations
+                    onToggled: (v) => InputSettings.setWindowDecorations(v)
+                }
             }
         }
-        Text {
-            visible: InputSettings.activeCompositor !== "wayfire" || InputSettings.windowAnimations === "simple"
-            width: body.width
-            wrapMode: Text.WordWrap
-            text: InputSettings.activeCompositor !== "wayfire"
-                ? "В сеансе labwc анимации окон не поддерживаются — переключите композитор на Wayfire"
-                : "Только плавное проявление и затухание (fade, 120 мс)"
-            color: Theme.dim
-            font.family: Theme.font
-            font.pixelSize: 14 * page.uiScale
-            topPadding: 4 * page.uiScale
-        }
 
-        Heading { text: "Композитор сеанса" }
-        Choice {
+        Heading { uiScale: page.uiScale; text: "Анимации" }
+        SettingsCard {
             uiScale: page.uiScale
-            options: [
-                { id: "wayfire", name: "Wayfire" },
-                { id: "labwc", name: "labwc (слабые ПК)" }
-            ]
-            value: InputSettings.preferredCompositor
-            onPicked: (id) => InputSettings.setPreferredCompositor(id)
-        }
-        Text {
-            width: body.width
-            wrapMode: Text.WordWrap
-            text: "Применится после повторного входа в сеанс (сейчас: " + InputSettings.activeCompositor + ")"
-            color: Theme.dim
-            font.family: Theme.font
-            font.pixelSize: 14 * page.uiScale
-            topPadding: 4 * page.uiScale
+            SettingRow {
+                uiScale: page.uiScale
+                title: "Движение окон"
+                description: InputSettings.activeCompositor !== "wayfire"
+                    ? "В сеансе labwc анимации окон не поддерживаются — переключите композитор на Wayfire"
+                    : InputSettings.windowAnimations === "simple"
+                      ? "Только плавное проявление и затухание (fade, 120 мс)"
+                      : "Открытие, закрытие и переключение окон"
+                Choice {
+                    compact: true
+                    uiScale: page.uiScale
+                    enabled: InputSettings.activeCompositor === "wayfire"
+                    options: [
+                        { id: "normal", name: "Обычные" },
+                        { id: "simple", name: "Упрощённые" },
+                        { id: "off", name: "Выкл." }
+                    ]
+                    value: InputSettings.windowAnimations
+                    onPicked: (id) => InputSettings.setWindowAnimations(id)
+                }
+            }
         }
 
-        Heading { text: "Цвета приложений" }
-        Toggle {
-            text: "Применять цвета к приложениям"
-            checked: Theme.appThemeSync
-            onToggled: (v) => Store.set("appThemeSync", v)
+        Heading { uiScale: page.uiScale; text: "Композитор сеанса" }
+        SettingsCard {
+            uiScale: page.uiScale
+            SettingRow {
+                uiScale: page.uiScale
+                title: "Композитор"
+                description: "Применится после повторного входа в сеанс (сейчас: " + InputSettings.activeCompositor + ")"
+                Choice {
+                    compact: true
+                    uiScale: page.uiScale
+                    options: [
+                        { id: "wayfire", name: "Wayfire" },
+                        { id: "labwc", name: "labwc (слабые ПК)" }
+                    ]
+                    value: InputSettings.preferredCompositor
+                    onPicked: (id) => InputSettings.setPreferredCompositor(id)
+                }
+            }
         }
-        Text {
-            width: body.width
-            wrapMode: Text.WordWrap
-            text: "Тёмная тема, акцент и плоские углы для GTK-приложений. Внимание: эти настройки общие с GNOME — после возвращения в GNOME тема и шрифт останутся изменёнными"
-            color: Theme.dim
-            font.family: Theme.font
-            font.pixelSize: 14 * page.uiScale
+
+        Heading { uiScale: page.uiScale; text: "Цвета приложений" }
+        SettingsCard {
+            uiScale: page.uiScale
+            SettingRow {
+                uiScale: page.uiScale
+                title: "Применять цвета к приложениям"
+                description: "Тёмная тема и акцент для GTK; общие с GNOME"
+                Toggle {
+                    uiScale: page.uiScale
+                    checked: Theme.appThemeSync
+                    onToggled: (v) => Store.set("appThemeSync", v)
+                }
+            }
         }
     }
 }
