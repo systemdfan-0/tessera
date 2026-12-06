@@ -127,7 +127,9 @@ QtObject {
     // Значок может быть именем темы или готовым file://-URL из «Своего файла».
     function iconSource(value) {
         const s = String(value || "")
-        if (s.startsWith("file:") || s.startsWith("/")) return s
+        if (s.startsWith("file:")) return s
+        // Голый путь QML понял бы относительно qrc: превращаем его в file://-URL.
+        if (s.startsWith("/")) return "file://" + s.split("/").map(encodeURIComponent).join("/")
         return iconUrl(s)
     }
 

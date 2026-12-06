@@ -19,6 +19,8 @@ Item {
                                          : action === "command" ? "Команда" : "Ссылка")
 
     Image {
+        // Со своей картинкой стандартный значок не рисуем — только явно выбранный.
+        visible: !t.tile.image || !!t.tile.icon
         anchors.centerIn: parent
         anchors.verticalCenterOffset: t.small ? 0 : -t.height * 0.06
         readonly property real s: t.small ? t.height * 0.62 : Math.min(t.height * 0.46, 76 * t.uiScale)
