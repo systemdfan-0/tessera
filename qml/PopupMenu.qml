@@ -46,7 +46,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.text
                         color: "#000000"
-                        font.family: Theme.font; font.pixelSize: 15 * pm.uiScale
+                        font.family: Theme.font; font.pixelSize: 17 * pm.uiScale
                     }
                     MouseArea { id: mi; anchors.fill: parent; hoverEnabled: true; onClicked: { const id = modelData.id, p = pm; p.close(); p.picked(id) } }
                     Accessible.role: Accessible.MenuItem

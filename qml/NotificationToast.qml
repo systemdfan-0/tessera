@@ -68,9 +68,9 @@ Window {
         id: card
         width: toastWin.width
         height: toastWin.height
-        color: "#1F1F1F"
+        color: Theme.surface
         border.width: 1
-        border.color: "#3A3A3A"
+        border.color: Theme.line
 
         NumberAnimation {
             id: slideIn
@@ -151,7 +151,7 @@ Window {
                     color: Theme.fg
                     font.family: Theme.font
                     font.weight: Font.DemiBold
-                    font.pixelSize: Math.round(15 * toastWin.uiScale)
+                    font.pixelSize: Math.round(17 * toastWin.uiScale)
                     elide: Text.ElideRight
                 }
 
@@ -161,7 +161,7 @@ Window {
                     text: toastWin.toast ? (toastWin.toast.body || "") : ""
                     color: Theme.dim
                     font.family: Theme.font
-                    font.pixelSize: Math.round(13 * toastWin.uiScale)
+                    font.pixelSize: Math.round(15 * toastWin.uiScale)
                     wrapMode: Text.WordWrap
                     maximumLineCount: 2
                     elide: Text.ElideRight
@@ -173,7 +173,7 @@ Window {
                     text: toastWin.toast ? (toastWin.toast.appName || "") : ""
                     color: Qt.rgba(1, 1, 1, 0.45)
                     font.family: Theme.font
-                    font.pixelSize: Math.round(11 * toastWin.uiScale)
+                    font.pixelSize: Math.round(13 * toastWin.uiScale)
                     elide: Text.ElideRight
                 }
 

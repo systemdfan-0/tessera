@@ -60,10 +60,40 @@ QtObject {
     readonly property bool snowSeason: (today.getMonth() === 11 && today.getDate() >= 20) || (today.getMonth() === 0 && today.getDate() <= 10)
     readonly property bool snow: snowMode === "always" || (snowMode === "auto" && snowSeason)
 
+    // ── Дизайн-система «Плитка и край» ─────────────────────────────────────
+    // Все системные поверхности — одна тёмная гамма, слегка подкрашенная акцентом:
+    // фон (bg) → панели (surface) → приподнятые элементы (raised) → наведение (hover).
+    // Каждая поверхность крепится к краю экрана; тонкая полоса акцента (edgeLine)
+    // отмечает край, которым она «прикреплена».
+    readonly property real tintSat: backgroundStyle === "tint" ? Math.min(0.42, accent.hslSaturation * 0.5) : 0.0
+    readonly property color surface: Qt.hsla(accent.hslHue, tintSat, 0.085, 1)
+    readonly property color surfaceRaised: Qt.hsla(accent.hslHue, tintSat * 0.9, 0.135, 1)
+    readonly property color surfaceHover: Qt.hsla(accent.hslHue, tintSat * 0.9, 0.185, 1)
+    readonly property color well: Qt.hsla(accent.hslHue, tintSat * 0.9, 0.05, 1)
+    readonly property color line: Qt.rgba(1, 1, 1, 0.09)
+    readonly property color lineStrong: Qt.rgba(1, 1, 1, 0.22)
+    readonly property int edgeLine: 2
+
     readonly property color fg: "#FFFFFF"
-    readonly property color dim: Qt.rgba(1, 1, 1, 0.62)
+    readonly property color dim: Qt.rgba(1, 1, 1, 0.70)
+    readonly property color muted: Qt.rgba(1, 1, 1, 0.48)
     readonly property color faint: Qt.rgba(1, 1, 1, 0.14)
-    readonly property string font: "Open Sans"
+    readonly property color danger: "#FF8A80"
+    readonly property string font: "Fira Sans"
+
+    // Шрифтовая шкала для экрана высотой 1080 (умножается на uiScale).
+    // Тонкое начертание — только в крупных заголовках; меньше label нигде.
+    readonly property int typeDisplay: 42
+    readonly property int typeTitle: 28
+    readonly property int typeSubtitle: 20
+    readonly property int typeBody: 15
+    readonly property int typeLabel: 13
+    // Сетка отступов 8 px
+    readonly property int grid: 8
+
+    // Движение: поверхность выезжает от своего края
+    readonly property int motionFast: 150
+    readonly property int motionBase: 200
 
     readonly property color musicColor: "#1E7B34"
     readonly property color systemColor: "#4A5A6A"

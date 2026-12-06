@@ -13,7 +13,7 @@ Rectangle {
     color: btnArea.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
     border.width: 2 * btn.uiScale
     border.color: Theme.fg
-    Text { id: btnText; anchors.centerIn: parent; text: btn.text; color: Theme.fg; font.family: Theme.font; font.pixelSize: 14 * btn.uiScale }
+    Text { id: btnText; anchors.centerIn: parent; text: btn.text; color: Theme.fg; font.family: Theme.font; font.pixelSize: 16 * btn.uiScale }
     MouseArea { id: btnArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: btn.clicked() }
     Accessible.role: Accessible.Button
     Accessible.name: btn.text

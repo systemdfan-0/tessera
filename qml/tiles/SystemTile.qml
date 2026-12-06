@@ -52,18 +52,18 @@ Item {
         y: (t.wide ? 70 : 60) * t.uiScale
         width: (t.wide ? t.width / 2 : t.width) - 28 * t.uiScale
         spacing: 5 * t.uiScale
-        Text { text: "Память"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 12 * t.uiScale }
+        Text { text: "Память"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 14 * t.uiScale }
         Rectangle {
             width: parent.width; height: 4 * t.uiScale; color: Qt.rgba(1, 1, 1, 0.2)
             Rectangle { width: parent.width * Sys.mem; height: parent.height; color: Theme.fg; Behavior on width { NumberAnimation { duration: 600 } } }
         }
-        Text { text: Sys.memText; color: Theme.dim; font.family: Theme.font; font.pixelSize: 12 * t.uiScale; visible: t.wide || t.height > 140 * t.uiScale }
+        Text { text: Sys.memText; color: Theme.dim; font.family: Theme.font; font.pixelSize: 14 * t.uiScale; visible: t.wide || t.height > 140 * t.uiScale }
     }
     Text {
         anchors.left: parent.left; anchors.bottom: parent.bottom
         anchors.leftMargin: 9 * t.uiScale; anchors.bottomMargin: 7 * t.uiScale
         text: t.wide ? "Система · работает " + Sys.uptimeText : "Система"
         color: Theme.fg
-        font.family: Theme.font; font.pixelSize: 13 * t.uiScale
+        font.family: Theme.font; font.pixelSize: 15 * t.uiScale
     }
 }

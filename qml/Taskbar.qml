@@ -15,7 +15,7 @@ Window {
     width: Screen.width > 0 ? Screen.width : 1920
     height: Math.round(Theme.taskbarBaseHeight * uiScale)
     visible: false
-    color: "#141414"
+    color: Theme.surface
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
 
     Component.onCompleted: {
@@ -79,7 +79,7 @@ Window {
         anchors.right: parent.right
         anchors.top: parent.top
         height: 1
-        color: Qt.rgba(1, 1, 1, 0.14)
+        color: Theme.line
     }
 
     // Кнопка «Пуск» слева
@@ -175,7 +175,7 @@ Window {
             Rectangle {
                 anchors.fill: parent
                 color: taskItem.active ? Qt.rgba(1, 1, 1, 0.14)
-                     : taskMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08)
+                     : taskMouse.containsMouse ? Theme.surfaceRaised
                      : "transparent"
                 Behavior on color { ColorAnimation { duration: 120 } }
             }
@@ -225,7 +225,7 @@ Window {
                     color: taskItem.active ? Theme.fg : Qt.rgba(1, 1, 1, 0.85)
                     font.family: Theme.font
                     font.weight: taskItem.active ? Font.DemiBold : Font.Normal
-                    font.pixelSize: Math.round(13 * bar.uiScale)
+                    font.pixelSize: Math.round(15 * bar.uiScale)
                     elide: Text.ElideRight
                 }
             }
@@ -276,7 +276,7 @@ Window {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 width: visible ? Math.round(28 * bar.uiScale) : 0
-                color: trayMa.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+                color: trayMa.containsMouse ? Theme.surfaceRaised : "transparent"
 
                 Image {
                     anchors.centerIn: parent
@@ -319,7 +319,7 @@ Window {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: volRow.implicitWidth + Math.round(16 * bar.uiScale)
-            color: volMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+            color: volMouse.containsMouse ? Theme.surfaceRaised : "transparent"
 
             Row {
                 id: volRow
@@ -368,7 +368,7 @@ Window {
                     text: QuickSettings.muted ? "Выкл" : Math.round(QuickSettings.volume * 100) + "%"
                     color: QuickSettings.muted ? Theme.dim : Theme.fg
                     font.family: Theme.font
-                    font.pixelSize: Math.round(12 * bar.uiScale)
+                    font.pixelSize: Math.round(14 * bar.uiScale)
                 }
             }
 
@@ -395,8 +395,8 @@ Window {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: Math.round(34 * bar.uiScale)
-            color: (popover.visible && popover.mode === "wifi") ? Qt.rgba(1, 1, 1, 0.16)
-                 : wifiMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+            color: (popover.visible && popover.mode === "wifi") ? Theme.surfaceHover
+                 : wifiMouse.containsMouse ? Theme.surfaceRaised : "transparent"
 
             Canvas {
                 anchors.centerIn: parent
@@ -434,8 +434,8 @@ Window {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: Math.round(30 * bar.uiScale)
-            color: (popover.visible && popover.mode === "bluetooth") ? Qt.rgba(1, 1, 1, 0.16)
-                 : btMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+            color: (popover.visible && popover.mode === "bluetooth") ? Theme.surfaceHover
+                 : btMouse.containsMouse ? Theme.surfaceRaised : "transparent"
 
             Canvas {
                 anchors.centerIn: parent
@@ -478,7 +478,7 @@ Window {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: Math.round(38 * bar.uiScale)
-            color: langMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+            color: langMouse.containsMouse ? Theme.surfaceRaised : "transparent"
 
             Text {
                 anchors.centerIn: parent
@@ -486,7 +486,7 @@ Window {
                 color: Theme.fg
                 font.family: Theme.font
                 font.weight: Font.DemiBold
-                font.pixelSize: Math.round(12 * bar.uiScale)
+                font.pixelSize: Math.round(14 * bar.uiScale)
             }
 
             MouseArea {
@@ -506,8 +506,8 @@ Window {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: clockCol.implicitWidth + Math.round(16 * bar.uiScale)
-            color: (popover.visible && popover.mode === "calendar") ? Qt.rgba(1, 1, 1, 0.16)
-                 : clockMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+            color: (popover.visible && popover.mode === "calendar") ? Theme.surfaceHover
+                 : clockMouse.containsMouse ? Theme.surfaceRaised : "transparent"
 
             Column {
                 id: clockCol
@@ -518,7 +518,7 @@ Window {
                     text: bar.now.getHours() + ":" + bar.two(bar.now.getMinutes())
                     color: Theme.fg
                     font.family: Theme.font
-                    font.pixelSize: Math.round(13 * bar.uiScale)
+                    font.pixelSize: Math.round(15 * bar.uiScale)
                     lineHeight: 1.0
                 }
 
@@ -527,7 +527,7 @@ Window {
                     text: bar.two(bar.now.getDate()) + "." + bar.two(bar.now.getMonth() + 1)
                     color: Theme.dim
                     font.family: Theme.font
-                    font.pixelSize: Math.round(11 * bar.uiScale)
+                    font.pixelSize: Math.round(13 * bar.uiScale)
                     lineHeight: 1.0
                 }
             }
@@ -561,14 +561,14 @@ Window {
         width: Math.round(190 * bar.uiScale)
         height: menuCol.implicitHeight + Math.round(8 * bar.uiScale)
         visible: false
-        color: "#1F1F1F"
+        color: Theme.surface
         flags: Qt.Popup | Qt.FramelessWindowHint
 
         Rectangle {
             anchors.fill: parent
-            color: "#1F1F1F"
+            color: Theme.surface
             border.width: 1
-            border.color: "#3A3A3A"
+            border.color: Theme.line
 
             Column {
                 id: menuCol
@@ -595,7 +595,7 @@ Window {
                             text: modelData.text
                             color: Theme.fg
                             font.family: Theme.font
-                            font.pixelSize: Math.round(13 * bar.uiScale)
+                            font.pixelSize: Math.round(15 * bar.uiScale)
                         }
 
                         MouseArea {

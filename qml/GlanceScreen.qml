@@ -197,7 +197,7 @@ FocusScope {
                         text: Media.playing ? "▶" : "♪"
                         color: Theme.accent
                         font.family: Theme.font
-                        font.pixelSize: Math.round(16 * root.uiScale)
+                        font.pixelSize: Math.round(18 * root.uiScale)
                     }
 
                     Text {
@@ -280,7 +280,7 @@ FocusScope {
                 color: Theme.fg
                 font.family: Theme.font
                 font.weight: Font.Light
-                font.pixelSize: Math.round(13 * root.uiScale)
+                font.pixelSize: Math.round(15 * root.uiScale)
             }
         }
 

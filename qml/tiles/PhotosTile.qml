@@ -58,7 +58,7 @@ Item {
             wrapMode: Text.WordWrap
             text: "Положите фото в папку «Изображения»"
             color: Theme.dim
-            font.family: Theme.font; font.pixelSize: 13 * t.uiScale
+            font.family: Theme.font; font.pixelSize: 15 * t.uiScale
         }
     }
     Rectangle {
@@ -71,6 +71,6 @@ Item {
         anchors.leftMargin: 9 * t.uiScale; anchors.bottomMargin: 7 * t.uiScale
         text: "Фотографии"
         color: Theme.fg
-        font.family: Theme.font; font.pixelSize: 13 * t.uiScale
+        font.family: Theme.font; font.pixelSize: 15 * t.uiScale
     }
 }

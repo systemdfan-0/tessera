@@ -31,7 +31,7 @@ Flickable {
             text: "Окна без серверных заголовков (Metro) · Super+↑ развернуть, Alt+F4 закрыть"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 12 * page.uiScale
+            font.pixelSize: 14 * page.uiScale
         }
 
         Heading { text: "Анимации окон" }
@@ -61,7 +61,7 @@ Flickable {
                 : "Только плавное проявление и затухание (fade, 120 мс)"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 12 * page.uiScale
+            font.pixelSize: 14 * page.uiScale
             topPadding: 4 * page.uiScale
         }
 
@@ -81,7 +81,7 @@ Flickable {
             text: "Применится после повторного входа в сеанс (сейчас: " + InputSettings.activeCompositor + ")"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 12 * page.uiScale
+            font.pixelSize: 14 * page.uiScale
             topPadding: 4 * page.uiScale
         }
 
@@ -97,7 +97,7 @@ Flickable {
             text: "Тёмная тема, акцент и плоские углы для GTK-приложений. Внимание: эти настройки общие с GNOME — после возвращения в GNOME тема и шрифт останутся изменёнными"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 12 * page.uiScale
+            font.pixelSize: 14 * page.uiScale
         }
     }
 }

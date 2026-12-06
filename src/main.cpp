@@ -141,7 +141,10 @@ int main(int argc, char *argv[])
             cmd = "wallpaper " + wallpaperPath;
         }
         if (!shell->listenOrForward(cmd)) return 0; // оболочка уже запущена — команда передана ей
-        if (cmd == "quit" || cmd == "hide") return 0;
+        if (cmd == "quit") return 0;
+        // «hide» без запущенной оболочки: поднимаем рабочий стол и панель задач,
+        // но экран «Пуск» не показываем.
+        if (cmd == "hide") shell->setStartView("hidden");
         if (cmd == "settings") shell->setStartView("settings");
         if (cmd.startsWith("pcsettings")) shell->setStartView(cmd);
         if (cmd == "glance") QTimer::singleShot(0, shell, [shell] { emit shell->glanceRequested(); });
@@ -150,7 +153,8 @@ int main(int argc, char *argv[])
         if (cmd == "clipboard") QTimer::singleShot(0, shell, [shell] { emit shell->clipboardRequested(); });
     }
 
-    for (const char *f : { ":/qt/qml/Tessera/fonts/OpenSans-300.ttf", ":/qt/qml/Tessera/fonts/OpenSans-400.ttf", ":/qt/qml/Tessera/fonts/OpenSans-600.ttf" })
+    for (const char *f : { ":/qt/qml/Tessera/fonts/FiraSans-Light.ttf", ":/qt/qml/Tessera/fonts/FiraSans-Regular.ttf",
+                           ":/qt/qml/Tessera/fonts/FiraSans-Medium.ttf", ":/qt/qml/Tessera/fonts/FiraSans-SemiBold.ttf" })
         QFontDatabase::addApplicationFont(QString::fromLatin1(f));
     Icons::setupTheme();
 

@@ -76,7 +76,7 @@ Item {
         height: parent.height
         x: ch.shown && !ch.panel ? parent.width - width : parent.width
         visible: x < parent.width
-        color: "#111111"
+        color: Theme.surface
         Behavior on x { NumberAnimation { duration: 260; easing.type: Theme.easeOut } }
         HoverHandler { id: barHover; onHoveredChanged: if (hovered) hideTimer.stop(); else hideTimer.restart() }
         MouseArea { anchors.fill: parent }
@@ -115,7 +115,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         text: modelData.text
                         color: Theme.fg
-                        font.family: Theme.font; font.pixelSize: 11 * ch.uiScale
+                        font.family: Theme.font; font.pixelSize: 13 * ch.uiScale
                         lineHeight: 0.9
                     }
                     MouseArea {

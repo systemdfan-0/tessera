@@ -31,7 +31,7 @@ Flickable {
             text: "Настройки питания: режимы сна, действия при закрытии крышки и разрядке батареи — появятся в одном из следующих обновлений (#later)."
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 14 * page.uiScale
+            font.pixelSize: 16 * page.uiScale
             lineHeight: 1.2
         }
         Text {
@@ -40,7 +40,7 @@ Flickable {
             text: "Батарея: " + Sys.battery + "%" + (Sys.charging ? " · зарядка" : "")
             color: Theme.fg
             font.family: Theme.font
-            font.pixelSize: 14 * page.uiScale
+            font.pixelSize: 16 * page.uiScale
         }
     }
 }

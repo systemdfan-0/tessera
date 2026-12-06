@@ -96,5 +96,5 @@ tessera-shell --screenshot edit.png --actions "rclick:860,330;wait:400;click:180
 
 ## Лицензии
 
-Код — MIT. Шрифт Open Sans — SIL Open Font License 1.1 (`fonts/OFL.txt`).
+Код — MIT. Шрифт Fira Sans — SIL Open Font License 1.1 (`fonts/OFL-FiraSans.txt`).
 Windows и Metro — товарные знаки Microsoft. Проект с Microsoft не связан.

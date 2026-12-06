@@ -180,7 +180,7 @@ void ThemeSync::sync(bool enabled,
     runGsettings(QStringLiteral("color-scheme"), QStringLiteral("prefer-dark"));
     runGsettings(QStringLiteral("accent-color"), nearestAdwaitaAccent(accent));
     runGsettings(QStringLiteral("gtk-theme"), resolveGtkTheme());
-    runGsettings(QStringLiteral("font-name"), QStringLiteral("Open Sans 10"));
+    runGsettings(QStringLiteral("font-name"), QStringLiteral("Fira Sans 10"));
     if (!cursorTheme.trimmed().isEmpty())
         runGsettings(QStringLiteral("cursor-theme"), cursorTheme.trimmed());
     runGsettings(QStringLiteral("cursor-size"), QString::number(qBound(16, cursorSize, 64)));

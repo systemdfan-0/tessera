@@ -39,7 +39,7 @@ Rectangle {
     function closePanel() { shown = false; reveal = ""; }
 
     readonly property color navBg: Qt.hsla(Theme.accent.hslHue, Math.min(0.7, Theme.accent.hslSaturation), 0.16, 1)
-    readonly property color contentBg: "#1D1D1D"
+    readonly property color contentBg: Theme.surface
 
     visible: shown
     focus: shown
@@ -125,7 +125,7 @@ Rectangle {
                         color: parent.sel ? Theme.fg : Theme.dim
                         font.family: Theme.font
                         font.weight: parent.sel ? Font.DemiBold : Font.Normal
-                        font.pixelSize: 16 * pc.uiScale
+                        font.pixelSize: 18 * pc.uiScale
                     }
                     MouseArea {
                         id: mi

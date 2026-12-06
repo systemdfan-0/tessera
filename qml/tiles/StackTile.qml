@@ -41,6 +41,6 @@ Item {
         text: (t.tile.title || "Папка") + "  " + (t.tile.tiles || []).length
         color: Theme.fg
         elide: Text.ElideRight
-        font.family: Theme.font; font.pixelSize: 13 * t.uiScale
+        font.family: Theme.font; font.pixelSize: 15 * t.uiScale
     }
 }

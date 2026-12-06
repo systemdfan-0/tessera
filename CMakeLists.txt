@@ -104,9 +104,10 @@ qt_add_qml_module(tessera
         qml/controls/MetroButton.qml
         qml/controls/Heading.qml
     RESOURCES
-        fonts/OpenSans-300.ttf
-        fonts/OpenSans-400.ttf
-        fonts/OpenSans-600.ttf
+        fonts/FiraSans-Light.ttf
+        fonts/FiraSans-Regular.ttf
+        fonts/FiraSans-Medium.ttf
+        fonts/FiraSans-SemiBold.ttf
         data/sounds/start-open.wav
         data/sounds/launch.wav
         data/sounds/click.wav
@@ -160,7 +161,10 @@ install(DIRECTORY data/session/themes/Tessera/openbox-3
         DESTINATION ${CMAKE_INSTALL_DATADIR}/tessera-shell/themes/Tessera)
 # Загрузочная заставка Plymouth (включается вручную: plymouth-set-default-theme -R tessera)
 install(DIRECTORY data/plymouth/tessera DESTINATION ${CMAKE_INSTALL_DATADIR}/plymouth/themes)
-install(FILES fonts/OFL.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/tessera-shell RENAME OFL-OpenSans.txt)
+install(FILES fonts/OFL-FiraSans.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/tessera-shell RENAME OFL-FiraSans.txt)
+# Шрифт нужен и композитору (заголовки окон Wayfire берут его через fontconfig)
+install(FILES fonts/FiraSans-Light.ttf fonts/FiraSans-Regular.ttf fonts/FiraSans-Medium.ttf fonts/FiraSans-SemiBold.ttf
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/fonts/tessera-shell)
 
 # Проверка, что программа запускается и QML-модуль собран (без экрана)
 include(CTest)

@@ -46,7 +46,7 @@ Item {
         text: b.label
         color: Theme.fg
         font.family: Theme.font
-        font.pixelSize: 12 * b.size / 40
+        font.pixelSize: 14 * b.size / 40
     }
     MouseArea {
         id: ma

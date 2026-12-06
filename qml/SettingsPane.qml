@@ -16,9 +16,11 @@ Rectangle {
     function showWeather() { openPcSettings("personalization", "weather") }
     function showWallpaper() { openPcSettings("personalization", "wallpaper") }
 
-    color: "#1D1D1D"
+    color: Theme.surface
 
     MouseArea { anchors.fill: parent }
+    // Внутренний край боковой панели — полоса акцента («Плитка и край»).
+    Rectangle { anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; width: Theme.edgeLine; color: Theme.accent; z: 100 }
 
     FileDialog {
         id: pickImage
@@ -93,7 +95,7 @@ Rectangle {
                 text: (Theme.accents.find(a => Qt.colorEqual(a.c, Theme.accent)) || { name: "" }).name
                 color: Theme.dim
                 font.family: Theme.font
-                font.pixelSize: 13 * pane.uiScale
+                font.pixelSize: 15 * pane.uiScale
             }
 
             Heading { text: "Обои" }
@@ -127,7 +129,7 @@ Rectangle {
                         text: Theme.wallpaper === "ascii" ? "ASCII" : "Нет"
                         color: Theme.dim
                         font.family: Theme.font
-                        font.pixelSize: 13 * pane.uiScale
+                        font.pixelSize: 15 * pane.uiScale
                     }
                 }
                 Column {
@@ -191,7 +193,7 @@ Rectangle {
             color: Theme.fg
             font.family: Theme.font
             font.weight: Font.DemiBold
-            font.pixelSize: 16 * pane.uiScale
+            font.pixelSize: 18 * pane.uiScale
         }
         Text {
             anchors.right: parent.right

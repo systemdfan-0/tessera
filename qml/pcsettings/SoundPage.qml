@@ -28,7 +28,7 @@ Flickable {
             text: "PipeWire (pw-dump / wpctl) недоступен — выбор устройств недоступен."
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
         }
         Repeater {
             model: AudioMixer.sinks
@@ -54,7 +54,7 @@ Flickable {
                             text: entry.description
                             color: Theme.fg
                             font.family: Theme.font
-                            font.pixelSize: 14 * page.uiScale
+                            font.pixelSize: 16 * page.uiScale
                             elide: Text.ElideRight
                         }
                         Text {
@@ -63,7 +63,7 @@ Flickable {
                             text: entry.muted ? "Без звука" : Math.round(entry.volume * 100) + "%"
                             color: Theme.dim
                             font.family: Theme.font
-                            font.pixelSize: 12 * page.uiScale
+                            font.pixelSize: 14 * page.uiScale
                         }
                         MetroButton {
                             id: useBtn
@@ -106,7 +106,7 @@ Flickable {
             text: "Микрофоны не найдены"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
         }
         Repeater {
             model: AudioMixer.sources
@@ -132,7 +132,7 @@ Flickable {
                             text: entry.description
                             color: Theme.fg
                             font.family: Theme.font
-                            font.pixelSize: 14 * page.uiScale
+                            font.pixelSize: 16 * page.uiScale
                             elide: Text.ElideRight
                         }
                         MetroButton {
@@ -167,7 +167,7 @@ Flickable {
             text: AudioMixer.available ? "Нет активных аудиопотоков" : "PipeWire (pw-dump / wpctl) недоступен"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
         }
         Repeater {
             model: AudioMixer.streams
@@ -185,7 +185,7 @@ Flickable {
                         text: entry.name + (entry.mediaName ? " · " + entry.mediaName : "")
                         color: Theme.fg
                         font.family: Theme.font
-                        font.pixelSize: 13 * page.uiScale
+                        font.pixelSize: 15 * page.uiScale
                         elide: Text.ElideRight
                     }
                     MetroButton {

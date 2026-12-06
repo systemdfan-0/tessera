@@ -18,7 +18,7 @@ Window {
     width: Math.round(380 * uiScale)
     height: Math.min(Math.round(540 * uiScale), Math.max(Math.round(220 * uiScale), headerBar.height + contentCol.implicitHeight + Math.round(32 * uiScale)))
     visible: false
-    color: "#1D1D1D"
+    color: Theme.surface
     flags: Qt.FramelessWindowHint | Qt.Tool
 
     // Стабильные списки ключей для Repeater'ов: делегаты пересоздаются только когда
@@ -78,7 +78,8 @@ Window {
     }
 
     function applyLayerConfig() {
-        Toplevels.configurePopoverWindow(popover, Math.round(8 * uiScale), barHeight + Math.round(6 * uiScale))
+        // Панель прижата к правому краю экрана и стоит прямо на панели задач.
+        Toplevels.configurePopoverWindow(popover, 0, barHeight)
     }
 
     function open(nextMode) {
@@ -101,7 +102,9 @@ Window {
             calMonth = now.getMonth()
         }
         applyLayerConfig()
+        const wasVisible = visible
         visible = true
+        if (!wasVisible) { sheet.y = height; slideIn.restart() }
         popover.requestActivate()
     }
 
@@ -252,7 +255,7 @@ Window {
             text: fb.label
             color: Theme.fg
             font.family: Theme.font
-            font.pixelSize: Math.round(12 * popover.uiScale)
+            font.pixelSize: Math.round(14 * popover.uiScale)
         }
         MouseArea {
             id: fbMouse
@@ -265,12 +268,23 @@ Window {
         Accessible.name: fb.label
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: "#1D1D1D"
-        border.width: 1
-        border.color: "#383838"
+    NumberAnimation { id: slideIn; target: sheet; property: "y"; to: 0; duration: Theme.motionBase; easing.type: Easing.OutCubic }
 
+    Rectangle {
+        id: sheet
+        width: parent.width
+        height: parent.height
+        color: Theme.surface
+
+        // Край, которым панель прикреплена к панели задач, — полоса акцента.
+        Rectangle {
+            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+            height: Theme.edgeLine
+            color: Theme.accent
+            z: 10
+        }
+        Rectangle { anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 1; color: Theme.line; z: 10 }
+        Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 1; color: Theme.line; z: 10 }
 
         // Шапка панели
         Rectangle {
@@ -278,8 +292,8 @@ Window {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            height: Math.round(52 * popover.uiScale)
-            color: Theme.accent
+            height: Math.round(56 * popover.uiScale)
+            color: "transparent"
 
             Text {
                 x: Math.round(16 * popover.uiScale)
@@ -301,13 +315,13 @@ Window {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.round(30 * popover.uiScale)
                 height: width
-                color: xMouse.containsMouse ? Qt.rgba(0, 0, 0, 0.25) : "transparent"
+                color: xMouse.containsMouse ? Theme.surfaceHover : "transparent"
                 Text {
                     anchors.centerIn: parent
                     text: "✕"
                     color: Theme.fg
                     font.family: Theme.font
-                    font.pixelSize: Math.round(14 * popover.uiScale)
+                    font.pixelSize: Math.round(16 * popover.uiScale)
                 }
                 MouseArea {
                     id: xMouse
@@ -355,7 +369,7 @@ Window {
                             color: Theme.fg
                             font.family: Theme.font
                             font.weight: Font.DemiBold
-                            font.pixelSize: Math.round(13 * popover.uiScale)
+                            font.pixelSize: Math.round(15 * popover.uiScale)
                         }
                         FlatBtn {
                             id: muteAllBtn
@@ -383,7 +397,7 @@ Window {
                         text: "Устройство вывода"
                         color: Theme.dim
                         font.family: Theme.font
-                        font.pixelSize: Math.round(12 * popover.uiScale)
+                        font.pixelSize: Math.round(14 * popover.uiScale)
                     }
                     Repeater {
                         model: popover.mode === "audio" ? popover.sinkKeys : []
@@ -412,7 +426,7 @@ Window {
                                     text: entry.description
                                     color: Theme.fg
                                     font.family: Theme.font
-                                    font.pixelSize: Math.round(13 * popover.uiScale)
+                                    font.pixelSize: Math.round(15 * popover.uiScale)
                                     elide: Text.ElideRight
                                 }
                                 Text {
@@ -420,7 +434,7 @@ Window {
                                     text: Math.round(entry.volume * 100) + "%"
                                     color: Theme.dim
                                     font.family: Theme.font
-                                    font.pixelSize: Math.round(12 * popover.uiScale)
+                                    font.pixelSize: Math.round(14 * popover.uiScale)
                                 }
                             }
                             MouseArea {
@@ -439,7 +453,7 @@ Window {
                         text: "Устройство ввода (микрофон)"
                         color: Theme.dim
                         font.family: Theme.font
-                        font.pixelSize: Math.round(12 * popover.uiScale)
+                        font.pixelSize: Math.round(14 * popover.uiScale)
                         topPadding: Math.round(4 * popover.uiScale)
                     }
                     Repeater {
@@ -466,7 +480,7 @@ Window {
                                         text: entry.description
                                         color: Theme.fg
                                         font.family: Theme.font
-                                        font.pixelSize: Math.round(12 * popover.uiScale)
+                                        font.pixelSize: Math.round(14 * popover.uiScale)
                                         elide: Text.ElideRight
                                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: AudioMixer.setDefaultSource(entry.id) }
                                     }
@@ -496,7 +510,7 @@ Window {
                         text: "Громкость приложений"
                         color: Theme.dim
                         font.family: Theme.font
-                        font.pixelSize: Math.round(12 * popover.uiScale)
+                        font.pixelSize: Math.round(14 * popover.uiScale)
                         topPadding: Math.round(4 * popover.uiScale)
                     }
                     Text {
@@ -504,7 +518,7 @@ Window {
                         text: AudioMixer.available ? "Нет активных аудиопотоков" : "PipeWire (pw-dump / wpctl) недоступен"
                         color: Theme.dim
                         font.family: Theme.font
-                        font.pixelSize: Math.round(12 * popover.uiScale)
+                        font.pixelSize: Math.round(14 * popover.uiScale)
                     }
                     Repeater {
                         model: popover.mode === "audio" ? popover.streamKeys : []
@@ -522,7 +536,7 @@ Window {
                                     text: entry.name + (entry.mediaName ? " · " + entry.mediaName : "")
                                     color: Theme.fg
                                     font.family: Theme.font
-                                    font.pixelSize: Math.round(12 * popover.uiScale)
+                                    font.pixelSize: Math.round(14 * popover.uiScale)
                                     elide: Text.ElideRight
                                 }
                                 FlatBtn {
@@ -574,7 +588,7 @@ Window {
                         text: "Проводное подключение (Ethernet) активно"
                         color: Theme.accent
                         font.family: Theme.font
-                        font.pixelSize: Math.round(12 * popover.uiScale)
+                        font.pixelSize: Math.round(14 * popover.uiScale)
                     }
 
                     Text {
@@ -584,7 +598,7 @@ Window {
                         text: NetworkControl.lastError
                         color: "#FF7B7B"
                         font.family: Theme.font
-                        font.pixelSize: Math.round(12 * popover.uiScale)
+                        font.pixelSize: Math.round(14 * popover.uiScale)
                     }
 
                     // Запрос пароля через SecretAgent
@@ -604,21 +618,21 @@ Window {
                                 text: "Пароль для «" + NetworkControl.pendingSecretSsid + "»:"
                                 color: Theme.fg
                                 font.family: Theme.font
-                                font.pixelSize: Math.round(12 * popover.uiScale)
+                                font.pixelSize: Math.round(14 * popover.uiScale)
                             }
                             Rectangle {
                                 width: parent.width
                                 height: Math.round(30 * popover.uiScale)
-                                color: "#121212"
+                                color: Theme.well
                                 border.width: 1
-                                border.color: "#4A4A4A"
+                                border.color: Theme.lineStrong
                                 TextInput {
                                     id: agentInput
                                     anchors.fill: parent
                                     anchors.margins: Math.round(6 * popover.uiScale)
                                     color: Theme.fg
                                     font.family: Theme.font
-                                    font.pixelSize: Math.round(13 * popover.uiScale)
+                                    font.pixelSize: Math.round(15 * popover.uiScale)
                                     echoMode: TextInput.Password
                                     onAccepted: { NetworkControl.provideSecret(text); text = "" }
                                 }
@@ -636,7 +650,7 @@ Window {
                         text: "NetworkManager недоступен на системной шине"
                         color: Theme.dim
                         font.family: Theme.font
-                        font.pixelSize: Math.round(12 * popover.uiScale)
+                        font.pixelSize: Math.round(14 * popover.uiScale)
                     }
 
                     Text {
@@ -644,7 +658,7 @@ Window {
                         text: NetworkControl.scanning ? "Идёт поиск сетей…" : "Сети Wi-Fi не найдены"
                         color: Theme.dim
                         font.family: Theme.font
-                        font.pixelSize: Math.round(12 * popover.uiScale)
+                        font.pixelSize: Math.round(14 * popover.uiScale)
                     }
 
                     Repeater {
@@ -675,7 +689,7 @@ Window {
                                         color: Theme.fg
                                         font.family: Theme.font
                                         font.weight: entry.active ? Font.DemiBold : Font.Normal
-                                        font.pixelSize: Math.round(13 * popover.uiScale)
+                                        font.pixelSize: Math.round(15 * popover.uiScale)
                                         elide: Text.ElideRight
                                     }
                                     Text {
@@ -683,7 +697,7 @@ Window {
                                         text: entry.active ? "Подключено" : (entry.strength + "%")
                                         color: entry.active ? Theme.accent : Theme.dim
                                         font.family: Theme.font
-                                        font.pixelSize: Math.round(11 * popover.uiScale)
+                                        font.pixelSize: Math.round(13 * popover.uiScale)
                                     }
                                 }
 
@@ -710,9 +724,9 @@ Window {
                                 visible: expanded
                                 width: parent.width
                                 height: Math.round(76 * popover.uiScale)
-                                color: "#161616"
+                                color: Theme.surfaceRaised
                                 border.width: 1
-                                border.color: "#383838"
+                                border.color: Theme.line
 
                                 Column {
                                     anchors.fill: parent
@@ -721,7 +735,7 @@ Window {
                                     Rectangle {
                                         width: parent.width
                                         height: Math.round(28 * popover.uiScale)
-                                        color: "#0F0F0F"
+                                        color: Theme.well
                                         border.width: 1
                                         border.color: Theme.accent
                                         TextInput {
@@ -730,7 +744,7 @@ Window {
                                             anchors.margins: Math.round(5 * popover.uiScale)
                                             color: Theme.fg
                                             font.family: Theme.font
-                                            font.pixelSize: Math.round(12 * popover.uiScale)
+                                            font.pixelSize: Math.round(14 * popover.uiScale)
                                             echoMode: TextInput.Password
                                             onAccepted: {
                                                 NetworkControl.connectToNetwork(entry.ssid, entry.apPath, text, true)
@@ -792,7 +806,7 @@ Window {
                         text: BluetoothControl.lastError
                         color: "#FF7B7B"
                         font.family: Theme.font
-                        font.pixelSize: Math.round(12 * popover.uiScale)
+                        font.pixelSize: Math.round(14 * popover.uiScale)
                     }
 
                     // Подтверждение ПИН-кода при сопряжении
@@ -814,7 +828,7 @@ Window {
                                 text: "Сопряжение с " + BluetoothControl.confirmDeviceName + "\nКод: " + BluetoothControl.confirmPasskey
                                 color: Theme.fg
                                 font.family: Theme.font
-                                font.pixelSize: Math.round(12 * popover.uiScale)
+                                font.pixelSize: Math.round(14 * popover.uiScale)
                             }
                             Row {
                                 spacing: Math.round(8 * popover.uiScale)
@@ -829,7 +843,7 @@ Window {
                         text: "Адаптер Bluetooth (BlueZ) не найден"
                         color: Theme.dim
                         font.family: Theme.font
-                        font.pixelSize: Math.round(12 * popover.uiScale)
+                        font.pixelSize: Math.round(14 * popover.uiScale)
                     }
 
                     Text {
@@ -837,7 +851,7 @@ Window {
                         text: BluetoothControl.discovering ? "Поиск устройств Bluetooth…" : "Нет устройств — нажмите «Поиск устройств»"
                         color: Theme.dim
                         font.family: Theme.font
-                        font.pixelSize: Math.round(12 * popover.uiScale)
+                        font.pixelSize: Math.round(14 * popover.uiScale)
                     }
 
                     Repeater {
@@ -866,14 +880,14 @@ Window {
                                         color: Theme.fg
                                         font.family: Theme.font
                                         font.weight: entry.connected ? Font.DemiBold : Font.Normal
-                                        font.pixelSize: Math.round(13 * popover.uiScale)
+                                        font.pixelSize: Math.round(15 * popover.uiScale)
                                         elide: Text.ElideRight
                                     }
                                     Text {
                                         text: entry.connected ? "Подключено" : (entry.paired ? "Сопряжено" : "Доступно")
                                         color: entry.connected ? Theme.accent : Theme.dim
                                         font.family: Theme.font
-                                        font.pixelSize: Math.round(11 * popover.uiScale)
+                                        font.pixelSize: Math.round(13 * popover.uiScale)
                                     }
                                 }
 
@@ -922,7 +936,7 @@ Window {
                                 text: popover.fullDateRu(popover.now)
                                 color: Theme.dim
                                 font.family: Theme.font
-                                font.pixelSize: Math.round(12 * popover.uiScale)
+                                font.pixelSize: Math.round(14 * popover.uiScale)
                             }
                         }
                         FlatBtn {
@@ -951,7 +965,7 @@ Window {
                             color: Theme.fg
                             font.family: Theme.font
                             font.weight: Font.DemiBold
-                            font.pixelSize: Math.round(14 * popover.uiScale)
+                            font.pixelSize: Math.round(16 * popover.uiScale)
                         }
                         FlatBtn { label: "›"; onClicked: popover.shiftMonth(1) }
                         FlatBtn {
@@ -976,7 +990,7 @@ Window {
                                 text: modelData
                                 color: Theme.dim
                                 font.family: Theme.font
-                                font.pixelSize: Math.round(11 * popover.uiScale)
+                                font.pixelSize: Math.round(13 * popover.uiScale)
                             }
                         }
                     }
@@ -998,7 +1012,7 @@ Window {
                                     color: modelData.isToday ? Theme.fg : (modelData.inMonth ? Theme.fg : Qt.rgba(1, 1, 1, 0.30))
                                     font.family: Theme.font
                                     font.weight: modelData.isToday ? Font.DemiBold : Font.Normal
-                                    font.pixelSize: Math.round(12 * popover.uiScale)
+                                    font.pixelSize: Math.round(14 * popover.uiScale)
                                 }
                             }
                         }
@@ -1014,7 +1028,7 @@ Window {
                             text: "Уведомления (" + Notifications.items.length + ")"
                             color: Theme.dim
                             font.family: Theme.font
-                            font.pixelSize: Math.round(12 * popover.uiScale)
+                            font.pixelSize: Math.round(14 * popover.uiScale)
                         }
                         FlatBtn {
                             id: clrBtn
@@ -1029,7 +1043,7 @@ Window {
                         text: "Нет уведомлений"
                         color: Theme.dim
                         font.family: Theme.font
-                        font.pixelSize: Math.round(12 * popover.uiScale)
+                        font.pixelSize: Math.round(14 * popover.uiScale)
                     }
                     Repeater {
                         model: popover.mode === "calendar" ? Notifications.items.slice(0, 4) : []
@@ -1048,7 +1062,7 @@ Window {
                                     color: Theme.fg
                                     font.family: Theme.font
                                     font.weight: Font.DemiBold
-                                    font.pixelSize: Math.round(12 * popover.uiScale)
+                                    font.pixelSize: Math.round(14 * popover.uiScale)
                                     elide: Text.ElideRight
                                 }
                                 Text {
@@ -1057,7 +1071,7 @@ Window {
                                     text: modelData.body || ""
                                     color: Theme.dim
                                     font.family: Theme.font
-                                    font.pixelSize: Math.round(11 * popover.uiScale)
+                                    font.pixelSize: Math.round(13 * popover.uiScale)
                                     elide: Text.ElideRight
                                 }
                             }

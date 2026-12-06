@@ -50,7 +50,7 @@ Flickable {
             text: "Выбор записывается через xdg-mime для текущего пользователя. Список содержит приложения, которые объявляют поддержку нужного типа файлов."
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
             bottomPadding: 4 * page.uiScale
         }
 
@@ -67,7 +67,7 @@ Flickable {
                     text: "Сейчас: " + page.currentName(catColumn.modelData)
                     color: Theme.accent
                     font.family: Theme.font
-                    font.pixelSize: 13 * page.uiScale
+                    font.pixelSize: 15 * page.uiScale
                 }
                 Flow {
                     id: appsFlow
@@ -90,7 +90,7 @@ Flickable {
                                 text: modelData.name
                                 color: Theme.fg
                                 font.family: Theme.font
-                                font.pixelSize: 13 * page.uiScale
+                                font.pixelSize: 15 * page.uiScale
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -108,7 +108,7 @@ Flickable {
                     text: "Нет приложений для этого типа"
                     color: Theme.dim
                     font.family: Theme.font
-                    font.pixelSize: 12 * page.uiScale
+                    font.pixelSize: 14 * page.uiScale
                 }
             }
         }

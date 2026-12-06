@@ -148,7 +148,7 @@ fun display_password_callback(prompt, bullets) {
 
     if (prompt != global.dialog.last_prompt) {
         global.dialog.last_prompt = prompt;
-        p_img = Image.Text(prompt, 1, 1, 1, 0.92, "Open Sans 13");
+        p_img = Image.Text(prompt, 1, 1, 1, 0.92, "Fira Sans 13");
         global.dialog.prompt_sprite.SetImage(p_img);
         px = win_x + (screen_w - p_img.GetWidth()) / 2;
         py = global.dialog.entry_y - p_img.GetHeight() - 12;
@@ -191,7 +191,7 @@ Plymouth.SetDisplayNormalFunction(display_normal_callback);
 message_sprite = Sprite();
 
 fun display_message_callback(text) {
-    msg_img = Image.Text(text, 1, 1, 1, 0.72, "Open Sans 11");
+    msg_img = Image.Text(text, 1, 1, 1, 0.72, "Fira Sans 11");
     message_sprite.SetImage(msg_img);
     mx = win_x + (screen_w - msg_img.GetWidth()) / 2;
     my = win_y + screen_h - msg_img.GetHeight() - 36 * scale;

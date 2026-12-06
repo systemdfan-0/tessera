@@ -28,7 +28,7 @@ Flickable {
             text: "Bluetooth недоступен — адаптер не найден или служба BlueZ не запущена."
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
         }
         Row {
             visible: BluetoothControl.available
@@ -59,13 +59,13 @@ Flickable {
             text: BluetoothControl.lastError
             color: "#FF9A9A"
             font.family: Theme.font
-            font.pixelSize: 12 * page.uiScale
+            font.pixelSize: 14 * page.uiScale
         }
         Rectangle {
             visible: BluetoothControl.confirmPasskey !== ""
             width: body.width
             height: 82 * page.uiScale
-            color: "#161616"
+            color: Theme.surfaceRaised
             border.width: 1
             border.color: Theme.accent
             Column {
@@ -78,7 +78,7 @@ Flickable {
                     text: "Сопряжение с " + BluetoothControl.confirmDeviceName + " · код " + BluetoothControl.confirmPasskey
                     color: Theme.fg
                     font.family: Theme.font
-                    font.pixelSize: 13 * page.uiScale
+                    font.pixelSize: 15 * page.uiScale
                 }
                 Row {
                     spacing: 8 * page.uiScale
@@ -93,7 +93,7 @@ Flickable {
             text: BluetoothControl.discovering ? "Поиск устройств Bluetooth…" : "Нет устройств — нажмите «Поиск устройств»"
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
         }
 
         Repeater {
@@ -121,14 +121,14 @@ Flickable {
                             color: Theme.fg
                             font.family: Theme.font
                             font.weight: entry.connected ? Font.DemiBold : Font.Normal
-                            font.pixelSize: 14 * page.uiScale
+                            font.pixelSize: 16 * page.uiScale
                             elide: Text.ElideRight
                         }
                         Text {
                             text: entry.connected ? "Подключено" : (entry.paired ? "Сопряжено" : "Доступно")
                             color: entry.connected ? Theme.accent : Theme.dim
                             font.family: Theme.font
-                            font.pixelSize: 12 * page.uiScale
+                            font.pixelSize: 14 * page.uiScale
                         }
                     }
                     MetroButton {

@@ -10,5 +10,5 @@ Text {
     topPadding: 18 * hd.uiScale
     bottomPadding: 6 * hd.uiScale
     color: Theme.fg
-    font.family: Theme.font; font.weight: Font.DemiBold; font.pixelSize: 16 * hd.uiScale
+    font.family: Theme.font; font.weight: Font.DemiBold; font.pixelSize: 18 * hd.uiScale
 }

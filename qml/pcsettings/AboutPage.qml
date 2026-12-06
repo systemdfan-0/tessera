@@ -27,7 +27,7 @@ Flickable {
             text: row.label
             color: Theme.dim
             font.family: Theme.font
-            font.pixelSize: 13 * page.uiScale
+            font.pixelSize: 15 * page.uiScale
             elide: Text.ElideRight
         }
         Text {
@@ -39,7 +39,7 @@ Flickable {
             text: row.value
             color: Theme.fg
             font.family: Theme.font
-            font.pixelSize: 14 * page.uiScale
+            font.pixelSize: 16 * page.uiScale
         }
     }
 
@@ -59,8 +59,7 @@ Flickable {
 
         Heading { text: "Tessera" }
         InfoRow { label: "Версия"; value: Shell.version }
-        InfoRow { label: "Композитор"; value: InputSettings.activeCompositor }
-        InfoRow { label: "Раскладка"; value: Store.path }
+        InfoRow { label: "Композитор"; value: InputSettings.activeCompositor === "wayfire" ? "Wayfire" : InputSettings.activeCompositor === "labwc" ? "labwc" : (InputSettings.activeCompositor || "—") }
         InfoRow { label: "Пользователь"; value: Sys.userName }
     }
 }
