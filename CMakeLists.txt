@@ -98,6 +98,7 @@ qt_add_qml_module(tessera
         qml/GlanceScreen.qml
         qml/NotificationToast.qml
         qml/ClipboardPanel.qml
+        qml/Osd.qml
         qml/Taskbar.qml
         qml/TaskbarPopover.qml
         qml/DesktopWallpaper.qml

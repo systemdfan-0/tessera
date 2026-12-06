@@ -411,6 +411,18 @@ Window {
         function onCharmsRequested() { win.showShell(); charms.open() }
         function onClipboardRequested() { clipboardPanel.toggle() }
         function onWallpaperRequested(path) { Theme.useImage(path); win.showShell() }
+        // Клавиши мультимедиа: значение меняет QuickSettings, OSD показывает
+        // отдельное overlay-окно. Пуск при этом не открывается и не прячется.
+        function onVolumeUpRequested() { QuickSettings.stepVolume(0.05) }
+        function onVolumeDownRequested() { QuickSettings.stepVolume(-0.05) }
+        function onMuteRequested() { QuickSettings.toggleMuteCommand() }
+        function onMicMuteRequested() { QuickSettings.toggleMicMuteCommand() }
+        function onBrightnessUpRequested() { QuickSettings.stepBrightness(0.05) }
+        function onBrightnessDownRequested() { QuickSettings.stepBrightness(-0.05) }
+    }
+    Connections {
+        target: QuickSettings
+        function onCommandApplied(kind) { osd.show(kind) }
     }
     // Запуск: плитка разворачивается на весь экран цветом приложения, как заставка в Windows 8
     function launchApp(appId, rect) {
@@ -957,6 +969,14 @@ Window {
 
     ClipboardPanel {
         id: clipboardPanel
+        uiScale: win.scale
+        transientParent: null
+    }
+
+    // OSD громкости/микрофона/яркости: отдельное layer-shell окно, поэтому
+    // работает и при скрытом Пуске.
+    Osd {
+        id: osd
         uiScale: win.scale
         transientParent: null
     }

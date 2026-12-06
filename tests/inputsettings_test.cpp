@@ -749,9 +749,62 @@ int main(int argc, char **argv)
         CHECK(QString::fromUtf8(f.readAll()) == decorText);
     }
 
+    // task#35: клавиши мультимедиа переехали на tessera-shell + OSD. Старые
+    // command_* из шаблона v11 заменяются значениями нового шаблона, а
+    // пользовательские биндинги, которых нет в шаблоне, сохраняются.
+    const QString sysV12Ini = QStringLiteral(
+        "# tessera-config-version = 12\n\n"
+        "[core]\n"
+        "plugins = animate command tessera-decor idle ipc\n\n"
+        "[autostart]\n"
+        "1_shell = sh -c 'exec tessera-shell show'\n\n"
+        "[tessera-decor]\n"
+        "ignore_views = app_id equals \"io.github.systemdfan.Tessera\"\n\n"
+        "[animate]\n"
+        "open_animation = zoom\n"
+        "close_animation = zoom\n\n"
+        "[command]\n"
+        "repeatable_binding_vol_up = KEY_VOLUMEUP\n"
+        "command_vol_up = tessera-shell volume-up\n"
+        "binding_vol_mute = KEY_MUTE\n"
+        "command_vol_mute = tessera-shell mute\n"
+        "binding_mic_mute = KEY_MICMUTE\n"
+        "command_mic_mute = tessera-shell mic-mute\n"
+        "repeatable_binding_bri_up = KEY_BRIGHTNESSUP\n"
+        "command_bri_up = tessera-shell brightness-up\n");
+    const QString oldUserV11 = QStringLiteral(
+        "[core]\n"
+        "plugins = animate command decoration tessera-decor idle ipc\n\n"
+        "[autostart]\n"
+        "1_shell = sh -c 'exec tessera-shell show'\n\n"
+        "[tessera-decor]\n"
+        "ignore_views = app_id equals \"io.github.systemdfan.Tessera\"\n\n"
+        "[animate]\n"
+        "open_animation = zoom\n"
+        "close_animation = zoom\n\n"
+        "[command]\n"
+        "repeatable_binding_vol_up = KEY_VOLUMEUP\n"
+        "command_vol_up = sh -c 'command -v wpctl >/dev/null 2>&1 && wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+'\n"
+        "binding_vol_mute = KEY_MUTE\n"
+        "command_vol_mute = sh -c 'command -v wpctl >/dev/null 2>&1 && wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle'\n"
+        "binding_custom = <super> KEY_X\n"
+        "command_custom = my-command\n");
+    const QString rebasedV12 = InputSettings::rebaseWayfireIni(oldUserV11, sysV12Ini,
+                                                               pluginInstalled);
+    // Ключ есть в шаблоне v12 — побеждает шаблонное значение.
+    CHECK(rebasedV12.contains(QStringLiteral("command_vol_up = tessera-shell volume-up")));
+    CHECK(!rebasedV12.contains(QStringLiteral("wpctl set-volume")));
+    CHECK(rebasedV12.contains(QStringLiteral("command_vol_mute = tessera-shell mute")));
+    // Новый ключ шаблона появляется, даже если пользователь его не имел.
+    CHECK(rebasedV12.contains(QStringLiteral("command_mic_mute = tessera-shell mic-mute")));
+    CHECK(rebasedV12.contains(QStringLiteral("command_bri_up = tessera-shell brightness-up")));
+    CHECK(rebasedV12.contains(QStringLiteral("tessera-config-version = 12")));
+    // Незнакомый пользовательский биндинг не теряется.
+    CHECK(rebasedV12.contains(QStringLiteral("binding_custom = <super> KEY_X")));
+    CHECK(rebasedV12.contains(QStringLiteral("command_custom = my-command")));
+
     // Проверка переключения раскладки и индикатора
-    InputSettings *is = InputSettings::instance();
-    is->reload();
+    InputSettings *is = InputSettings::instance();    is->reload();
     CHECK((is->layouts() == QStringList{ QStringLiteral("us"), QStringLiteral("ru") }));
     CHECK(is->currentLayoutCode() == QStringLiteral("EN"));
     is->nextLayout();
