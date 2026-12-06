@@ -28,6 +28,7 @@ Recommends:     xdg-desktop-portal-wlr
 Recommends:     lxqt-policykit
 Recommends:     swayidle
 Recommends:     swaylock
+Recommends:     wlr-randr
 Recommends:     udisks2
 Suggests:       labwc
 Suggests:       swaybg

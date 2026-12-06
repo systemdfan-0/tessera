@@ -38,6 +38,7 @@ Recommends: xdg-utils,
             swaylock,
             udisks2
 Suggests: swaybg,
+          wlr-randr,
           plymouth
 Description: tile-based start screen with live tiles
  Tessera is a full-screen start screen for Linux desktops inspired by the

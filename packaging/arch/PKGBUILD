@@ -18,6 +18,7 @@ optdepends=('xdg-utils: open folders from folder tiles'
             'lxqt-policykit: polkit authentication agent'
             'swayidle: idle lock and lock before sleep'
             'swaylock: screen lock'
+            'wlr-randr: change resolution and refresh rate from display settings'
             'udisks2: removable drive notifications')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('c2b3b82c2b5964d2de8ca66be81d3447b0001c2e2c107b5f2fff426b6da3e6f8')
