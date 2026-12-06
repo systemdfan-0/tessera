@@ -1,7 +1,9 @@
 #include "inputsettings.h"
 
 #include <QDir>
+#include <QDateTime>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QTemporaryDir>
 #include <QXmlStreamReader>
@@ -600,6 +602,114 @@ int main(int argc, char **argv)
         const QString text = QString::fromUtf8(uf.readAll());
         CHECK(text == sysV3Ini);
         CHECK(InputSettings::wayfireIniUsable(text));
+    }
+
+    // task#25: плагин tessera-decor, откат на decoration и синхронизация акцента.
+
+    // Новая секция выбирается по списку плагинов: старые файлы пишут в
+    // [decoration], новые — в [tessera-decor].
+    const QString tesseraDecorIni = QStringLiteral(
+        "[core]\n"
+        "plugins = animate command tessera-decor\n\n"
+        "[tessera-decor]\n"
+        "ignore_views = all\n");
+    CHECK(InputSettings::wayfireDecorSection(tesseraDecorIni) == QStringLiteral("tessera-decor"));
+    CHECK(InputSettings::wayfireDecorSection(sampleWfIni) == QStringLiteral("decoration"));
+
+    const auto pluginInstalled = [](const QString &) { return true; };
+    const auto pluginMissing = [](const QString &) { return false; };
+    CHECK(InputSettings::tesseraDecorPluginInstalled(pluginInstalled));
+    CHECK(!InputSettings::tesseraDecorPluginInstalled(pluginMissing));
+
+    // Шаблон v8 (tessera-decor) и старый пользовательский файл v7 (decoration).
+    const QString sysV8Ini = QStringLiteral(
+        "# tessera-config-version = 8\n\n"
+        "[core]\n"
+        "plugins = animate command tessera-decor idle ipc\n\n"
+        "[autostart]\n"
+        "1_shell = sh -c 'exec tessera-shell show'\n\n"
+        "[tessera-decor]\n"
+        "accent_color = \\#1BA1E2FF\n"
+        "ignore_views = app_id equals \"io.github.systemdfan.Tessera\"\n\n"
+        "[animate]\n"
+        "open_animation = zoom\n"
+        "close_animation = zoom\n");
+    const QString oldDecorIni = QStringLiteral(
+        "[core]\n"
+        "plugins = animate command decoration my-plugin\n\n"
+        "[autostart]\n"
+        "1_shell = sh -c 'exec old-shell'\n\n"
+        "[decoration]\n"
+        "ignore_views = all\n"
+        "font_scale = 0.5\n");
+
+    // Плагин установлен: секция и плагин остаются tessera-decor, decoration
+    // из старого файла не подмешивается (два декоратора конфликтуют).
+    const QString rebasedV8 = InputSettings::rebaseWayfireIni(oldDecorIni, sysV8Ini,
+                                                             pluginInstalled);
+    CHECK(InputSettings::wayfireDecorSection(rebasedV8) == QStringLiteral("tessera-decor"));
+    CHECK(rebasedV8.contains(QStringLiteral("tessera-decor")));
+    CHECK(!rebasedV8.contains(QStringLiteral("[decoration]")));
+    CHECK(rebasedV8.contains(QStringLiteral("ignore_views = all")));
+    CHECK(rebasedV8.contains(QStringLiteral("my-plugin")));
+    CHECK(rebasedV8.contains(QStringLiteral("tessera-config-version = 8")));
+
+    // Плагина нет: plugins откатывается на decoration, секция переименована,
+    // ignore_views сохраняется.
+    const QString rebasedFallback = InputSettings::rebaseWayfireIni(oldDecorIni, sysV8Ini,
+                                                                    pluginMissing);
+    CHECK(InputSettings::wayfireDecorSection(rebasedFallback) == QStringLiteral("decoration"));
+    CHECK(!rebasedFallback.contains(QStringLiteral("tessera-decor")));
+    CHECK(rebasedFallback.contains(QStringLiteral("[decoration]")));
+    CHECK(rebasedFallback.contains(QStringLiteral("ignore_views = all")));
+    CHECK(rebasedFallback.contains(QStringLiteral("decoration")));
+
+    // Прямой посев системного шаблона тоже учитывает наличие плагина.
+    CHECK(InputSettings::applyDecorFallback(sysV8Ini, pluginInstalled) == sysV8Ini);
+    const QString seededFallback = InputSettings::applyDecorFallback(sysV8Ini, pluginMissing);
+    CHECK(InputSettings::wayfireDecorSection(seededFallback) == QStringLiteral("decoration"));
+    CHECK(!seededFallback.contains(QStringLiteral("tessera-decor")));
+
+    // Сохранение настроек пишет ignore_views в активную секцию.
+    const QString tesseraSaved = InputSettings::updateWayfireIniText(
+        tesseraDecorIni, { QStringLiteral("us") }, QStringLiteral("alt_shift"),
+        400, 25, 0.0, false, true, false, QStringLiteral("default"), 24,
+        QStringLiteral("normal"));
+    CHECK(tesseraSaved.contains(QStringLiteral("[tessera-decor]")));
+    CHECK(!tesseraSaved.contains(QStringLiteral("[decoration]")));
+    CHECK(tesseraSaved.contains(QStringLiteral("ignore_views = all")));
+    CHECK(!InputSettings::parseWayfireIniText(tesseraSaved).rc.windowDecorations);
+
+    // Синхронизация акцента: accent_color и приглушённый active_color,
+    // повторный вызов с тем же цветом не перезаписывает файл.
+    const QString decorCfg = wfDir.filePath(QStringLiteral("tessera-decor.ini"));
+    {
+        QFile f(decorCfg);
+        CHECK(f.open(QIODevice::WriteOnly));
+        f.write(tesseraDecorIni.toUtf8());
+    }
+    CHECK(InputSettings::syncWayfireDecorIni(decorCfg, QColor(QStringLiteral("#FA6800"))));
+    QString decorText;
+    {
+        QFile f(decorCfg);
+        CHECK(f.open(QIODevice::ReadOnly));
+        decorText = QString::fromUtf8(f.readAll());
+    }
+    CHECK(decorText.contains(QStringLiteral("accent_color = \\#fa6800ff")));
+    CHECK(decorText.contains(QStringLiteral("active_color = \\#")));
+    const QColor expectedActive = QColor::fromHslF(
+        QColor(QStringLiteral("#FA6800")).hslHueF(),
+        qMin(0.12, QColor(QStringLiteral("#FA6800")).hslSaturationF() * 0.18),
+        0.17, 1.0);
+    CHECK(decorText.contains(QStringLiteral("active_color = \\#%1ff")
+                                 .arg(expectedActive.name(QColor::HexRgb).mid(1))));
+    const QDateTime firstWrite = QFileInfo(decorCfg).lastModified();
+    CHECK(InputSettings::syncWayfireDecorIni(decorCfg, QColor(QStringLiteral("#FA6800"))));
+    CHECK(QFileInfo(decorCfg).lastModified() == firstWrite);
+    {
+        QFile f(decorCfg);
+        CHECK(f.open(QIODevice::ReadOnly));
+        CHECK(QString::fromUtf8(f.readAll()) == decorText);
     }
 
     // Проверка переключения раскладки и индикатора

@@ -252,7 +252,10 @@ Window {
         id: themeSyncTimer
         interval: 150
         repeat: false
-        onTriggered: ThemeSync.sync(Theme.appThemeSync, Theme.accent, Theme.bg, InputSettings.cursorTheme, InputSettings.cursorSize)
+        onTriggered: {
+            ThemeSync.sync(Theme.appThemeSync, Theme.accent, Theme.bg, InputSettings.cursorTheme, InputSettings.cursorSize)
+            InputSettings.syncWayfireDecor(Theme.accent)
+        }
     }
     Connections {
         target: Theme
