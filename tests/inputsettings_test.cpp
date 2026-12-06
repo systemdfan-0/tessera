@@ -670,8 +670,10 @@ int main(int argc, char **argv)
     CHECK(InputSettings::wayfireDecorSection(seededFallback) == QStringLiteral("decoration"));
     CHECK(!seededFallback.contains(QStringLiteral("tessera-decor")));
 
-    // task#29: без libtessera-snap.so плагин убирается из plugins, а
-    // Super+стрелки возвращаются в [grid] и [wm-actions].
+    // task#29: без libtessera-snap.so плагин убирается из plugins.
+    // task#31: старые Super+стрелки не возвращаем — у grid/wm-actions нет
+    // ignore_views, и они развернули бы или свернули открытый Пуск. Остаются
+    // только безопасные KP4/KP6 и Alt+F10.
     const QString snapIni = QStringLiteral(
         "[core]\n"
         "plugins = grid tessera-decor tessera-snap wm-actions\n\n"
@@ -687,10 +689,15 @@ int main(int argc, char **argv)
     CHECK(InputSettings::applyDecorFallback(snapIni, pluginInstalled) == snapIni);
     const QString snapFallback = InputSettings::applySnapFallback(snapIni, pluginMissing);
     CHECK(snapFallback.contains(QStringLiteral("plugins = grid tessera-decor wm-actions")));
-    CHECK(snapFallback.contains(QStringLiteral("slot_l = <super> KEY_LEFT | <super> KEY_KP4")));
-    CHECK(snapFallback.contains(QStringLiteral("slot_r = <super> KEY_RIGHT | <super> KEY_KP6")));
-    CHECK(snapFallback.contains(QStringLiteral("toggle_maximize = <super> KEY_UP | <alt> KEY_F10")));
-    CHECK(snapFallback.contains(QStringLiteral("minimize = <super> KEY_DOWN")));
+    CHECK(snapFallback.contains(QStringLiteral("slot_l = <super> KEY_KP4")));
+    CHECK(snapFallback.contains(QStringLiteral("slot_r = <super> KEY_KP6")));
+    CHECK(snapFallback.contains(QStringLiteral("toggle_maximize = <alt> KEY_F10")));
+    CHECK(snapFallback.contains(QStringLiteral("minimize = none")));
+    // Опасные Super+стрелки в откате не появляются (task#31).
+    CHECK(!snapFallback.contains(QStringLiteral("slot_l = <super> KEY_LEFT")));
+    CHECK(!snapFallback.contains(QStringLiteral("slot_r = <super> KEY_RIGHT")));
+    CHECK(!snapFallback.contains(QStringLiteral("toggle_maximize = <super> KEY_UP")));
+    CHECK(!snapFallback.contains(QStringLiteral("minimize = <super> KEY_DOWN")));
     CHECK(InputSettings::applySnapFallback(snapFallback, pluginMissing) == snapFallback);
     // Файл без tessera-snap не трогаем.
     CHECK(InputSettings::applySnapFallback(sysV8Ini, pluginMissing) == sysV8Ini);
@@ -698,7 +705,7 @@ int main(int argc, char **argv)
     const QString bothFallback = InputSettings::applyDecorFallback(snapIni, pluginMissing);
     CHECK(!bothFallback.contains(QStringLiteral("tessera-snap ")));
     CHECK(bothFallback.contains(QStringLiteral("decoration")));
-    CHECK(bothFallback.contains(QStringLiteral("minimize = <super> KEY_DOWN")));
+    CHECK(bothFallback.contains(QStringLiteral("minimize = none")));
 
     // Сохранение настроек пишет ignore_views в активную секцию.
     const QString tesseraSaved = InputSettings::updateWayfireIniText(

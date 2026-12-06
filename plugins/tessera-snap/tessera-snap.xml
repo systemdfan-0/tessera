@@ -4,6 +4,11 @@
 		<_short>Tessera Snap</_short>
 		<_long>Windows-like Super+arrow window snapping on top of the grid plugin.</_long>
 		<category>Window Management</category>
+		<option name="ignore_views" type="string">
+			<_short>Views excluded from snapping</_short>
+			<_long>Window matcher for views which must never be snapped, moved or minimized by this plugin. Tessera's own windows (Start, PC Settings, popups) are ignored by default.</_long>
+			<default>app_id equals "io.github.systemdfan.Tessera"</default>
+		</option>
 		<option name="left" type="activator">
 			<_short>Snap left</_short>
 			<_long>Snap to the left half; from the right half restore; from the left half move to the monitor on the left.</_long>
