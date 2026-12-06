@@ -446,7 +446,16 @@ Window {
         Loader {
             anchors.fill: parent
             active: Theme.wallpaper !== "none"
-            sourceComponent: Wallpaper { offset: startView.scrollX; uiScale: win.scale; pointer: hoverPt.point.position; glowOn: hoverPt.hovered; running: win.visible }
+            sourceComponent: Wallpaper {
+                offset: startView.scrollX
+                uiScale: win.scale
+                pointer: hoverPt.point.position
+                // Стеклянная плитка сама рисует блик под курсором; если оставить
+                // ещё и подсветку обоев, она попадёт в размытую подложку плитки
+                // и свет под курсором получится двойным.
+                glowOn: hoverPt.hovered && !(Theme.tileStyle === "glass" && startView.hoveredTiles > 0)
+                running: win.visible
+            }
         }
         Backdrop { anchors.fill: parent; offset: startView.scrollX; visible: Theme.pattern && Theme.wallpaper === "none" }
     }

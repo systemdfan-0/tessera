@@ -37,6 +37,20 @@ Item {
     property real pulse: 0
     property var glassBackdrop: null
     property point pointer
+    // Сколько плиток сейчас под курсором (обычно 0 или 1). Нужно, чтобы фон не
+    // дублировал блик плитки: при стеклянных плитках подсветка обоев гаснет.
+    readonly property int hoveredTiles: {
+        let n = 0
+        for (let g = 0; g < groupRep.count; g++) {
+            const gi = groupRep.itemAt(g)
+            if (!gi) continue
+            for (let t = 0; t < gi.tileRep.count; t++) {
+                const ti = gi.tileRep.itemAt(t)
+                if (ti && ti.hovered) n++
+            }
+        }
+        return n
+    }
     // на сильную долю вспыхивают одна-две случайные плитки
     function beat() {
         const ts = allTiles()

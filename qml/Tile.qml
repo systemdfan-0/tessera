@@ -20,6 +20,9 @@ Item {
     property var glassBackdrop: null
     property point pointer
     property real scrollX: 0
+    // Виден ли сейчас этот прямоугольник под курсором — по этому флагу экран
+    // гасит подсветку обоев, чтобы свет под плиткой не рисовался дважды.
+    readonly property bool hovered: area ? area.containsMouse : false
     readonly property bool glass: Theme.tileStyle === "glass" && glassBackdrop !== null
     readonly property real pulseWeight: 0.5 + ((packX * 7 + packY * 3) % 5) / 8
     function flash() { flashAnim.restart() }
