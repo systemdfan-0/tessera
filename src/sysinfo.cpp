@@ -131,3 +131,18 @@ QStringList SysInfo::pictures(int max) const
     for (const QFileInfo &fi : files) { out << QUrl::fromLocalFile(fi.absoluteFilePath()).toString(); if (out.size() >= max) break; }
     return out;
 }
+
+QStringList SysInfo::existingFiles(const QStringList &files) const
+{
+    // Список выбранных пользователем фото обычно небольшой, а проверка — только
+    // stat() без чтения самих изображений: вызывается при сборке плитки, не на кадр.
+    QStringList out;
+    out.reserve(files.size());
+    for (const QString &s : files) {
+        if (s.isEmpty()) continue;
+        const QUrl url(s);
+        const QString path = url.isLocalFile() ? url.toLocalFile() : s;
+        if (QFileInfo(path).isFile()) out << s;
+    }
+    return out;
+}

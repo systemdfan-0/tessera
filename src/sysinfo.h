@@ -43,6 +43,8 @@ public:
     QString kernelVersion() const { return m_kernelVersion; }
     QString gpuModel() const { return m_gpuModel; }
     Q_INVOKABLE QStringList pictures(int max) const;
+    // Оставить из списка только существующие файлы (URL или локальные пути).
+    Q_INVOKABLE QStringList existingFiles(const QStringList &files) const;
 
 signals:
     void activeChanged();

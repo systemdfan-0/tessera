@@ -1,6 +1,7 @@
 import QtQuick
 import QtQml
 import QtQuick.Window
+import QtQuick.Dialogs
 import Tessera
 import Tessera.Core
 import "Pack.js" as Pack
@@ -20,6 +21,8 @@ Window {
     property bool editing: Shell.startView === "edit"
     property string selectedKey: ""
     property string selectedApp: ""
+    // Плитка, для которой открыт выбор фото: пока диалог открыт, выделение может смениться.
+    property string photoPickKey: ""
     property bool settingsOpen: Shell.startView === "settings"
     property bool pcSettingsOpen: false
     property string pcSettingsCategory: "personalization"
@@ -144,6 +147,20 @@ Window {
         if (!f) return
         g[f.g].tiles[f.t].still = !g[f.g].tiles[f.t].still
         commit(g)
+    }
+    // Выбранные фото хранятся в самой плитке (массив file://-URL); пусто —
+    // обычный показ свежих снимков из «Изображений».
+    function setPhotos(key, urls) {
+        const g = clone(), f = findTile(key)
+        if (!f) return
+        const list = (urls || []).filter(u => !!u)
+        if (list.length > 0) g[f.g].tiles[f.t].photos = list
+        else delete g[f.g].tiles[f.t].photos
+        commit(g)
+    }
+    function pickPhotos() {
+        photoPickKey = selectedKey
+        photoPicker.open()
     }
     function move(key, toGroup, toIndex) {
         const g = clone(), f = findTile(key)
@@ -666,6 +683,11 @@ Window {
             const out = [{ id: "unpin", text: "Открепить", glyph: "unpin" }]
             const sizes = Pack.sizesFor(f.tile.type)
             out.push({ id: "size", text: "Размер: " + Pack.sizeName(f.tile.size).toLowerCase(), glyph: "resize", menu: sizes.map(s => ({ id: "size:" + s, text: Pack.sizeName(s), checked: s === f.tile.size })) })
+            if (f.tile.type === "photos") {
+                out.push({ id: "pickphotos", text: "Выбрать фото…", glyph: "photos" })
+                if (f.tile.photos && f.tile.photos.length > 0)
+                    out.push({ id: "clearphotos", text: "Все фото из «Изображений»", glyph: "reset" })
+            }
             if (f.tile.type === "stack") out.push({ id: "ungroup", text: "Разобрать папку", glyph: "open" })
             if (f.tile.type === "pomodoro") out.push({ id: "pomoreset", text: "Сбросить таймер", glyph: "live" })
             if (f.tile.type !== "app" && f.tile.type !== "folder" && f.tile.type !== "stack" && f.tile.type !== "pomodoro")
@@ -677,6 +699,8 @@ Window {
             if (id === "done") { win.editing = false; win.selectedKey = "" }
             else if (id === "unpin") win.unpin(win.selectedKey)
             else if (id === "live") win.toggleLive(win.selectedKey)
+            else if (id === "pickphotos") win.pickPhotos()
+            else if (id === "clearphotos") win.setPhotos(win.selectedKey, [])
             else if (id === "ungroup") win.ungroup(win.selectedKey)
             else if (id === "pomoreset") Pomodoro.reset()
             else if (id.startsWith("add:")) { const p = id.split(":"); win.addBuiltin(p[1], p[2]) }
@@ -684,6 +708,23 @@ Window {
             else if (id === "pinapp") { if (win.isPinned(win.selectedApp)) win.unpinApp(win.selectedApp); else win.pin(win.selectedApp); win.selectedApp = "" }
             else if (id === "open") { const a = win.selectedApp; win.selectedApp = ""; win.launchApp(a) }
         }
+    }
+
+    // Мультивыбор фото для плитки «Фотографии»: замена прежнего выбора целиком.
+    FileDialog {
+        id: photoPicker
+        title: "Фотографии для плитки"
+        fileMode: FileDialog.OpenFiles
+        nameFilters: ["Изображения (*.png *.jpg *.jpeg *.webp *.bmp)"]
+        currentFolder: "file://" + Launcher.folder("pictures")
+        onAccepted: {
+            const urls = []
+            const files = selectedFiles
+            for (let i = 0; files && i < files.length; i++) urls.push(files[i].toString())
+            win.setPhotos(win.photoPickKey, urls)
+            win.photoPickKey = ""
+        }
+        onRejected: win.photoPickKey = ""
     }
 
     StackPanel {
