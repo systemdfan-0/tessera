@@ -2,6 +2,9 @@ Source: tessera-shell
 Section: x11
 Priority: optional
 Maintainer: systemdfan-0 <353041342+systemdfan-0@users.noreply.github.com>
+# Для необязательного плагина декораций Wayfire нужен wayfire-dev. Он есть не
+# во всех наборах Debian/Ubuntu; без него CMake пропускает plugins/tessera-decor.
+# Build-Depends: wayfire-dev | libwayfire-dev
 Build-Depends: debhelper-compat (= 13),
                cmake,
                ninja-build,

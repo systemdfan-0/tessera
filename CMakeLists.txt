@@ -10,6 +10,30 @@ qt_standard_project_setup(REQUIRES 6.5)
 
 include(GNUInstallDirs)
 
+# Плагин декораций Wayfire (tessera-decor). Собирается только если в системе
+# есть заголовки/библиотеки Wayfire, wlroots, cairo и pangocairo.
+option(TESSERA_WAYFIRE_PLUGINS "Build Wayfire plugins" ON)
+set(TESSERA_WAYFIRE_PLUGIN_FOUND FALSE)
+if(TESSERA_WAYFIRE_PLUGINS)
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(TESSERA_WAYFIRE QUIET wayfire wlroots-0.20 cairo pangocairo)
+    endif()
+    if(TESSERA_WAYFIRE_FOUND)
+        set(TESSERA_WAYFIRE_PLUGIN_FOUND TRUE)
+    else()
+        message(STATUS "Tessera Wayfire plugins skipped: wayfire/wlroots-0.20/cairo/pangocairo not found")
+    endif()
+endif()
+
+# Полный путь установленного плагина — его проверяет tessera-shell, чтобы
+# откатиться на встроенный decoration, если пакет плагина не установлен.
+if(TESSERA_WAYFIRE_PLUGIN_FOUND)
+    set(TESSERA_DECOR_PLUGIN_PATH "${CMAKE_INSTALL_FULL_LIBDIR}/wayfire/libtessera-decor.so")
+else()
+    set(TESSERA_DECOR_PLUGIN_PATH "/usr/lib/wayfire/libtessera-decor.so")
+endif()
+
 qt_add_executable(tessera
     src/main.cpp src/singleton.h
     src/appmodel.cpp src/appmodel.h
@@ -136,6 +160,7 @@ qt6_generate_wayland_protocol_client_sources(tessera-wlr-toplevel PRIVATE_CODE F
 set_target_properties(tessera PROPERTIES OUTPUT_NAME tessera-shell)
 target_include_directories(tessera PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_definitions(tessera PRIVATE TESSERA_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(tessera PRIVATE TESSERA_DECOR_PLUGIN_PATH="${TESSERA_DECOR_PLUGIN_PATH}")
 target_link_libraries(tessera PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Network Qt6::Svg Qt6::WaylandClient tessera-wlr-toplevel)
 if(LayerShellQt_FOUND)
     target_compile_definitions(tessera PRIVATE TESSERA_HAS_LAYER_SHELL=1)
@@ -166,6 +191,35 @@ install(FILES fonts/OFL-FiraSans.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licens
 # Шрифт нужен и композитору (заголовки окон Wayfire берут его через fontconfig)
 install(FILES fonts/FiraSans-Light.ttf fonts/FiraSans-Regular.ttf fonts/FiraSans-Medium.ttf fonts/FiraSans-SemiBold.ttf
         DESTINATION ${CMAKE_INSTALL_DATADIR}/fonts/tessera-shell)
+
+# Плагин декораций Wayfire: libtessera-decor.so + метаданные с опциями.
+if(TESSERA_WAYFIRE_PLUGIN_FOUND)
+    add_library(tessera-decor MODULE
+        plugins/tessera-decor/decoration.cpp
+        plugins/tessera-decor/deco-subsurface.cpp
+        plugins/tessera-decor/deco-subsurface.hpp
+        plugins/tessera-decor/deco-button.cpp
+        plugins/tessera-decor/deco-button.hpp
+        plugins/tessera-decor/deco-layout.cpp
+        plugins/tessera-decor/deco-layout.hpp
+        plugins/tessera-decor/deco-theme.cpp
+        plugins/tessera-decor/deco-theme.hpp
+    )
+    target_include_directories(tessera-decor PRIVATE
+        ${TESSERA_WAYFIRE_INCLUDE_DIRS}
+        ${CMAKE_CURRENT_SOURCE_DIR}/plugins/tessera-decor)
+    target_compile_options(tessera-decor PRIVATE ${TESSERA_WAYFIRE_CFLAGS_OTHER})
+    target_link_libraries(tessera-decor PRIVATE ${TESSERA_WAYFIRE_LIBRARIES})
+    # Отдельный каталог сборки удобен для запуска с WAYFIRE_PLUGIN_PATH без установки.
+    set_target_properties(tessera-decor PROPERTIES
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins/tessera-decor")
+    install(TARGETS tessera-decor LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/wayfire)
+    install(FILES plugins/tessera-decor/tessera-decor.xml
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/wayfire/metadata)
+    install(FILES plugins/tessera-decor/LICENSE
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/tessera-shell RENAME LICENSE.tessera-decor)
+    message(STATUS "Tessera Wayfire decoration plugin: ${TESSERA_DECOR_PLUGIN_PATH}")
+endif()
 
 # Проверка, что программа запускается и QML-модуль собран (без экрана)
 include(CTest)
@@ -204,6 +258,7 @@ if(BUILD_TESTING)
     add_test(NAME toplevels COMMAND toplevels-test)
     add_executable(inputsettings-test tests/inputsettings_test.cpp src/inputsettings.cpp src/inputsettings.h src/wayfireipc.cpp src/wayfireipc.h src/toplevels.cpp src/toplevels.h src/appmodel.cpp src/appmodel.h)
     target_include_directories(inputsettings-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_definitions(inputsettings-test PRIVATE TESSERA_DECOR_PLUGIN_PATH="${TESSERA_DECOR_PLUGIN_PATH}")
     target_link_libraries(inputsettings-test PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::WaylandClient tessera-wlr-toplevel)
     if(LayerShellQt_FOUND)
         target_compile_definitions(inputsettings-test PRIVATE TESSERA_HAS_LAYER_SHELL=1)
@@ -217,6 +272,7 @@ if(BUILD_TESTING)
         src/toplevels.cpp src/toplevels.h
         src/appmodel.cpp src/appmodel.h)
     target_include_directories(displays-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_definitions(displays-test PRIVATE TESSERA_DECOR_PLUGIN_PATH="${TESSERA_DECOR_PLUGIN_PATH}")
     target_link_libraries(displays-test PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::WaylandClient tessera-wlr-toplevel)
     if(LayerShellQt_FOUND)
         target_compile_definitions(displays-test PRIVATE TESSERA_HAS_LAYER_SHELL=1)

@@ -1,11 +1,13 @@
 #pragma once
 #include <QByteArray>
+#include <QColor>
 #include <QList>
 #include <QObject>
 #include <QPair>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+#include <functional>
 #include "singleton.h"
 
 class VirtualKeyboardManager;
@@ -14,7 +16,7 @@ class WayfireIpc;
 struct wl_keyboard;
 
 // Настройки клавиатуры, мыши/тачпада, композитора и анимаций для сеанса Tessera (Wayfire и labwc).
-// Для Wayfire обновляет ~/.config/tessera/wayfire.ini ([input]/[decoration]/[animate]),
+// Для Wayfire обновляет ~/.config/tessera/wayfire.ini ([input]/[tessera-decor]/[animate]),
 // для labwc — ~/.config/tessera/labwc/{environment,rc.xml} + `labwc --reconfigure`.
 class InputSettings : public QObject
 {
@@ -129,6 +131,8 @@ public:
     Q_INVOKABLE void setWindowAnimations(const QString &mode);
     Q_INVOKABLE void exitSession();
     Q_INVOKABLE void nextLayout();
+    // Обновляет цвета [tessera-decor] под акцент Tessera (только Wayfire).
+    Q_INVOKABLE void syncWayfireDecor(const QColor &accent);
 
     // Чистые функции для модульных тестов
     static QString detectActiveCompositor(const QString &tesseraCompEnv,
@@ -181,15 +185,27 @@ public:
     static bool ensureUserWayfireIni(const QString &userIniPath, const QString &systemIniPath);
     static bool wayfireIniUsable(const QString &ini);
 
+    // Откат на встроенный decoration, если libtessera-decor.so не установлен.
+    // exists() внедряется в тестах, чтобы не зависеть от машины.
+    using FileExistsFn = std::function<bool(const QString &)>;
+    static bool tesseraDecorPluginInstalled(const FileExistsFn &exists = {});
+    static QString applyDecorFallback(const QString &ini, const FileExistsFn &exists = {});
+    // Секция, в которую пишется ignore_views: tessera-decor или decoration.
+    static QString wayfireDecorSection(const QString &ini);
+    // Синхронизация accent_color/active_color в [tessera-decor] пользователя.
+    static bool syncWayfireDecorIni(const QString &iniPath, const QColor &accent);
+
     // Версионированная миграция пользовательского wayfire.ini.
     // Единственный список пользовательских ключей: ровно то, что пишет
     // updateWayfireIniText (InputSettings). Системный шаблон обновляется,
     // пользовательские значения этих ключей переносятся на новую версию.
     static int wayfireConfigVersion(const QString &ini);
     static QList<QPair<QString, QString>> managedWayfireKeys();
-    static QString rebaseWayfireIni(const QString &userIni, const QString &systemIni);
+    static QString rebaseWayfireIni(const QString &userIni, const QString &systemIni,
+                                    const FileExistsFn &exists = {});
     static WayfireMigrationResult migrateUserWayfireIni(const QString &userIniPath,
-                                                        const QString &systemIniPath);
+                                                        const QString &systemIniPath,
+                                                        const FileExistsFn &exists = {});
 
     static QString userConfigDir();
     static QString systemConfigDir();

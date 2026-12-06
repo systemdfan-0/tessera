@@ -15,6 +15,9 @@ BuildRequires:  qt6-qtsvg-devel
 BuildRequires:  qt6-qtshadertools-devel
 BuildRequires:  qt6-qtwayland-devel
 BuildRequires:  desktop-file-utils
+# Опционально для плагина декораций tessera-decor (CMake пропускает его,
+# если pkg-config не находит wayfire):
+# BuildRequires:  pkgconfig(wayfire)
 Requires:       qt6-qtdeclarative
 Requires:       qt6-qtsvg
 Requires:       qt6-qtmultimedia
@@ -59,6 +62,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.systemdfan.
 %files
 %license LICENSE
 %license %{_datadir}/licenses/tessera-shell/OFL-FiraSans.txt
+%license %{_datadir}/licenses/tessera-shell/LICENSE.tessera-decor
+%{_libdir}/wayfire/libtessera-decor.so
+%{_datadir}/wayfire/metadata/tessera-decor.xml
 %{_datadir}/fonts/tessera-shell/
 %{_bindir}/tessera-shell
 %{_datadir}/applications/io.github.systemdfan.Tessera.desktop

@@ -17,6 +17,7 @@
 #include <QStringDecoder>
 #include <QTemporaryFile>
 #include <QtWaylandClient/QWaylandClientExtensionTemplate>
+#include <algorithm>
 #include <utility>
 #include <qguiapplication_platform.h>
 #include <csignal>
@@ -27,7 +28,27 @@
 
 #include "qwayland-virtual-keyboard-unstable-v1.h"
 
+#ifndef TESSERA_DECOR_PLUGIN_PATH
+#define TESSERA_DECOR_PLUGIN_PATH "/usr/lib/wayfire/libtessera-decor.so"
+#endif
+
 namespace {
+
+// Путь из CMake и последний известный системный путь: плагин может быть
+// собран с другим префиксом, но пакет обычно ставит его сюда.
+constexpr auto kKnownDecorPluginPath = "/usr/lib/wayfire/libtessera-decor.so";
+constexpr auto kDecorPluginName = "tessera-decor";
+constexpr auto kBuiltinDecorPluginName = "decoration";
+
+QString defaultDecorIgnoreViews()
+{
+    return QStringLiteral("app_id equals \"io.github.systemdfan.Tessera\"");
+}
+
+bool defaultFileExists(const QString &path)
+{
+    return QFileInfo::exists(path);
+}
 
 QString readTextFile(const QString &path)
 {
@@ -290,6 +311,27 @@ QHash<QString, IniValue> parseIniValues(const QString &ini, QStringList *order =
         values.insert(fullKey, IniValue{ section, sectionOriginal, key, value });
     }
     return values;
+}
+
+bool iniHasSection(const QString &ini, const QString &name)
+{
+    for (const QString &raw : ini.split(QLatin1Char('\n'))) {
+        QString section;
+        if (parseIniHeaderLine(stripIniLineEnding(raw), &section) && section == name)
+            return true;
+    }
+    return false;
+}
+
+// Переименовывает заголовки [tessera-decor] в [decoration], сохраняя
+// окончания строк и хвостовые комментарии.
+QString renameDecorSectionHeaders(const QString &ini)
+{
+    static const QRegularExpression re(
+        QStringLiteral("(?im)^([ \\t]*\\[\\s*)tessera-decor(\\s*\\][^\\r\\n]*)(\\r?)$"));
+    QString out = ini;
+    out.replace(re, QStringLiteral("\\1decoration\\2\\3"));
+    return out;
 }
 
 const QString kMinimalRcXml = QStringLiteral(
@@ -1053,7 +1095,8 @@ InputSettings::WayfireConfig InputSettings::parseWayfireIniText(const QString &i
                 bool ok = false;
                 if (const int sz = val.toInt(&ok); ok && sz > 0) cfg.env.cursorSize = qBound(16, sz, 64);
             }
-        } else if (section == QLatin1String("decoration")) {
+        } else if (section == QLatin1String("decoration")
+                   || section == QLatin1String("tessera-decor")) {
             if (key == QLatin1String("ignore_views")) {
                 // Wayfire принимает только all/none или выражения matcher.
                 // all = скрыть заголовки у всех окон; none (и любое выражение) = оставить.
@@ -1259,7 +1302,7 @@ QString InputSettings::updateWayfireIniText(const QString &existingIni,
     const QString ignoreViews = windowDecorations
         ? QStringLiteral("app_id equals \"%1\"").arg(tesseraApp)
         : QStringLiteral("all");
-    out = updateWayfireIniSection(out, QStringLiteral("decoration"), {
+    out = updateWayfireIniSection(out, wayfireDecorSection(existingIni), {
         { QStringLiteral("ignore_views"), ignoreViews }
     });
 
@@ -1321,6 +1364,118 @@ int InputSettings::wayfireConfigVersion(const QString &ini)
     return 0; // файл без маркера — самая старая версия
 }
 
+bool InputSettings::tesseraDecorPluginInstalled(const FileExistsFn &exists)
+{
+    const auto check = exists ? exists : FileExistsFn{ defaultFileExists };
+    if (check(QStringLiteral(TESSERA_DECOR_PLUGIN_PATH)))
+        return true;
+    return check(QString::fromLatin1(kKnownDecorPluginPath));
+}
+
+QString InputSettings::wayfireDecorSection(const QString &ini)
+{
+    const QHash<QString, IniValue> values = parseIniValues(ini);
+    const QString plugins = values.value(QStringLiteral("core") + QLatin1Char('\x1f')
+                                         + QStringLiteral("plugins")).value;
+    const QStringList tokens = plugins.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    for (const QString &token : tokens) {
+        if (token.compare(QLatin1String(kDecorPluginName), Qt::CaseInsensitive) == 0)
+            return QString::fromLatin1(kDecorPluginName);
+    }
+    // Плагин ещё не в plugins, но секция уже есть (например, после ручной правки).
+    if (iniHasSection(ini, QString::fromLatin1(kDecorPluginName)))
+        return QString::fromLatin1(kDecorPluginName);
+    return QString::fromLatin1(kBuiltinDecorPluginName);
+}
+
+QString InputSettings::applyDecorFallback(const QString &ini, const FileExistsFn &exists)
+{
+    if (tesseraDecorPluginInstalled(exists))
+        return ini;
+
+    const QString decorSection = QString::fromLatin1(kDecorPluginName);
+    const bool hasSection = iniHasSection(ini, decorSection);
+    const QHash<QString, IniValue> values = parseIniValues(ini);
+    const QString plugins = values.value(QStringLiteral("core") + QLatin1Char('\x1f')
+                                         + QStringLiteral("plugins")).value;
+    QStringList tokens = plugins.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    const bool hasPlugin = std::any_of(tokens.cbegin(), tokens.cend(), [](const QString &token) {
+        return token.compare(QLatin1String(kDecorPluginName), Qt::CaseInsensitive) == 0;
+    });
+    if (!hasSection && !hasPlugin)
+        return ini;
+
+    QString out = ini;
+    if (hasPlugin) {
+        QStringList replaced;
+        for (const QString &token : std::as_const(tokens)) {
+            if (token.compare(QLatin1String(kDecorPluginName), Qt::CaseInsensitive) == 0)
+                continue;
+            replaced.append(token);
+        }
+        if (!replaced.contains(QString::fromLatin1(kBuiltinDecorPluginName), Qt::CaseInsensitive))
+            replaced.append(QString::fromLatin1(kBuiltinDecorPluginName));
+        out = updateWayfireIniSection(out, QStringLiteral("core"), {
+            { QStringLiteral("plugins"), replaced.join(QLatin1Char(' ')) }
+        });
+    }
+
+    // [tessera-decor] → [decoration]; сохраняем ignore_views, остальные
+    // Tessera-специфичные ключи встроенный плагин просто игнорирует.
+    out = renameDecorSectionHeaders(out);
+    QString ignoreViews = values.value(decorSection + QLatin1Char('\x1f')
+                                       + QStringLiteral("ignore_views")).value;
+    if (ignoreViews.isEmpty()) {
+        ignoreViews = values.value(QStringLiteral("decoration") + QLatin1Char('\x1f')
+                                   + QStringLiteral("ignore_views")).value;
+    }
+    if (ignoreViews.isEmpty())
+        ignoreViews = defaultDecorIgnoreViews();
+    out = updateWayfireIniSection(out, QStringLiteral("decoration"), {
+        { QStringLiteral("ignore_views"), ignoreViews }
+    });
+    return out;
+}
+
+bool InputSettings::syncWayfireDecorIni(const QString &iniPath, const QColor &accent)
+{
+    if (!accent.isValid())
+        return false;
+
+    QString text;
+    bool validUtf8 = true;
+    if (!readTextFileChecked(iniPath, &text, &validUtf8) || !validUtf8)
+        return false;
+    if (wayfireDecorSection(text) != QLatin1String(kDecorPluginName))
+        return false;
+
+    const QString accentHex = QStringLiteral("\\#%1ff")
+        .arg(accent.name(QColor::HexRgb).mid(1));
+    double hue = accent.hslHueF();
+    if (hue < 0.0)
+        hue = 0.0;
+    const double sat = qMin(0.12, accent.hslSaturationF() * 0.18);
+    const QColor active = QColor::fromHslF(hue, sat, 0.17, 1.0);
+    const QString activeHex = QStringLiteral("\\#%1ff")
+        .arg(active.name(QColor::HexRgb).mid(1));
+
+    const QString updated = updateWayfireIniSection(text, QString::fromLatin1(kDecorPluginName), {
+        { QStringLiteral("accent_color"), accentHex },
+        { QStringLiteral("active_color"), activeHex }
+    });
+    if (updated == text)
+        return true;
+    return writeTextFileAtomic(iniPath, updated);
+}
+
+void InputSettings::syncWayfireDecor(const QColor &accent)
+{
+    if (activeCompositor() != QLatin1String("wayfire"))
+        return;
+    if (!syncWayfireDecorIni(userWayfireIniPath(), accent))
+        qWarning() << "tessera: cannot sync [tessera-decor] colours";
+}
+
 // Единственный список ключей, которые принадлежат пользователю (их пишет
 // updateWayfireIniText). Всё остальное при миграции берётся из системного
 // шаблона: plugins, новые [command]-биндинги, [idle] и т. п.
@@ -1339,6 +1494,7 @@ QList<QPair<QString, QString>> InputSettings::managedWayfireKeys()
         { QStringLiteral("input"), QStringLiteral("cursor_theme") },
         { QStringLiteral("input"), QStringLiteral("cursor_size") },
         { QStringLiteral("decoration"), QStringLiteral("ignore_views") },
+        { QStringLiteral("tessera-decor"), QStringLiteral("ignore_views") },
         { QStringLiteral("animate"), QStringLiteral("open_animation") },
         { QStringLiteral("animate"), QStringLiteral("close_animation") },
         { QStringLiteral("animate"), QStringLiteral("minimize_animation") },
@@ -1347,7 +1503,8 @@ QList<QPair<QString, QString>> InputSettings::managedWayfireKeys()
     };
 }
 
-QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &systemIni)
+QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &systemIni,
+                                        const FileExistsFn &exists)
 {
     // Собираем последние значения ключей из старого файла
     // (Wayfire читает последнюю секцию/ключ, поэтому побеждает последнее значение).
@@ -1403,6 +1560,22 @@ QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &s
         }
     }
 
+    // Новый шаблон использует [tessera-decor]; старые файлы хранили
+    // ignore_views в [decoration]. Переносим значение в новую секцию.
+    const bool usesTesseraDecor =
+        wayfireDecorSection(systemIni) == QLatin1String(kDecorPluginName);
+    if (usesTesseraDecor) {
+        const QString tesseraKey = QStringLiteral("tessera-decor") + QLatin1Char('\x1f')
+            + QStringLiteral("ignore_views");
+        const QString oldKey = QStringLiteral("decoration") + QLatin1Char('\x1f')
+            + QStringLiteral("ignore_views");
+        if (!userValues.contains(tesseraKey) && userValues.contains(oldKey)) {
+            updatesBySection[QStringLiteral("tessera-decor")].append(
+                { QStringLiteral("ignore_views"), userValues.value(oldKey).value });
+        }
+        updatesBySection.remove(QStringLiteral("decoration"));
+    }
+
     QString out = systemIni;
     for (auto it = updatesBySection.cbegin(); it != updatesBySection.cend(); ++it)
         out = updateWayfireIniSection(out, it.key(), it.value());
@@ -1412,7 +1585,17 @@ QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &s
     const QString pluginsKey = QStringLiteral("core") + QLatin1Char('\x1f') + QStringLiteral("plugins");
     QStringList plugins = systemValues.value(pluginsKey).value.split(QLatin1Char(' '), Qt::SkipEmptyParts);
     const QStringList userPlugins = userValues.value(pluginsKey).value.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    const bool templateUsesTesseraDecor =
+        wayfireDecorSection(systemIni) == QLatin1String(kDecorPluginName);
     for (const QString &plugin : userPlugins) {
+        // Два плагина декораций одновременно конфликтуют: оставляем только
+        // тот, который выбран новым шаблоном.
+        if (templateUsesTesseraDecor
+            && plugin.compare(QLatin1String(kBuiltinDecorPluginName), Qt::CaseInsensitive) == 0)
+            continue;
+        if (!templateUsesTesseraDecor
+            && plugin.compare(QLatin1String(kDecorPluginName), Qt::CaseInsensitive) == 0)
+            continue;
         if (!plugins.contains(plugin, Qt::CaseInsensitive)) plugins.append(plugin);
     }
     if (!plugins.isEmpty() || userValues.contains(pluginsKey)) {
@@ -1446,6 +1629,8 @@ QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &s
             continue;
         const IniValue value = userValues.value(fullKey);
         if (value.section.isEmpty() || value.key.isEmpty()) continue;
+        if (usesTesseraDecor && value.section == QLatin1String("decoration"))
+            continue;
         if (value.section == QLatin1String("animate")
             && implementationAnimateKeys.contains(value.key.toLower()))
             continue;
@@ -1466,11 +1651,11 @@ QString InputSettings::rebaseWayfireIni(const QString &userIni, const QString &s
     fromTemplate.sort();
     qInfo().noquote() << "tessera: wayfire.ini migration: keys taken from template:"
                       << fromTemplate.join(QStringLiteral(", "));
-    return out;
+    return applyDecorFallback(out, exists);
 }
 
 InputSettings::WayfireMigrationResult InputSettings::migrateUserWayfireIni(
-    const QString &userIniPath, const QString &systemIniPath)
+    const QString &userIniPath, const QString &systemIniPath, const FileExistsFn &exists)
 {
     WayfireMigrationResult result;
 
@@ -1497,7 +1682,7 @@ InputSettings::WayfireMigrationResult InputSettings::migrateUserWayfireIni(
             return result;
         }
         QString error;
-        if (!writeTextFileAtomic(userIniPath, systemText, &error)) {
+        if (!writeTextFileAtomic(userIniPath, applyDecorFallback(systemText, exists), &error)) {
             result.error = error;
             qWarning() << "tessera: cannot seed Wayfire config:" << error;
             return result;
@@ -1537,7 +1722,7 @@ InputSettings::WayfireMigrationResult InputSettings::migrateUserWayfireIni(
             qWarning() << "tessera: cannot back up broken Wayfire config:" << error;
             return result;
         }
-        if (!writeTextFileAtomic(userIniPath, systemText, &error)) {
+        if (!writeTextFileAtomic(userIniPath, applyDecorFallback(systemText, exists), &error)) {
             result.error = error;
             qWarning() << "tessera: cannot repair Wayfire config:" << error;
             return result;
@@ -1549,11 +1734,27 @@ InputSettings::WayfireMigrationResult InputSettings::migrateUserWayfireIni(
 
     if (result.oldVersion >= result.newVersion) {
         // Файл не старше шаблона (в том числе новее после отката пакета) — не трогаем.
-        result.action = WayfireMigrationAction::Unchanged;
+        // Исключение: плагина tessera-decor нет в системе, а файл на него ссылается.
+        const QString fallback = applyDecorFallback(userText, exists);
+        if (fallback == userText) {
+            result.action = WayfireMigrationAction::Unchanged;
+            return result;
+        }
+        const QString backup = userIniPath + QStringLiteral(".bak-")
+            + QString::number(result.oldVersion);
+        QString error;
+        if (!writeTextFileAtomic(backup, userText, &error)
+            || !writeTextFileAtomic(userIniPath, fallback, &error)) {
+            result.error = error;
+            qWarning() << "tessera: cannot apply decoration fallback:" << error;
+            return result;
+        }
+        result.action = WayfireMigrationAction::Migrated;
+        result.backupPath = backup;
         return result;
     }
 
-    const QString migrated = rebaseWayfireIni(userText, systemText);
+    const QString migrated = rebaseWayfireIni(userText, systemText, exists);
     if (!wayfireIniUsable(migrated)) {
         result.error = QStringLiteral("migrated Wayfire config lost [core]/plugins or [autostart]");
         qWarning() << "tessera:" << result.error;
