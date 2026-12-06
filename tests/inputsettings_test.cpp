@@ -1,12 +1,7 @@
 #include "inputsettings.h"
 
-#include <QDir>
-#include <QDateTime>
-#include <QFile>
-#include <QFileInfo>
 #include <QGuiApplication>
 #include <QTemporaryDir>
-#include <QXmlStreamReader>
 #include <cstdio>
 
 #define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); return 1; } } while (0)
@@ -22,7 +17,7 @@ int main(int argc, char **argv)
 
     // Помощники раскладки проверяются в tests/keyboardlayouts_test.cpp
 
-    // Проверка Wayfire-бэкенда: определение композитора, INI-редактирование и копирование шаблона
+    // Проверка определения композитора и переключения раскладки
     CHECK(InputSettings::detectActiveCompositor(QStringLiteral("wayfire"), {}, {}, {}) == QStringLiteral("wayfire"));
     CHECK(InputSettings::detectActiveCompositor(QStringLiteral("labwc"), QStringLiteral("/tmp/wf.ini"), {}, {}) == QStringLiteral("labwc"));
     CHECK(InputSettings::detectActiveCompositor({}, QStringLiteral("/tmp/wf.ini"), {}, {}) == QStringLiteral("wayfire"));
