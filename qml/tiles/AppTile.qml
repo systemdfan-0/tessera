@@ -50,7 +50,7 @@ Item {
             width: t.width; height: t.height
             Image {
                 anchors.fill: parent
-                visible: t.isGame && status === Image.Ready
+                visible: t.isGame && !t.tile.icon && status === Image.Ready
                 fillMode: Image.PreserveAspectCrop
                 source: t.isGame ? (t.wide ? (t.game.header || t.game.hero || t.game.cover) : (t.game.cover || t.game.header)) : ""
                 sourceSize: Qt.size(Math.ceil(t.width * 1.5), Math.ceil(t.height * 1.5))
@@ -59,11 +59,11 @@ Item {
             Image {
                 anchors.centerIn: parent
                 anchors.verticalCenterOffset: t.small ? 0 : -t.height * 0.06
-                visible: !t.isGame || !t.game.cover && !t.game.header
+                visible: !t.isGame || !t.game.cover && !t.game.header || !!t.tile.icon
                 readonly property real s: t.small ? t.height * 0.62 : Math.min(t.height * 0.46, 76 * t.uiScale)
                 width: s; height: s
                 sourceSize: Qt.size(Math.ceil(s * 1.5), Math.ceil(s * 1.5))
-                source: Theme.iconUrl(t.app.iconName)
+                source: Theme.iconSource(t.tile.icon || t.app.iconName)
                 smooth: true
                 mipmap: true
             }
@@ -124,8 +124,8 @@ Item {
         visible: !t.small
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         anchors.leftMargin: 9 * t.uiScale; anchors.rightMargin: 9 * t.uiScale; anchors.bottomMargin: 7 * t.uiScale
-        text: t.peek && t.hasPeek && t.isSteamClient ? "Продолжить: " + (t.last.name || "")
-            : t.isGame ? (t.game.name || t.app.name) : (t.app.name || t.tile.appId)
+        text: t.tile.title || (t.peek && t.hasPeek && t.isSteamClient ? "Продолжить: " + (t.last.name || "")
+            : t.isGame ? (t.game.name || t.app.name) : (t.app.name || t.tile.appId))
         color: Theme.fg
         font.family: Theme.font
         font.pixelSize: 15 * t.uiScale

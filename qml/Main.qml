@@ -162,6 +162,34 @@ Window {
         photoPickKey = selectedKey
         photoPicker.open()
     }
+    // Свойство плитки из боковой панели «Плитка»: применяется сразу и сохраняется.
+    function setTileField(key, field, value) {
+        const g = clone(), f = findTile(key)
+        if (!f) return
+        const t = g[f.g].tiles[f.t]
+        const optional = field === "color" || field === "icon" || field === "image" || field === "title"
+        if (optional && (value === "" || value === null || value === undefined)) delete t[field]
+        else t[field] = value
+        commit(g)
+    }
+    function openTileEditor(key) {
+        const f = findTile(key)
+        if (!f) return
+        tileEditor.load(f.tile, key)
+        tileEditor.open = true
+        tileEditor.forceActiveFocus()
+    }
+    // «Своя плитка…»: ссылка, файл/папка или команда. Ничего не запускается.
+    function addCustomTile() {
+        const g = clone()
+        if (g.length === 0) g.push({ title: "", tiles: [] })
+        const t = { key: Pack.uid(), type: "custom", size: "medium", title: "",
+                    action: "url", target: "", terminal: false, icon: "", color: "", image: "" }
+        g[0].tiles.push(t)
+        commit(g)
+        selectedKey = t.key
+        openTileEditor(t.key)
+    }
     function move(key, toGroup, toIndex) {
         const g = clone(), f = findTile(key)
         if (!f) return
@@ -347,7 +375,7 @@ Window {
         rootFocus.forceActiveFocus()
     }
     function resetTransientPopups() {
-        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; pcSettingsOpen = false; pcSettingsReveal = ""; stackPanel.stack = null; bgMenu.close(); charms.close(); switcher.close(); clipboardPanel.close()
+        editing = false; selectedKey = ""; selectedApp = ""; settingsOpen = false; pcSettingsOpen = false; pcSettingsReveal = ""; stackPanel.stack = null; bgMenu.close(); charms.close(); switcher.close(); clipboardPanel.close(); tileEditor.open = false
     }
     function hideShellImmediate() {
         closeAnim.stop()
@@ -391,6 +419,7 @@ Window {
         sounds.play("launch")
         const app = Apps.get(appId)
         Notifications.markAppRead(appId, app.name || "")
+        splash.custom = false
         splash.appId = appId
         splash.color = Theme.tileColor({ type: "app", appId: appId })
         splash.icon = app.iconName || ""
@@ -399,10 +428,32 @@ Window {
         startView.leave()
         splash.play()
     }
+    // Плитка-ссылка/файл/команда: та же заставка, но по завершении — openPath/runCommand.
+    function launchCustom(tile, rect) {
+        if (launching) return
+        const target = String(tile.target || "").trim()
+        if (target === "") return
+        launching = true
+        sounds.play("launch")
+        splash.custom = true
+        splash.appId = ""
+        splash.action = tile.action || "url"
+        splash.target = target
+        splash.terminal = tile.terminal === true
+        splash.color = Theme.tileColor(tile)
+        splash.icon = tile.icon || (tile.action === "path" ? "folder" : tile.action === "command" ? "utilities-terminal" : "web-browser")
+        const r = rect || Qt.rect(win.width / 2 - 60 * scale, win.height / 2 - 60 * scale, 120 * scale, 120 * scale)
+        splash.from = r
+        startView.leave()
+        splash.play()
+    }
     function finishLaunch() {
-        Launcher.launch(splash.appId)
+        if (splash.custom) {
+            if (splash.action === "command") Launcher.runCommand(splash.target, splash.terminal)
+            else Launcher.openPath(splash.target)
+        } else Launcher.launch(splash.appId)
         splash.waitingForWindow = true
-        splashFallback.interval = (Toplevels.available && !Shell.windowed) ? 1500 : 260
+        splashFallback.interval = splash.custom ? 420 : ((Toplevels.available && !Shell.windowed) ? 1500 : 260)
         splashFallback.restart()
     }
     function completeLaunch() {
@@ -501,6 +552,7 @@ Window {
                 if (switcher.shown) switcher.close()
                 else if (charms.shown) charms.close()
                 else if (bgMenu.shown) bgMenu.close()
+                else if (tileEditor.open) tileEditor.close()
                 else if (stackPanel.shown) stackPanel.close()
                 else if (win.pcSettingsOpen) win.closePcSettings()
                 else if (win.settingsOpen) win.settingsOpen = false
@@ -567,6 +619,7 @@ Window {
                 if (win.editing || tile.type !== "app") sounds.play("click")
                 if (win.editing) { win.selectedKey = win.selectedKey === tile.key ? "" : tile.key; return }
                 if (tile.type === "app") win.launchApp(tile.appId, rect)
+                else if (tile.type === "custom") win.launchCustom(tile, rect)
                 else if (tile.type === "stack") stackPanel.open(tile, rect)
                 else if (tile.type === "folder") win.openFolder(tile.folder)
                 else if (tile.type === "music") Media.playPause()
@@ -673,14 +726,13 @@ Window {
             const f = win.findTile(win.selectedKey)
             if (!f) {
                 const missing = win.builtinTiles.filter(b => !win.hasBuiltin(b))
-                const cmds = []
-                if (missing.length > 0)
-                    cmds.push({ id: "add", text: "Добавить плитку", glyph: "add",
-                                menu: missing.map(b => ({ id: "add:" + b.type + (b.folder ? ":" + b.folder : ""), text: b.name })) })
-                cmds.push({ id: "done", text: "Готово", glyph: "check", right: true })
-                return cmds
+                const menu = missing.map(b => ({ id: "add:" + b.type + (b.folder ? ":" + b.folder : ""), text: b.name }))
+                menu.push({ id: "addcustom", text: "Своя плитка…" })
+                return [{ id: "add", text: "Добавить плитку", glyph: "add", menu },
+                        { id: "done", text: "Готово", glyph: "check", right: true }]
             }
-            const out = [{ id: "unpin", text: "Открепить", glyph: "unpin" }]
+            const out = [{ id: "configure", text: "Настроить плитку", glyph: "edit" },
+                         { id: "unpin", text: "Открепить", glyph: "unpin" }]
             const sizes = Pack.sizesFor(f.tile.type)
             out.push({ id: "size", text: "Размер: " + Pack.sizeName(f.tile.size).toLowerCase(), glyph: "resize", menu: sizes.map(s => ({ id: "size:" + s, text: Pack.sizeName(s), checked: s === f.tile.size })) })
             if (f.tile.type === "photos") {
@@ -690,19 +742,21 @@ Window {
             }
             if (f.tile.type === "stack") out.push({ id: "ungroup", text: "Разобрать папку", glyph: "open" })
             if (f.tile.type === "pomodoro") out.push({ id: "pomoreset", text: "Сбросить таймер", glyph: "live" })
-            if (f.tile.type !== "app" && f.tile.type !== "folder" && f.tile.type !== "stack" && f.tile.type !== "pomodoro")
+            if (f.tile.type !== "app" && f.tile.type !== "custom" && f.tile.type !== "folder" && f.tile.type !== "stack" && f.tile.type !== "pomodoro")
                 out.push({ id: "live", text: f.tile.still ? "Включить живую плитку" : "Выключить живую плитку", glyph: "live" })
             out.push({ id: "done", text: "Готово", glyph: "check", right: true })
             return out
         }
         onCommand: (id) => {
-            if (id === "done") { win.editing = false; win.selectedKey = "" }
-            else if (id === "unpin") win.unpin(win.selectedKey)
+            if (id === "done") { win.editing = false; win.selectedKey = ""; tileEditor.open = false }
+            else if (id === "configure") win.openTileEditor(win.selectedKey)
+            else if (id === "unpin") { if (tileEditor.tileKey === win.selectedKey) tileEditor.open = false; win.unpin(win.selectedKey) }
             else if (id === "live") win.toggleLive(win.selectedKey)
             else if (id === "pickphotos") win.pickPhotos()
             else if (id === "clearphotos") win.setPhotos(win.selectedKey, [])
             else if (id === "ungroup") win.ungroup(win.selectedKey)
             else if (id === "pomoreset") Pomodoro.reset()
+            else if (id === "addcustom") win.addCustomTile()
             else if (id.startsWith("add:")) { const p = id.split(":"); win.addBuiltin(p[1], p[2]) }
             else if (id.startsWith("size:")) win.resize(win.selectedKey, id.slice(5))
             else if (id === "pinapp") { if (win.isPinned(win.selectedApp)) win.unpinApp(win.selectedApp); else win.pin(win.selectedApp); win.selectedApp = "" }
@@ -727,6 +781,17 @@ Window {
         onRejected: win.photoPickKey = ""
     }
 
+    // Боковая панель «Плитка»: общие свойства и настройки своей плитки.
+    TileEditor {
+        id: tileEditor
+        uiScale: win.scale
+        onClose: {
+            tileEditor.open = false
+            rootFocus.forceActiveFocus()
+        }
+        onFieldChanged: (key, field, value) => win.setTileField(key, field, value)
+    }
+
     StackPanel {
         id: stackPanel
         z: 800
@@ -741,6 +806,10 @@ Window {
         id: splash
         property string appId
         property string icon
+        property bool custom: false
+        property string action: "url"
+        property string target: ""
+        property bool terminal: false
         property rect from: Qt.rect(0, 0, 0, 0)
         property bool waitingForWindow: false
         z: 950
@@ -768,7 +837,7 @@ Window {
             anchors.centerIn: parent
             width: 128 * win.scale; height: width
             sourceSize: Qt.size(256, 256)
-            source: splash.icon ? Theme.iconUrl(splash.icon) : ""
+            source: splash.icon ? Theme.iconSource(splash.icon) : ""
             mipmap: true
         }
         SequentialAnimation {

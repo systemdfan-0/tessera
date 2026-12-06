@@ -83,6 +83,7 @@ qt_add_qml_module(tessera
         qml/AppsView.qml
         qml/AppBar.qml
         qml/SettingsPane.qml
+        qml/TileEditor.qml
         qml/UserMenu.qml
         qml/RoundButton.qml
         qml/Backdrop.qml
@@ -114,6 +115,7 @@ qt_add_qml_module(tessera
         qml/tiles/WeatherTile.qml
         qml/tiles/WeatherIcon.qml
         qml/tiles/PomodoroTile.qml
+        qml/tiles/CustomTile.qml
         qml/PcSettings.qml
         qml/pcsettings/PersonalizationPage.qml
         qml/pcsettings/InputPage.qml
@@ -133,6 +135,7 @@ qt_add_qml_module(tessera
         qml/controls/SettingRow.qml
         qml/controls/SettingsCard.qml
         qml/controls/Dropdown.qml
+        qml/controls/TextBox.qml
         qml/controls/GlyphButton.qml
         qml/controls/MuteButton.qml
     RESOURCES

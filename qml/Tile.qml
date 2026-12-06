@@ -135,6 +135,27 @@ Item {
                 }
             }
         }
+        // Своя картинка — фоном под содержимым плитки (PreserveAspectCrop).
+        Image {
+            anchors.fill: parent
+            visible: !!root.tile.image
+            source: root.tile.image || ""
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            sourceSize: Qt.size(Math.ceil(width * 1.5), Math.ceil(height * 1.5))
+        }
+        // Затемнение снизу, чтобы подпись поверх картинки оставалась читаемой.
+        Rectangle {
+            visible: !!root.tile.image && root.tile.size !== "small"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: parent.height * 0.45
+            gradient: Gradient {
+                GradientStop { position: 0; color: "transparent" }
+                GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.55) }
+            }
+        }
         Loader {
             id: content
             anchors.fill: parent
@@ -151,6 +172,7 @@ Item {
                 case "notifications": return notificationsC
                 case "weather": return weatherC
                 case "pomodoro": return pomodoroC
+                case "custom": return customC
                 default: return appC
                 }
             }
@@ -214,6 +236,7 @@ Item {
     Component { id: weatherC; WeatherTile { tile: root.tile; uiScale: root.uiScale; live: root.live } }
     Component { id: pomodoroC; PomodoroTile { tile: root.tile; uiScale: root.uiScale } }
     Component { id: stackC; StackTile { tile: root.tile; uiScale: root.uiScale } }
+    Component { id: customC; CustomTile { tile: root.tile; uiScale: root.uiScale } }
 
     MouseArea {
         id: area
@@ -258,5 +281,5 @@ Item {
     }
 
     Accessible.role: Accessible.Button
-    Accessible.name: tile.type === "app" ? (Apps.get(tile.appId).name || "") : tile.type === "stack" ? (tile.title || "Папка") : tile.type
+    Accessible.name: tile.type === "app" ? (Apps.get(tile.appId).name || "") : tile.type === "stack" ? (tile.title || "Папка") : tile.type === "custom" ? (tile.title || tile.target || "Своя плитка") : tile.type
 }
