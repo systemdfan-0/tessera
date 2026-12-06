@@ -64,13 +64,23 @@ Window {
             const id = Apps.firstOf(picks[i])
             if (id) g2.push({ key: Pack.uid(), type: "app", appId: id, size: sizes[i] })
         }
-        // Если набор маленький — добавим что найдётся
+        // Если набор маленький — добавим что найдётся, но без служебных ярлыков:
+        // клиент/сервер уже закреплённой программы (footclient, foot-server),
+        // её дополнения (thunar-bulk-rename), тестовые утилиты и системные панели.
         if (g2.length < 6) {
             const more = Apps.all()
             for (let k = 0; k < more.length && g2.length < 8; k++)
-                if (!g2.some(t => t.appId === more[k].appId)) g2.push({ key: Pack.uid(), type: "app", appId: more[k].appId, size: "medium" })
+                if (isPinFiller(more[k], g2)) g2.push({ key: Pack.uid(), type: "app", appId: more[k].appId, size: "medium" })
         }
         return [{ title: "Главное", tiles: g1 }, { title: "Приложения", tiles: g2 }]
+    }
+    function isPinFiller(app, pinned) {
+        const id = String(app.appId).toLowerCase()
+        if (pinned.some(t => { const p = String(t.appId).toLowerCase(); return id === p || id.startsWith(p) || p.startsWith(id) }))
+            return false
+        if (/test|server|daemon|helper|finder|qv4l2|qvidcap|bulk.?rename/i.test(id + " " + app.name)) return false
+        const cats = app.categories || []
+        return !cats.some(c => /^(System|Settings|Development|Monitor|PackageManager|TerminalEmulator)$/i.test(c))
     }
     function loadGroups() {
         let g = Store.groups

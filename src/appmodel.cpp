@@ -237,7 +237,8 @@ QVariantList AppModel::all() const
     QVariantList out;
     out.reserve(m_apps.size());
     for (const AppEntry &a : m_apps)
-        out << QVariantMap { { "appId", a.id }, { "name", a.name }, { "iconName", a.icon }, { "letter", letterOf(a.name) } };
+        out << QVariantMap { { "appId", a.id }, { "name", a.name }, { "iconName", a.icon }, { "letter", letterOf(a.name) },
+                             { "categories", a.categories } };
     return out;
 }
 

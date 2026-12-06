@@ -42,10 +42,19 @@ Item {
         }
     }
     Text {
+        id: cpuText
         x: 12 * t.uiScale; y: 6 * t.uiScale
         text: Math.round(Sys.cpu * 100) + "%"
         color: Theme.fg
         font.family: Theme.font; font.weight: Font.Light; font.pixelSize: (t.wide ? 54 : 44) * t.uiScale
+    }
+    // Без подписи крупный процент читается как память (рядом полоска «Память»)
+    Text {
+        anchors.left: cpuText.right; anchors.leftMargin: 6 * t.uiScale
+        anchors.baseline: cpuText.baseline
+        text: "ЦП"
+        color: Theme.dim
+        font.family: Theme.font; font.pixelSize: 14 * t.uiScale
     }
     Column {
         x: 14 * t.uiScale
