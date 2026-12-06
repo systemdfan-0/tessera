@@ -70,6 +70,8 @@ QtObject {
     readonly property color surfaceRaised: Qt.hsla(accent.hslHue, tintSat * 0.9, 0.135, 1)
     readonly property color surfaceHover: Qt.hsla(accent.hslHue, tintSat * 0.9, 0.185, 1)
     readonly property color well: Qt.hsla(accent.hslHue, tintSat * 0.9, 0.05, 1)
+    // Фон рабочей области полноэкранных приложений (PC Settings): чуть светлее well.
+    readonly property color canvas: Qt.hsla(accent.hslHue, tintSat * 0.9, 0.065, 1)
     readonly property color line: Qt.rgba(1, 1, 1, 0.09)
     readonly property color lineStrong: Qt.rgba(1, 1, 1, 0.22)
     readonly property int edgeLine: 2
