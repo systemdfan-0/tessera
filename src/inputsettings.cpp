@@ -31,6 +31,9 @@
 #ifndef TESSERA_DECOR_PLUGIN_PATH
 #define TESSERA_DECOR_PLUGIN_PATH "/usr/lib/wayfire/libtessera-decor.so"
 #endif
+#ifndef TESSERA_SNAP_PLUGIN_PATH
+#define TESSERA_SNAP_PLUGIN_PATH "/usr/lib/wayfire/libtessera-snap.so"
+#endif
 
 namespace {
 
@@ -39,6 +42,8 @@ namespace {
 constexpr auto kKnownDecorPluginPath = "/usr/lib/wayfire/libtessera-decor.so";
 constexpr auto kDecorPluginName = "tessera-decor";
 constexpr auto kBuiltinDecorPluginName = "decoration";
+constexpr auto kKnownSnapPluginPath = "/usr/lib/wayfire/libtessera-snap.so";
+constexpr auto kSnapPluginName = "tessera-snap";
 
 QString defaultDecorIgnoreViews()
 {
@@ -1388,8 +1393,51 @@ QString InputSettings::wayfireDecorSection(const QString &ini)
     return QString::fromLatin1(kBuiltinDecorPluginName);
 }
 
-QString InputSettings::applyDecorFallback(const QString &ini, const FileExistsFn &exists)
+bool InputSettings::tesseraSnapPluginInstalled(const FileExistsFn &exists)
 {
+    const auto check = exists ? exists : FileExistsFn{ defaultFileExists };
+    if (check(QStringLiteral(TESSERA_SNAP_PLUGIN_PATH)))
+        return true;
+    return check(QString::fromLatin1(kKnownSnapPluginPath));
+}
+
+QString InputSettings::applySnapFallback(const QString &ini, const FileExistsFn &exists)
+{
+    if (tesseraSnapPluginInstalled(exists))
+        return ini;
+
+    const QHash<QString, IniValue> values = parseIniValues(ini);
+    const QString plugins = values.value(QStringLiteral("core") + QLatin1Char('\x1f')
+                                         + QStringLiteral("plugins")).value;
+    QStringList tokens = plugins.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    const auto isSnap = [](const QString &token) {
+        return token.compare(QLatin1String(kSnapPluginName), Qt::CaseInsensitive) == 0;
+    };
+    if (std::none_of(tokens.cbegin(), tokens.cend(), isSnap))
+        return ini;
+
+    // Без tessera-snap Wayfire не загрузит плагин, и Super+стрелки замолчат.
+    // Убираем его из plugins и возвращаем прежние сочетания grid/wm-actions.
+    tokens.erase(std::remove_if(tokens.begin(), tokens.end(), isSnap), tokens.end());
+    QString out = updateWayfireIniSection(ini, QStringLiteral("core"), {
+        { QStringLiteral("plugins"), tokens.join(QLatin1Char(' ')) }
+    });
+    out = updateWayfireIniSection(out, QStringLiteral("grid"), {
+        { QStringLiteral("slot_l"), QStringLiteral("<super> KEY_LEFT | <super> KEY_KP4") },
+        { QStringLiteral("slot_r"), QStringLiteral("<super> KEY_RIGHT | <super> KEY_KP6") },
+    });
+    out = updateWayfireIniSection(out, QStringLiteral("wm-actions"), {
+        { QStringLiteral("toggle_maximize"), QStringLiteral("<super> KEY_UP | <alt> KEY_F10") },
+        { QStringLiteral("minimize"), QStringLiteral("<super> KEY_DOWN") },
+    });
+    return out;
+}
+
+QString InputSettings::applyDecorFallback(const QString &iniIn, const FileExistsFn &exists)
+{
+    // Оба собственных плагина Wayfire ставятся одним пакетом, поэтому и
+    // откат на штатные плагины делаем в одном месте.
+    const QString ini = applySnapFallback(iniIn, exists);
     if (tesseraDecorPluginInstalled(exists))
         return ini;
 

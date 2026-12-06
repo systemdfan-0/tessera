@@ -30,8 +30,10 @@ endif()
 # откатиться на встроенный decoration, если пакет плагина не установлен.
 if(TESSERA_WAYFIRE_PLUGIN_FOUND)
     set(TESSERA_DECOR_PLUGIN_PATH "${CMAKE_INSTALL_FULL_LIBDIR}/wayfire/libtessera-decor.so")
+    set(TESSERA_SNAP_PLUGIN_PATH "${CMAKE_INSTALL_FULL_LIBDIR}/wayfire/libtessera-snap.so")
 else()
     set(TESSERA_DECOR_PLUGIN_PATH "/usr/lib/wayfire/libtessera-decor.so")
+    set(TESSERA_SNAP_PLUGIN_PATH "/usr/lib/wayfire/libtessera-snap.so")
 endif()
 
 qt_add_executable(tessera
@@ -165,7 +167,8 @@ qt6_generate_wayland_protocol_client_sources(tessera-wlr-toplevel PRIVATE_CODE F
 set_target_properties(tessera PROPERTIES OUTPUT_NAME tessera-shell)
 target_include_directories(tessera PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_definitions(tessera PRIVATE TESSERA_VERSION="${PROJECT_VERSION}")
-target_compile_definitions(tessera PRIVATE TESSERA_DECOR_PLUGIN_PATH="${TESSERA_DECOR_PLUGIN_PATH}")
+target_compile_definitions(tessera PRIVATE TESSERA_DECOR_PLUGIN_PATH="${TESSERA_DECOR_PLUGIN_PATH}"
+    TESSERA_SNAP_PLUGIN_PATH="${TESSERA_SNAP_PLUGIN_PATH}")
 target_link_libraries(tessera PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Network Qt6::Svg Qt6::WaylandClient tessera-wlr-toplevel)
 if(LayerShellQt_FOUND)
     target_compile_definitions(tessera PRIVATE TESSERA_HAS_LAYER_SHELL=1)
@@ -224,6 +227,19 @@ if(TESSERA_WAYFIRE_PLUGIN_FOUND)
     install(FILES plugins/tessera-decor/LICENSE
             DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/tessera-shell RENAME LICENSE.tessera-decor)
     message(STATUS "Tessera Wayfire decoration plugin: ${TESSERA_DECOR_PLUGIN_PATH}")
+
+    # Super+стрелки в духе Windows (поверх grid): libtessera-snap.so.
+    add_library(tessera-snap MODULE
+        plugins/tessera-snap/snap.cpp
+        plugins/tessera-snap/snap-logic.hpp)
+    target_include_directories(tessera-snap PRIVATE ${TESSERA_WAYFIRE_INCLUDE_DIRS})
+    target_compile_options(tessera-snap PRIVATE ${TESSERA_WAYFIRE_CFLAGS_OTHER})
+    target_link_libraries(tessera-snap PRIVATE ${TESSERA_WAYFIRE_LIBRARIES})
+    set_target_properties(tessera-snap PROPERTIES
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins/tessera-snap")
+    install(TARGETS tessera-snap LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/wayfire)
+    install(FILES plugins/tessera-snap/tessera-snap.xml
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/wayfire/metadata)
 endif()
 
 # Проверка, что программа запускается и QML-модуль собран (без экрана)
@@ -235,6 +251,15 @@ if(BUILD_TESTING)
                  COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DPLUGIN=$<TARGET_FILE:tessera-decor>
                          -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_plugin_symbols.cmake)
     endif()
+    if(TARGET tessera-snap)
+        add_test(NAME tessera-snap-symbols
+                 COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DPLUGIN=$<TARGET_FILE:tessera-snap>
+                         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_plugin_symbols.cmake)
+    endif()
+    # Таблица переходов Super+стрелок не зависит от Wayfire и проверяется всегда.
+    add_executable(snap-logic-test tests/snap_logic_test.cpp)
+    target_include_directories(snap-logic-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/plugins/tessera-snap)
+    add_test(NAME snap-logic COMMAND snap-logic-test)
     add_test(NAME tessera-screenshot COMMAND tessera --screenshot ${CMAKE_CURRENT_BINARY_DIR}/smoke.png --size 1280x720 --delay 800)
     add_test(NAME tessera-pcsettings COMMAND tessera --screenshot ${CMAKE_CURRENT_BINARY_DIR}/pcsettings.png --view pcsettings --size 1280x720 --delay 800)
     add_executable(pixelart-test tests/pixelart_test.cpp src/pixelart.cpp src/pixelart.h)
@@ -268,7 +293,8 @@ if(BUILD_TESTING)
     add_test(NAME toplevels COMMAND toplevels-test)
     add_executable(inputsettings-test tests/inputsettings_test.cpp src/inputsettings.cpp src/inputsettings.h src/wayfireipc.cpp src/wayfireipc.h src/toplevels.cpp src/toplevels.h src/appmodel.cpp src/appmodel.h)
     target_include_directories(inputsettings-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_compile_definitions(inputsettings-test PRIVATE TESSERA_DECOR_PLUGIN_PATH="${TESSERA_DECOR_PLUGIN_PATH}")
+    target_compile_definitions(inputsettings-test PRIVATE TESSERA_DECOR_PLUGIN_PATH="${TESSERA_DECOR_PLUGIN_PATH}"
+    TESSERA_SNAP_PLUGIN_PATH="${TESSERA_SNAP_PLUGIN_PATH}")
     target_link_libraries(inputsettings-test PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::WaylandClient tessera-wlr-toplevel)
     if(LayerShellQt_FOUND)
         target_compile_definitions(inputsettings-test PRIVATE TESSERA_HAS_LAYER_SHELL=1)
@@ -282,7 +308,8 @@ if(BUILD_TESTING)
         src/toplevels.cpp src/toplevels.h
         src/appmodel.cpp src/appmodel.h)
     target_include_directories(displays-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_compile_definitions(displays-test PRIVATE TESSERA_DECOR_PLUGIN_PATH="${TESSERA_DECOR_PLUGIN_PATH}")
+    target_compile_definitions(displays-test PRIVATE TESSERA_DECOR_PLUGIN_PATH="${TESSERA_DECOR_PLUGIN_PATH}"
+    TESSERA_SNAP_PLUGIN_PATH="${TESSERA_SNAP_PLUGIN_PATH}")
     target_link_libraries(displays-test PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::WaylandClient tessera-wlr-toplevel)
     if(LayerShellQt_FOUND)
         target_compile_definitions(displays-test PRIVATE TESSERA_HAS_LAYER_SHELL=1)
