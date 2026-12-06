@@ -1,5 +1,6 @@
 #include "displays.h"
 #include "inputsettings.h"
+#include "wayfireconfig.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -177,7 +178,7 @@ int main(int argc, char **argv)
         "scale = 1.25\n"
         "transform = 90_flipped\n");
 
-    const QString rebased = InputSettings::rebaseWayfireIni(userIni, systemIni);
+    const QString rebased = WayfireConfig::rebaseIni(userIni, systemIni);
     CHECK(rebased.contains(QStringLiteral("tessera-config-version = 3")));
     CHECK(rebased.contains(QStringLiteral("[output:eDP-1]")));
     CHECK(rebased.contains(QStringLiteral("mode = 2560x1600@60000")));
@@ -200,10 +201,10 @@ int main(int argc, char **argv)
         file.write(userIni.toUtf8());
     }
 
-    const InputSettings::WayfireMigrationResult result =
-        InputSettings::migrateUserWayfireIni(userPath, systemPath);
+    const WayfireConfig::MigrationResult result =
+        WayfireConfig::migrateUserIni(userPath, systemPath);
     CHECK(result.ok());
-    CHECK(result.action == InputSettings::WayfireMigrationAction::Migrated);
+    CHECK(result.action == WayfireConfig::MigrationAction::Migrated);
     {
         QFile file(userPath);
         CHECK(file.open(QIODevice::ReadOnly));

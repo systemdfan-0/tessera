@@ -25,6 +25,7 @@
 #include "toplevels.h"
 #include "inputsettings.h"
 #include "displays.h"
+#include "wayfireconfig.h"
 #include "audiomixer.h"
 #include "networkcontrol.h"
 #include "bluetoothcontrol.h"
@@ -58,17 +59,17 @@ static int runWayfireConfigMigration(int argc, char *argv[])
         const QString systemIni = QString::fromLocal8Bit(argv[i + 2]);
 
         QCoreApplication app(argc, argv);
-        const InputSettings::WayfireMigrationResult result =
-            InputSettings::migrateUserWayfireIni(userIni, systemIni);
+        const WayfireConfig::MigrationResult result =
+            WayfireConfig::migrateUserIni(userIni, systemIni);
         if (!result.ok()) {
             fprintf(stderr, "tessera-shell: миграция wayfire.ini не удалась: %s\n",
                     qPrintable(result.error));
             return 1;
         }
 
-        const char *action = result.action == InputSettings::WayfireMigrationAction::Seeded ? "seeded"
-            : result.action == InputSettings::WayfireMigrationAction::Migrated ? "migrated"
-            : result.action == InputSettings::WayfireMigrationAction::Repaired ? "repaired"
+        const char *action = result.action == WayfireConfig::MigrationAction::Seeded ? "seeded"
+            : result.action == WayfireConfig::MigrationAction::Migrated ? "migrated"
+            : result.action == WayfireConfig::MigrationAction::Repaired ? "repaired"
             : "unchanged";
         // Диагностика в stderr: tessera-session подставляет stdout функции
         // resolve_wayfire_config в путь к конфигу и не должен его засорять.
