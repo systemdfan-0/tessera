@@ -55,6 +55,7 @@ bool Shell::listenOrForward(const QString &command)
                 else if (cmd == "search") emit searchRequested();
                 else if (cmd == "layout-next") emit layoutNextRequested();
                 else if (cmd == "clipboard") emit clipboardRequested();
+                else if (cmd == "notifications") emit notificationsRequested();
                 else if (cmd == "volume-up") emit volumeUpRequested();
                 else if (cmd == "volume-down") emit volumeDownRequested();
                 else if (cmd == "mute") emit muteRequested();

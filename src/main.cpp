@@ -117,13 +117,13 @@ int main(int argc, char *argv[])
                                   "Повторный запуск показывает или прячет Пуск: привяжите `tessera-shell` к клавише Super.");
     cli.addHelpOption();
     cli.addVersionOption();
-    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, pcsettings[:категория], charms, glance, switcher, search, layout-next, clipboard, volume-up, volume-down, mute, mic-mute, brightness-up, brightness-down или wallpaper <картинка>", "[command] [file]");
+    cli.addPositionalArgument("command", "toggle (по умолчанию), show, hide, quit, settings, pcsettings[:категория], charms, glance, switcher, search, layout-next, clipboard, notifications, volume-up, volume-down, mute, mic-mute, brightness-up, brightness-down или wallpaper <картинка>", "[command] [file]");
     QCommandLineOption windowed("windowed", "Открыть в окне, а не на весь экран");
     QCommandLineOption taskbarOpt("taskbar", "Включить панель задач даже вне сеанса Tessera");
     QCommandLineOption screenshot("screenshot", "Сохранить снимок интерфейса в файл и выйти", "file");
     QCommandLineOption size("size", "Размер окна для --screenshot, например 1920x1080", "WxH", "1920x1080");
     QCommandLineOption delay("delay", "Пауза перед снимком, мс", "ms", "1800");
-    QCommandLineOption view("view", "Экран при запуске: start, apps, settings, pcsettings[:категория], edit, glance, switcher, clipboard, quick, popover:<audio|wifi|bluetooth|calendar>, osd:<volume|mute|brightness>", "name", "start");
+    QCommandLineOption view("view", "Экран при запуске: start, apps, settings, pcsettings[:категория], edit, glance, switcher, clipboard, notifications, quick, popover:<audio|wifi|bluetooth|calendar>, osd:<volume|mute|brightness>", "name", "start");
     QCommandLineOption dry("dry-run", "Не запускать приложения, только писать в журнал");
     QCommandLineOption actions("actions", "Для --screenshot: действия до снимка, например \"click:300,400;wait:400;rclick:300,400;drag:300,400,900,400;wheel:800,400,0,-300;type:fir;key:esc\"", "list");
     cli.addOptions({ windowed, taskbarOpt, screenshot, size, delay, view, dry, actions });
@@ -153,12 +153,16 @@ int main(int argc, char *argv[])
         const bool mediaCommand = cmd == "volume-up" || cmd == "volume-down" || cmd == "mute"
             || cmd == "mic-mute" || cmd == "brightness-up" || cmd == "brightness-down";
         if (mediaCommand && !cli.isSet(view)) shell->setStartView("hidden");
+        // Центр уведомлений — отдельное окно у правого края: первый запуск не
+        // должен заодно показывать экран «Пуск».
+        if (cmd == "notifications" && !cli.isSet(view)) shell->setStartView("hidden");
         if (cmd == "settings") shell->setStartView("settings");
         if (cmd.startsWith("pcsettings")) shell->setStartView(cmd);
         if (cmd == "glance") QTimer::singleShot(0, shell, [shell] { emit shell->glanceRequested(); });
         if (cmd == "switcher") QTimer::singleShot(0, shell, [shell] { emit shell->switcherRequested(); });
         if (cmd == "search") QTimer::singleShot(0, shell, [shell] { emit shell->searchRequested(); });
         if (cmd == "clipboard") QTimer::singleShot(0, shell, [shell] { emit shell->clipboardRequested(); });
+        if (cmd == "notifications") QTimer::singleShot(0, shell, [shell] { emit shell->notificationsRequested(); });
         if (mediaCommand) QTimer::singleShot(0, shell, [shell, cmd] {
             if (cmd == "volume-up") emit shell->volumeUpRequested();
             else if (cmd == "volume-down") emit shell->volumeDownRequested();
@@ -205,6 +209,8 @@ int main(int argc, char *argv[])
 
     if (!shot || qEnvironmentVariableIsSet("TESSERA_NOTIFICATIONS_ENABLE"))
         Notifications::instance()->startService();
+    if (shot && qEnvironmentVariableIsSet("TESSERA_FAKE_NOTIFICATIONS"))
+        Notifications::instance()->seedDemoNotifications();
     if (!shot || qEnvironmentVariableIsSet("TESSERA_SNI_ENABLE"))
         StatusNotifier::instance()->startService();
 
@@ -307,6 +313,11 @@ int main(int argc, char *argv[])
                 const int margin = qMax(0, w->property("tesseraOverlayMargin").toInt());
                 if (anchor == QLatin1String("topLeft")) {
                     ox = margin;
+                    oy = margin;
+                } else if (anchor == QLatin1String("right")) {
+                    // Боковая панель у правого края (центр уведомлений): по высоте
+                    // окно уже равно снимку, поэтому верхний отступ = margin.
+                    ox = img.width() - overlay.width() - margin;
                     oy = margin;
                 } else if (anchor == QLatin1String("bottomCenter")) {
                     ox = (img.width() - overlay.width()) / 2;

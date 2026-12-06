@@ -362,6 +362,32 @@ void Toplevels::configurePopoverWindow(QObject *window, int rightMargin, int bot
 #endif
 }
 
+void Toplevels::configureNotificationCenterWindow(QObject *window, int bottomMargin)
+{
+    auto *w = qobject_cast<QWindow *>(window);
+    if (!w) return;
+
+#ifdef TESSERA_HAS_LAYER_SHELL
+    if (QGuiApplication::platformName().contains(QLatin1String("wayland"), Qt::CaseInsensitive)) {
+        if (auto *ls = LayerShellQt::Window::get(w)) {
+            // Правая боковая панель на всю высоту над панелью задач: верхний и
+            // нижний якоря растягивают окно, ширина задаётся из QML.
+            ls->setLayer(LayerShellQt::Window::LayerOverlay);
+            ls->setAnchors(LayerShellQt::Window::Anchors(
+                LayerShellQt::Window::AnchorTop | LayerShellQt::Window::AnchorBottom
+                | LayerShellQt::Window::AnchorRight));
+            ls->setExclusiveZone(0);
+            ls->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+            ls->setMargins(QMargins(0, 0, 0, qMax(0, bottomMargin)));
+            ls->setScope(QStringLiteral("tessera-notifications"));
+        }
+    }
+#else
+    Q_UNUSED(w);
+    Q_UNUSED(bottomMargin);
+#endif
+}
+
 void Toplevels::configureOsdWindow(QObject *window, int leftMargin, int bottomMargin)
 {
     auto *w = qobject_cast<QWindow *>(window);

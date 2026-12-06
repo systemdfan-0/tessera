@@ -30,6 +30,7 @@ public:
     Q_INVOKABLE void openSettings() { emit settingsRequested(); }
     Q_INVOKABLE void openPcSettings() { emit pcSettingsRequested(QString()); }
     Q_INVOKABLE void openCharms() { emit charmsRequested(); }
+    Q_INVOKABLE void openNotifications() { emit notificationsRequested(); }
     Q_INVOKABLE void quit();
     // Масштаб интерфейса для экрана: logicalDpi = Screen.pixelDensity * 25.4,
     // logicalHeight — высота окна; setting — Store.settings.uiScale ("auto"/"110").
@@ -49,6 +50,7 @@ signals:
     void switcherRequested();
     void searchRequested();
     void clipboardRequested();
+    void notificationsRequested();
     void wallpaperRequested(const QString &path);
     void layoutNextRequested();
     // Клавиши мультимедиа в сеансе: значение меняет QuickSettings, OSD — Main.qml.

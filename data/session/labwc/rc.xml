@@ -63,6 +63,9 @@
     <keybind key="W-v">
       <action name="Execute" command="tessera-shell clipboard" />
     </keybind>
+    <keybind key="W-n">
+      <action name="Execute" command="tessera-shell notifications" />
+    </keybind>
     <keybind key="C-A-Delete">
       <action name="Execute" command="tessera-shell charms" />
     </keybind>

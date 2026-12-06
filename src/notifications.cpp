@@ -5,6 +5,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QRegularExpression>
+#include <QTime>
 #include <QWindow>
 
 #ifdef TESSERA_HAS_LAYER_SHELL
@@ -125,6 +126,38 @@ int Notifications::resolveTimeoutMs(int expireTimeout, int defaultMs)
     if (expireTimeout < 0) return defaultMs;
     if (expireTimeout == 0) return 0;
     return qBound(1000, expireTimeout, 60000);
+}
+
+QString Notifications::relativeTimeText(qint64 timestampMs, qint64 nowMs)
+{
+    if (timestampMs <= 0) return {};
+    if (nowMs <= 0) nowMs = QDateTime::currentMSecsSinceEpoch();
+
+    qint64 diff = nowMs - timestampMs;
+    if (diff < 0) diff = 0;
+    if (diff < 60'000) return QStringLiteral("только что");
+    if (diff < 3'600'000)
+        return QStringLiteral("%1 мин назад").arg(diff / 60'000);
+
+    const QDateTime then = QDateTime::fromMSecsSinceEpoch(timestampMs);
+    const QDateTime now = QDateTime::fromMSecsSinceEpoch(nowMs);
+    const QDate thenDate = then.date();
+    const QDate nowDate = now.date();
+    const QString time = then.toString(QStringLiteral("HH:mm"));
+
+    if (thenDate == nowDate)
+        return QStringLiteral("%1 ч назад").arg(diff / 3'600'000);
+    if (thenDate == nowDate.addDays(-1))
+        return QStringLiteral("вчера, %1").arg(time);
+    if (thenDate.year() == nowDate.year())
+        return QStringLiteral("%1, %2").arg(then.toString(QStringLiteral("dd.MM")), time);
+    return QStringLiteral("%1, %2")
+        .arg(then.toString(QStringLiteral("dd.MM.yyyy")), time);
+}
+
+QString Notifications::relativeTime(qint64 timestampMs) const
+{
+    return relativeTimeText(timestampMs, QDateTime::currentMSecsSinceEpoch());
 }
 
 bool Notifications::startService()
@@ -357,6 +390,77 @@ void Notifications::clearAll()
     }
     emit changed();
     emit toastChanged();
+}
+
+void Notifications::seedDemoNotifications()
+{
+    if (!m_entries.isEmpty()) return;
+
+    struct Demo {
+        QString appName;
+        QString desktopEntry;
+        QString appIcon;
+        QString summary;
+        QString body;
+        QStringList actions;
+        qint64 timestampMs;
+    };
+
+    const QDateTime now = QDateTime::currentDateTime();
+    const qint64 nowMs = now.toMSecsSinceEpoch();
+    const qint64 yesterday = QDateTime(now.date().addDays(-1), QTime(14, 20)).toMSecsSinceEpoch();
+    const QList<Demo> demos = {
+        { QStringLiteral("Telegram Desktop"), QStringLiteral("org.telegram.desktop"),
+          QStringLiteral("telegram"), QStringLiteral("Алиса"),
+          QStringLiteral("Привет! Скинь, пожалуйста, макет нового центра уведомлений."),
+          { QStringLiteral("default"), QStringLiteral("Открыть"),
+            QStringLiteral("reply"), QStringLiteral("Ответить") },
+          nowMs - 20'000 },
+        { QStringLiteral("Telegram Desktop"), QStringLiteral("org.telegram.desktop"),
+          QStringLiteral("telegram"), QStringLiteral("Команда дизайна"),
+          QStringLiteral("Новая версия плиток готова к просмотру."),
+          { QStringLiteral("default"), QStringLiteral("Открыть") },
+          nowMs - 6 * 60'000 },
+        { QStringLiteral("Firefox"), QStringLiteral("firefox"),
+          QStringLiteral("firefox"), QStringLiteral("Обновление загружено"),
+          QStringLiteral("Tessera 0.1.1 готов к установке после перезапуска."),
+          {},
+          nowMs - 12 * 60'000 },
+        { QStringLiteral("Firefox"), QStringLiteral("firefox"),
+          QStringLiteral("firefox"), QStringLiteral("Загрузка завершена"),
+          QStringLiteral("tessera-0.1.1.tar.gz сохранён в «Загрузки»."),
+          {},
+          nowMs - 60 * 60'000 },
+        { QStringLiteral("Система"), QStringLiteral("system"),
+          QStringLiteral("drive-removable-media"), QStringLiteral("Подключён диск USB"),
+          QStringLiteral("Открыть содержимое или игнорировать устройство."),
+          { QStringLiteral("open"), QStringLiteral("Открыть"),
+            QStringLiteral("ignore"), QStringLiteral("Игнорировать") },
+          yesterday },
+    };
+
+    for (const Demo &d : demos) {
+        Entry e;
+        e.id = m_nextId++;
+        e.appName = d.appName;
+        e.desktopEntry = d.desktopEntry;
+        e.appIcon = d.appIcon;
+        e.summary = d.summary;
+        e.body = d.body;
+        e.actions = parseActions(d.actions);
+        for (const QVariant &v : e.actions) {
+            if (v.toMap().value(QStringLiteral("key")).toString() == QLatin1String("default")) {
+                e.hasDefaultAction = true;
+                break;
+            }
+        }
+        e.timeoutMs = DefaultToastMs;
+        e.timestampMs = d.timestampMs;
+        e.read = false;
+        m_entries.append(e);
+    }
+
+    emit changed();
 }
 
 void Notifications::configureToastWindow(QObject *window)

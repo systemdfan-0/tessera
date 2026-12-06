@@ -58,6 +58,12 @@ public:
     Q_INVOKABLE void clearAll();
     Q_INVOKABLE void configureToastWindow(QObject *window);
 
+    // Демонстрационные уведомления для снимков экрана (только --screenshot).
+    void seedDemoNotifications();
+    // Относительное время для центра уведомлений: «только что», «5 мин назад»,
+    // «вчера, 14:20». nowMs = 0 означает текущий момент.
+    Q_INVOKABLE QString relativeTime(qint64 timestampMs) const;
+
     // Чистые вспомогательные функции (покрыты ctest)
     static bool isTesseraSession(const QString &xdgCurrentDesktop);
     static QString normalizeDesktopEntry(const QString &raw);
@@ -65,6 +71,7 @@ public:
     static QVariantList parseActions(const QStringList &actions);
     static QString stripMarkup(const QString &text);
     static int resolveTimeoutMs(int expireTimeout, int defaultMs = DefaultToastMs);
+    static QString relativeTimeText(qint64 timestampMs, qint64 nowMs);
 
 signals:
     void activeChanged();

@@ -1,6 +1,9 @@
 #include "notifications.h"
 
 #include <QCoreApplication>
+#include <QDate>
+#include <QDateTime>
+#include <QTime>
 #include <cstdio>
 
 #define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); return 1; } } while (0)
@@ -150,6 +153,21 @@ int main(int argc, char **argv)
     const uint afterDndId = n->receiveNotification(QStringLiteral("Mail"), 0, QString(),
                                                    QStringLiteral("Письмо 2"), QStringLiteral("Показан тост"), {}, {}, -1);
     CHECK(n->currentToast().value(QStringLiteral("id")).toUInt() == afterDndId);
+
+    // Относительное время для центра уведомлений (task#36)
+    const QDateTime now = QDateTime(QDate(2026, 12, 6), QTime(15, 0));
+    const qint64 nowMs = now.toMSecsSinceEpoch();
+    const auto at = [&now](int days, int hour, int minute) {
+        return QDateTime(now.date().addDays(days), QTime(hour, minute)).toMSecsSinceEpoch();
+    };
+    CHECK(Notifications::relativeTimeText(nowMs - 30'000, nowMs) == QStringLiteral("только что"));
+    CHECK(Notifications::relativeTimeText(nowMs - 5 * 60'000, nowMs) == QStringLiteral("5 мин назад"));
+    CHECK(Notifications::relativeTimeText(at(0, 14, 0), nowMs) == QStringLiteral("1 ч назад"));
+    CHECK(Notifications::relativeTimeText(at(-1, 14, 20), nowMs) == QStringLiteral("вчера, 14:20"));
+    CHECK(Notifications::relativeTimeText(at(-2, 9, 5), nowMs) == QStringLiteral("04.12, 09:05"));
+    CHECK(Notifications::relativeTimeText(QDateTime(QDate(2025, 12, 31), QTime(23, 0)).toMSecsSinceEpoch(), nowMs)
+          == QStringLiteral("31.12.2025, 23:00"));
+    CHECK(Notifications::relativeTimeText(0, nowMs).isEmpty());
 
     n->clearAll();
     CHECK(n->items().isEmpty());

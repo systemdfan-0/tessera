@@ -57,6 +57,8 @@ public:
     Q_INVOKABLE void configureTaskbarWindow(QObject *window, int height);
     Q_INVOKABLE void configureWallpaperWindow(QObject *window, QObject *screen = nullptr);
     Q_INVOKABLE void configurePopoverWindow(QObject *window, int rightMargin, int bottomMargin);
+    // Центр уведомлений: правая боковая панель на всю высоту над панелью задач.
+    Q_INVOKABLE void configureNotificationCenterWindow(QObject *window, int bottomMargin);
     Q_INVOKABLE void configureOsdWindow(QObject *window, int leftMargin, int bottomMargin);
 
     // Чистые вспомогательные функции и методы для модульных тестов

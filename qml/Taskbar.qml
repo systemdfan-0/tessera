@@ -501,6 +501,71 @@ Window {
             Accessible.name: "Раскладка: " + InputSettings.currentLayoutCode
         }
 
+        // Уведомления: колокольчик рядом с часами открывает центр уведомлений.
+        // Левый клик по самим часам по-прежнему показывает календарь.
+        Rectangle {
+            id: notificationsBtn
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: Math.round(30 * bar.uiScale)
+            color: notifMouse.containsMouse ? Theme.surfaceRaised : "transparent"
+
+            Canvas {
+                anchors.centerIn: parent
+                width: Math.round(16 * bar.uiScale)
+                height: width
+                readonly property bool unread: Notifications.unreadCount > 0
+                onUnreadChanged: requestPaint()
+                onPaint: {
+                    const c = getContext("2d"), s = width
+                    c.reset()
+                    c.strokeStyle = Notifications.unreadCount > 0 ? "#FFFFFF" : "#B8B8B8"
+                    c.lineWidth = Math.max(1.2, s * 0.1)
+                    c.lineCap = "round"
+                    c.lineJoin = "round"
+                    c.beginPath()
+                    c.moveTo(s * 0.22, s * 0.66)
+                    c.quadraticCurveTo(s * 0.30, s * 0.58, s * 0.30, s * 0.38)
+                    c.quadraticCurveTo(s * 0.30, s * 0.18, s * 0.50, s * 0.18)
+                    c.quadraticCurveTo(s * 0.70, s * 0.18, s * 0.70, s * 0.38)
+                    c.quadraticCurveTo(s * 0.70, s * 0.58, s * 0.78, s * 0.66)
+                    c.closePath()
+                    c.stroke()
+                    c.beginPath()
+                    c.moveTo(s * 0.42, s * 0.78)
+                    c.quadraticCurveTo(s * 0.50, s * 0.92, s * 0.58, s * 0.78)
+                    c.stroke()
+                }
+            }
+
+            Rectangle {
+                visible: Notifications.dnd || Notifications.unreadCount > 0
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: Math.round(5 * bar.uiScale)
+                width: Math.round(6 * bar.uiScale)
+                height: width
+                color: Notifications.dnd ? "#FF8C00" : Theme.accent
+            }
+
+            MouseArea {
+                id: notifMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    winMenu.visible = false
+                    popover.close()
+                    Shell.openNotifications()
+                }
+            }
+
+            Accessible.role: Accessible.Button
+            Accessible.name: Notifications.unreadCount > 0
+                                  ? "Уведомления: " + Notifications.unreadCount + " непрочитанных"
+                                  : "Уведомления"
+        }
+
         // Часы и дата + индикатор DND / уведомлений
         Rectangle {
             anchors.top: parent.top
@@ -547,7 +612,23 @@ Window {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: { winMenu.visible = false; popover.toggle("calendar") }
+                onClicked: (mouse) => {
+                    // Точка уведомлений в углу часов открывает центр, остальная
+                    // площадь часов — календарь.
+                    const dot = Math.round(6 * bar.uiScale)
+                    const dotX = width - dot - Math.round(5 * bar.uiScale)
+                    const dotY = Math.round(5 * bar.uiScale)
+                    const dotVisible = Notifications.dnd || Notifications.unreadCount > 0
+                    if (dotVisible && mouse.x >= dotX && mouse.y >= dotY
+                        && mouse.x <= dotX + dot && mouse.y <= dotY + dot) {
+                        winMenu.visible = false
+                        popover.close()
+                        Shell.openNotifications()
+                        return
+                    }
+                    winMenu.visible = false
+                    popover.toggle("calendar")
+                }
             }
             Accessible.role: Accessible.Button
             Accessible.name: "Календарь и уведомления"
