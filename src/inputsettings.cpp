@@ -1416,19 +1416,22 @@ QString InputSettings::applySnapFallback(const QString &ini, const FileExistsFn 
     if (std::none_of(tokens.cbegin(), tokens.cend(), isSnap))
         return ini;
 
-    // Без tessera-snap Wayfire не загрузит плагин, и Super+стрелки замолчат.
-    // Убираем его из plugins и возвращаем прежние сочетания grid/wm-actions.
+    // Без tessera-snap Wayfire не загрузит плагин. Старые Super+стрелки из
+    // [grid]/[wm-actions] не возвращаем: у этих плагинов нет ignore_views, и
+    // Super+Left/Up/Down развернули бы или свернули открытый Пуск Tessera
+    // (task#31). Оставляем только безопасные сочетания: половины на цифровой
+    // клавиатуре и разворот по Alt+F10.
     tokens.erase(std::remove_if(tokens.begin(), tokens.end(), isSnap), tokens.end());
     QString out = updateWayfireIniSection(ini, QStringLiteral("core"), {
         { QStringLiteral("plugins"), tokens.join(QLatin1Char(' ')) }
     });
     out = updateWayfireIniSection(out, QStringLiteral("grid"), {
-        { QStringLiteral("slot_l"), QStringLiteral("<super> KEY_LEFT | <super> KEY_KP4") },
-        { QStringLiteral("slot_r"), QStringLiteral("<super> KEY_RIGHT | <super> KEY_KP6") },
+        { QStringLiteral("slot_l"), QStringLiteral("<super> KEY_KP4") },
+        { QStringLiteral("slot_r"), QStringLiteral("<super> KEY_KP6") },
     });
     out = updateWayfireIniSection(out, QStringLiteral("wm-actions"), {
-        { QStringLiteral("toggle_maximize"), QStringLiteral("<super> KEY_UP | <alt> KEY_F10") },
-        { QStringLiteral("minimize"), QStringLiteral("<super> KEY_DOWN") },
+        { QStringLiteral("toggle_maximize"), QStringLiteral("<alt> KEY_F10") },
+        { QStringLiteral("minimize"), QStringLiteral("none") },
     });
     return out;
 }

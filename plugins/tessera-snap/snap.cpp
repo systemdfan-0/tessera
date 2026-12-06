@@ -13,6 +13,7 @@
 #include <wayfire/output-layout.hpp>
 #include <wayfire/option-wrapper.hpp>
 #include <wayfire/bindings.hpp>
+#include <wayfire/matcher.hpp>
 #include <wayfire/toplevel-view.hpp>
 #include <wayfire/toplevel.hpp>
 #include <wayfire/view-helpers.hpp>
@@ -140,6 +141,10 @@ class tessera_snap_output : public wf::per_output_plugin_instance_t
     wf::option_wrapper_t<wf::activatorbinding_t> opt_down{"tessera-snap/down"};
     wf::option_wrapper_t<wf::activatorbinding_t> opt_out_left{"tessera-snap/move_output_left"};
     wf::option_wrapper_t<wf::activatorbinding_t> opt_out_right{"tessera-snap/move_output_right"};
+    // Окна самой Tessera (Пуск, ПК-настройки, всплывающие панели) нельзя
+    // двигать, разворачивать и сворачивать: они делят один app_id, а Пуск
+    // бывает не полноэкранным (оконный режим, анимация показа).
+    wf::view_matcher_t ignore_views{"tessera-snap/ignore_views"};
 
     wayfire_toplevel_view target_view()
     {
@@ -150,7 +155,7 @@ class tessera_snap_output : public wf::per_output_plugin_instance_t
 
         auto view = wf::toplevel_cast(wf::get_active_view_for_output(output));
         if (!view || !view->is_mapped() || (view->role != wf::VIEW_ROLE_TOPLEVEL) ||
-            view->pending_fullscreen() || view->minimized)
+            view->pending_fullscreen() || view->minimized || ignore_views.matches(view))
         {
             return nullptr;
         }
